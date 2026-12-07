@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#ffe6cf">
+<title>Minijuegos · La Isla</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="minis.css?v=1">
+<style>
+  :root { --ink: #43342c; --dim: #8a776b; --pan: rgba(255, 251, 246, .93); --borde: #eadbcd; --oro: #ffc93d; --oro2: #e3a100; --sombra: 0 12px 32px rgba(110, 60, 30, .26); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #ffe6cf; color: var(--ink); font-family: Nunito, system-ui, sans-serif; font-weight: 600; user-select: none; -webkit-user-select: none; touch-action: none; }
+  body { position: fixed; inset: 0; }
+  [hidden] { display: none !important; }
+  h1, h2, p { margin: 0; }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; }
+  button:focus-visible { outline: 3px solid #3b9cf2; outline-offset: 2px; }
+  #view, #capa { position: absolute; inset: 0; }
+  #view canvas { display: block; width: 100%; height: 100%; }
+  #capa { pointer-events: none; }
+  #menu { position: absolute; inset: 0; display: grid; place-items: center; padding: max(12px, env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px)); background: radial-gradient(ellipse at center, rgba(67, 40, 24, .05), rgba(67, 40, 24, .3)); }
+  .panel { width: min(720px, 100%); max-height: 100%; overflow-y: auto; touch-action: pan-y; background: var(--pan); border-radius: 30px; padding: 18px 22px 22px; box-shadow: var(--sombra); text-align: center; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  .tag { display: inline-block; font: 600 13px Fredoka, Nunito, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #fff; background: #ff7a3c; border-radius: 99px; padding: 4px 14px; }
+  h1 { font: 600 40px/1.05 Fredoka, Nunito, sans-serif; margin-top: 8px; }
+  .sub { color: var(--dim); font-size: 16px; margin: 6px auto 14px; max-width: 520px; text-wrap: balance; }
+  #juegos { display: grid; gap: 8px; margin-bottom: 14px; }
+  #juegos button { display: grid; text-align: left; gap: 2px; background: #fff; border-radius: 18px; padding: 10px 16px; box-shadow: 0 3px 0 var(--borde); border: 2.5px solid transparent; }
+  #juegos button[aria-pressed=true] { border-color: var(--oro2); background: #fff8df; }
+  #juegos b { font: 600 19px Fredoka, Nunito, sans-serif; }
+  #juegos span { font-size: 14px; color: var(--dim); }
+  #slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .slot { background: #fff; border-radius: 20px; padding: 10px 6px 10px; display: flex; flex-direction: column; align-items: center; gap: 5px; box-shadow: 0 3px 0 var(--borde); border: 2.5px solid transparent; transition: transform .08s; }
+  .slot:active { transform: translateY(2px); }
+  .slot img { width: 76px; height: 76px; border-radius: 50%; border: 4px solid var(--c); background: #f3e7dc; }
+  .slot b { font: 600 18px Fredoka, Nunito, sans-serif; }
+  .slot i { font-style: normal; font-size: 13px; font-weight: 800; border-radius: 99px; padding: 3px 12px; background: var(--c); color: #fff; }
+  .slot[data-e=maquina] i { background: #6b7a8c; }
+  .slot[data-e=no] { background: transparent; box-shadow: none; border: 2.5px dashed #d6c3b3; }
+  .slot[data-e=no] img { filter: grayscale(1); opacity: .45; }
+  .slot[data-e=no] b { opacity: .5; }
+  .slot[data-e=no] i { background: transparent; color: var(--dim); }
+  .fila { display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+  .fila > span { font-size: 14.5px; color: var(--dim); margin-right: 4px; }
+  .op { font: 600 16px Fredoka, Nunito, sans-serif; background: #fff; border-radius: 99px; min-height: 42px; padding: 0 18px; box-shadow: 0 3px 0 var(--borde); }
+  .op[aria-pressed=true] { background: var(--ink); color: #fff; box-shadow: 0 3px 0 #1f1713; }
+  #bJugar { font: 600 21px Fredoka, Nunito, sans-serif; background: var(--oro); border-radius: 18px; padding: 0 44px; min-height: 56px; box-shadow: 0 5px 0 var(--oro2), var(--sombra); margin-top: 16px; }
+  #bJugar:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--oro2); }
+  #ultimo { font-size: 14.5px; color: var(--dim); margin-top: 10px; }
+  #bSalir { position: absolute; left: max(12px, env(safe-area-inset-left, 0px)); top: max(12px, env(safe-area-inset-top, 0px)); z-index: 40; font: 600 15px Fredoka, Nunito, sans-serif; background: rgba(255, 251, 246, .92); border-radius: 99px; min-height: 40px; padding: 0 16px; box-shadow: 0 3px 0 var(--borde); }
+  @media (max-height: 520px) { .panel { padding: 10px 16px 12px; border-radius: 22px; } h1 { font-size: 26px; margin-top: 2px; } .sub { font-size: 13.5px; margin: 2px auto 8px; } .slot img { width: 46px; height: 46px; border-width: 3px; } .slot { padding: 6px 4px; gap: 2px; border-radius: 14px; } .slot b { font-size: 15px; } #juegos { margin-bottom: 8px; } #juegos button { padding: 6px 12px; } .fila { margin-top: 8px; } #bJugar { min-height: 44px; margin-top: 8px; font-size: 18px; } .tag { font-size: 11px; padding: 2px 10px; } #ultimo { margin-top: 5px; font-size: 13px; } }
+  @media (max-height: 440px) { .sub { display: none; } h1 { font-size: 23px; margin: 0 0 6px; } .slot { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; row-gap: 1px; align-items: center; justify-items: start; padding: 5px 8px; } .slot img { grid-row: 1 / 3; width: 40px; height: 40px; } .slot i { font-size: 12px; padding: 1px 9px; } #juegos button { padding: 5px 12px; } #juegos b { font-size: 17px; } #juegos span { font-size: 13px; } .op { min-height: 36px; font-size: 15px; } .fila { margin-top: 7px; } #bJugar { margin-top: 7px; min-height: 42px; } #ultimo { margin-top: 4px; } }
+  @media (max-width: 560px) { #slots { grid-template-columns: repeat(2, 1fr); } h1 { font-size: 30px; } }
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="capa"></div>
+<button id="bSalir" type="button" hidden>Salir</button>
+
+<section id="menu">
+  <div class="panel">
+    <span class="tag">La Isla</span>
+    <h1>Minijuegos</h1>
+    <p class="sub">Juega uno suelto, sin tablero. Toca a cada quien para elegir si lo lleva una persona, la máquina o si no juega.</p>
+    <div id="juegos"></div>
+    <div id="slots"></div>
+    <div class="fila" id="niveles"><span>Máquinas:</span></div>
+    <button id="bJugar" type="button">¡Jugar!</button>
+    <p id="ultimo" hidden></p>
+  </div>
+</section>
+
+<script src="three.min.js"></script>
+<script src="kit.js?v=1"></script>
+<script src="figuras.js?v=1"></script>
+<script src="minis.js?v=1"></script>
+<script src="mini-cima.js?v=1"></script>
+<script>
+'use strict';
+(() => {
+  const T = THREE, $ = id => document.getElementById(id), CLAVE = 'isla.mini.conf.v1';
+  const view = $('view'), capa = $('capa'), menu = $('menu');
+  const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.outputColorSpace = T.SRGBColorSpace; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; view.appendChild(renderer.domElement);
+
+  const IDS = Object.keys(FIG.DEF).slice(0, 4), E = ['persona', 'maquina', 'no'], EN = { persona: 'Persona', maquina: 'Máquina', no: 'No juega' }, NIV = ['Fácil', 'Normal', 'Difícil'];
+  const nom = w => FIG.DEF[w].name || FIG.DEF[w].n || w, colr = w => FIG.DEF[w].col || '#3b82f6';
+  let conf = { e: {}, nivel: 1, juego: MINI.lista[0].id, mudo: false };
+  IDS.forEach((w, i) => { conf.e[w] = i ? 'maquina' : 'persona'; });
+  try { const c = JSON.parse(localStorage.getItem(CLAVE)); if (c && c.e && IDS.every(w => E.includes(c.e[w]))) conf = Object.assign(conf, c); } catch (e) { /* sin memoria */ }
+  if (!MINI.lista.some(j => j.id === conf.juego)) conf.juego = MINI.lista[0].id;
+  const guarda = () => { try { localStorage.setItem(CLAVE, JSON.stringify(conf)); } catch (e) { /* sin memoria */ } };
+
+  // Retrato de cada muñeco para su tarjeta.
+  function retratos() {
+    const r = new T.WebGLRenderer({ antialias: true, alpha: true }), K = KIT.make(KIT.estilo(26)), sc = new T.Scene(), cam = new T.PerspectiveCamera(26, 1, .1, 20), out = {};
+    r.setSize(160, 160, false); r.outputColorSpace = T.SRGBColorSpace; r.toneMapping = T.ACESFilmicToneMapping; sc.environment = KIT.envTex(r);
+    const sol = new T.DirectionalLight('#fff4e6', 2.2); sol.position.set(2, 3, 4); sc.add(new T.HemisphereLight('#ffffff', '#f0d8c8', .9), sol);
+    for (const w of IDS) {
+      const f = FIG.make(K, w); if (f.children[0] && f.children[0].isMesh) f.children[0].visible = false; sc.add(f);
+      const y = f.H * .74; cam.position.set(.5, y + .15, 3.1); cam.lookAt(0, y, 0); r.render(sc, cam); out[w] = r.domElement.toDataURL('image/png'); sc.remove(f);
+    }
+    K.dispose(); r.dispose(); if (r.forceContextLoss) r.forceContextLoss(); return out;
+  }
+  let RET = {}; try { RET = retratos(); } catch (e) { console.warn('sin retratos', e); }
+
+  function pinta() {
+    const js = $('juegos'); js.textContent = '';
+    MINI.lista.forEach(j => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', j.id === conf.juego); b.innerHTML = '<b></b><span></span>'; b.firstChild.textContent = j.n; b.lastChild.textContent = j.d; b.onclick = () => { conf.juego = j.id; guarda(); pinta(); }; js.appendChild(b); });
+    const sl = $('slots'); sl.textContent = '';
+    IDS.forEach(w => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'slot'; b.dataset.e = conf.e[w]; b.style.setProperty('--c', colr(w));
+      const im = document.createElement('img'); im.alt = ''; if (RET[w]) im.src = RET[w]; const n = document.createElement('b'); n.textContent = nom(w); const i = document.createElement('i'); i.textContent = EN[conf.e[w]]; b.append(im, n, i);
+      b.onclick = () => { const sig = E[(E.indexOf(conf.e[w]) + 1) % 3]; conf.e[w] = sig; if (IDS.filter(x => conf.e[x] !== 'no').length < 2) conf.e[w] = 'persona'; guarda(); pinta(); };
+      sl.appendChild(b);
+    });
+    const nv = $('niveles'); [...nv.querySelectorAll('button')].forEach(b => b.remove());
+    NIV.forEach((t, k) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'op'; b.textContent = t; b.setAttribute('aria-pressed', k === conf.nivel); b.onclick = () => { conf.nivel = k; guarda(); pinta(); }; nv.appendChild(b); });
+  }
+
+  let ctl = null, demo = false, vel = 1;
+  const jugadores = () => IDS.filter(w => conf.e[w] !== 'no').map(w => ({ who: w, n: nom(w), tipo: conf.e[w], col: colr(w) }));
+  function tam() { const w = view.clientWidth || innerWidth, h = view.clientHeight || innerHeight; renderer.setSize(w, h, false); if (ctl) ctl.tam(w, h); }
+  function cierra() { if (ctl) { ctl.cierra(); ctl = null; } }
+  // Mientras se ve el menú, de fondo juegan solas las máquinas.
+  function fondo() {
+    cierra(); demo = true;
+    ctl = MINI.abre(conf.juego, { renderer, capa, mudo: true, nivel: 1, demo: true, jugadores: IDS.map(w => ({ who: w, tipo: 'maquina' })) }); tam();
+    const yo = ctl; yo.fin.then(() => { if (ctl === yo && demo) fondo(); });
+  }
+  function juega() {
+    cierra(); demo = false; menu.hidden = true; $('bSalir').hidden = false;
+    ctl = MINI.abre(conf.juego, { renderer, capa, mudo: conf.mudo, nivel: conf.nivel, jugadores: jugadores() }); tam();
+    const yo = ctl, js = jugadores();
+    yo.fin.then(o => { if (ctl !== yo) return; const u = $('ultimo'); u.hidden = false; u.textContent = 'Última partida: ' + o.map((i, k) => (k + 1) + '.º ' + js[i].n).join(' · '); alMenu(); });
+  }
+  function alMenu() { menu.hidden = false; $('bSalir').hidden = true; $('bJugar').textContent = $('ultimo').hidden ? '¡Jugar!' : 'Jugar otra vez'; fondo(); }
+  $('bJugar').onclick = juega; $('bSalir').onclick = alMenu;
+  addEventListener('keydown', e => { if (e.code === 'Escape' && !demo) alMenu(); else if (e.code === 'Enter' && !menu.hidden && document.activeElement === document.body) juega(); });
+  addEventListener('resize', tam);
+
+  let prev = performance.now();
+  function cuadro(now) {
+    requestAnimationFrame(cuadro); const dt = Math.min(.05, (now - prev) / 1000); prev = now;
+    if (!ctl) return;
+    for (let k = 0; k < vel; k++) ctl.tick(dt);
+    renderer.render(ctl.escena, ctl.camara);
+  }
+
+  // Herramientas de prueba (consola): DEV.foto('x.jpg'), DEV.sim(100, 4, 1), DEV.vel(4)
+  window.DEV = {
+    get ctl() { return ctl; }, renderer, conf,
+    vel(v) { vel = Math.max(1, v | 0); return vel; },
+    abre(js, o) { cierra(); demo = false; menu.hidden = true; ctl = MINI.abre(conf.juego, Object.assign({ renderer, capa, mudo: true, nivel: 1, jugadores: js }, o)); tam(); return ctl; },
+    async foto(nombre, w = 1366, h = 768) {
+      renderer.setPixelRatio(1); renderer.setSize(w, h, false); ctl.tam(w, h); ctl.tick(0); renderer.render(ctl.escena, ctl.camara);
+      const url = renderer.domElement.toDataURL('image/jpeg', .9); await fetch('/save?name=' + nombre, { method: 'POST', body: url });
+      renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); tam(); return nombre;
+    },
+    // Partidas solo de máquinas, sin dibujar: quién gana y cuánto duran.
+    sim(veces = 50, nj = 4, niv = 1, nivs) {
+      const gan = Array(nj).fill(0), dur = [], malos = [], oculto = document.createElement('div');
+      for (let v = 0; v < veces; v++) {
+        const c = MINI.abre(conf.juego, { renderer, capa: oculto, mudo: true, nivel: niv, prueba: true, jugadores: Array.from({ length: nj }, (_, i) => ({ who: IDS[i % IDS.length], tipo: 'maquina', nivel: nivs ? nivs[i] : undefined })) });
+        let k = 0; while (!c.dev.hecho && k++ < 60 * 150) c.tick(1 / 60);
+        const o = c.dev.orden; if (!c.dev.hecho || !o || o.length !== nj || new Set(o).size !== nj || o.some(i => !(i >= 0 && i < nj))) malos.push({ v, o, t: c.dev.t }); else { gan[o[0]]++; dur.push(+c.dev.t.toFixed(1)); }
+        c.cierra();
+      }
+      dur.sort((a, b) => a - b); const q = p => dur[Math.min(dur.length - 1, Math.floor(dur.length * p))];
+      const hist = Array(8).fill(0); dur.forEach(d => hist[Math.min(7, Math.floor(d / 10))]++);
+      return { gan: gan.join(' '), min: dur[0], p10: q(.1), med: q(.5), p90: q(.9), max: dur[dur.length - 1], cada10s: hist.join(' '), malos };
+    }
+  };
+
+  pinta(); tam();
+  (document.fonts && document.fonts.ready ? Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]) : Promise.resolve()).then(() => { fondo(); requestAnimationFrame(cuadro); });
+})();
+</script>
+</body>
+</html>

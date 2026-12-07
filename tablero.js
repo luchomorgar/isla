@@ -1,0 +1,180 @@
+'use strict';
+/* El tablero: las casillas (nodos), los caminos entre ellas y qué es cada una.
+   TABLERO.crea() devuelve { N, E, ... }. Cada nodo: { id, x, y, z, tipo, sub, zona, next[], prev, rango, r, pide, otro }.
+   Cada camino E['a>b']: { a, b, pts (Vector3 a lo largo del camino), aire (true donde hay puente), sup (superficie), L }.
+   Las coordenadas de diseño van como [x, z, y]: x crece al este, z crece al sur, y es la altura. */
+const TABLERO = (() => {
+  const T = THREE, PI = Math.PI;
+  const ZONAS = ['La Playa', 'El Valle', 'La Altura', 'El Volcán'];
+  const TIPOS = {
+    salida: { c: '#2fbf6b', n: 'Salida', d: 'Aquí empiezan todos.' },
+    azul: { c: '#3b9cf2', n: 'Azul', d: 'Ganas 3 monedas.' },
+    roja: { c: '#f0564f', n: 'Roja', d: 'Pierdes 3 monedas.' },
+    sorpresa: { c: '#a66bf0', n: 'Sorpresa', d: 'Sale una carta. Puede ser buena o mala.' },
+    robo: { c: '#a61e4d', n: 'Robo', d: 'Le quitas 4 monedas a un rival.' },
+    estrella: { c: '#ffab0f', n: 'Estrella', d: 'Al pasar por aquí puedes comprar una estrella.' },
+    tienda: { c: '#f06595', n: 'Tienda', d: 'Al pasar por aquí puedes comprar un objeto.' },
+    premio: { c: '#12b886', n: 'Premio', d: 'Algo bueno: un tesoro, la quincena o un regalo.' },
+    trampa: { c: '#2b2530', n: 'Trampa', d: 'Cuidado: olas, bloqueos, telarañas, lava y más.' },
+    trufi: { c: '#ff8a3c', n: 'Trufi', d: 'Si caes aquí, el trufi te lleva gratis a la otra parada.' },
+    teleferico: { c: '#19b8a6', n: 'Teleférico', d: 'Al pasar o caer aquí puedes pagar 3 monedas y cruzar la ciudad por el aire.' },
+    puerta: { c: '#ffffff', n: 'Puerta', d: 'Solo pasas si tienes las estrellas que pide.' },
+    cima: { c: '#ffc93d', n: 'La cima', d: 'El primero en llegar gana la partida.' }
+  };
+  // Trampas y premios de cada lugar (lo que hacen está en juego.js).
+  const SUBS = {
+    ola: 'Ola gigante', bloqueo: 'Bloqueo', ciclope: 'El cíclope', telarana: 'Telaraña', derrumbe: 'Derrumbe', videollamada: 'Videollamada', lava: 'Lava',
+    tesoro: 'Tesoro', quincena: 'La quincena', caballo: 'El caballo de Troya', mirador: 'El mirador'
+  };
+  const PASO = 5.8, K = 12;   // distancia entre casillas y muestras por camino
+
+  /* ---------- dibujos de las casillas ---------- */
+  const icos = {};
+  function icono(tipo, pide, sub) {
+    const key = tipo + (pide || '') + (sub || ''); if (icos[key]) return icos[key];
+    const c = icos[key] = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), W = '#ffffff', bg = TIPOS[tipo].c, Y = '#ffd43b';
+    x.fillStyle = bg; x.fillRect(0, 0, 256, 256); x.fillStyle = W; x.strokeStyle = W; x.lineCap = x.lineJoin = 'round'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    const txt = (s, sz, px = 128, py = 136, f = W) => { x.fillStyle = f; x.font = `600 ${sz}px Fredoka, "Arial Rounded MT Bold", "Trebuchet MS", sans-serif`; x.fillText(s, px, py); };
+    const star = (cx, cy, R, f) => { x.fillStyle = f; x.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2 - PI / 2, q = i % 2 ? R * .47 : R; x[i ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * q, cy + Math.sin(a) * q); } x.closePath(); x.fill(); };
+    const rb = (px, py, w, h, r, f) => { x.fillStyle = f; x.beginPath(); x.moveTo(px + r, py); x.arcTo(px + w, py, px + w, py + h, r); x.arcTo(px + w, py + h, px, py + h, r); x.arcTo(px, py + h, px, py, r); x.arcTo(px, py, px + w, py, r); x.closePath(); x.fill(); };
+    const dot = (cx, cy, r, f) => { x.fillStyle = f; x.beginPath(); x.arc(cx, cy, r, 0, PI * 2); x.fill(); };
+    const lin = (pts, w, f) => { x.strokeStyle = f; x.lineWidth = w; x.beginPath(); pts.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](p[0], p[1])); x.stroke(); };
+    if (tipo === 'azul') txt('+3', 150);
+    else if (tipo === 'roja') txt('−3', 150);
+    else if (tipo === 'sorpresa') txt('?', 190, 128, 140);
+    else if (tipo === 'estrella') star(128, 134, 96, W);
+    else if (tipo === 'puerta') { star(88, 132, 66, '#ffab0f'); txt(String(pide), 130, 192, 138, '#4a3b32'); }
+    else if (tipo === 'robo') { x.beginPath(); x.ellipse(128, 128, 94, 48, 0, 0, PI * 2); x.fill(); for (const s of [1, -1]) { x.fillStyle = bg; x.beginPath(); x.ellipse(128 + s * 42, 128, 24, 17, -s * .2, 0, PI * 2); x.fill(); } }
+    else if (tipo === 'trufi') { rb(44, 74, 168, 92, 26, W); rb(60, 88, 38, 32, 7, bg); rb(108, 88, 38, 32, 7, bg); rb(156, 88, 40, 32, 7, bg); for (const px of [88, 170]) { dot(px, 168, 26, bg); dot(px, 168, 17, W); } }
+    else if (tipo === 'teleferico') { lin([[36, 74], [220, 46]], 12, W); lin([[128, 60], [128, 104]], 10, W); rb(76, 100, 104, 100, 24, W); rb(92, 118, 72, 38, 8, bg); }
+    else if (tipo === 'tienda') { x.lineWidth = 14; x.beginPath(); x.arc(128, 96, 36, PI, 0); x.stroke(); rb(58, 96, 140, 118, 22, W); dot(100, 126, 9, bg); dot(156, 126, 9, bg); }
+    else if (tipo === 'salida') { lin([[86, 54], [86, 208]], 15, W); x.fillStyle = W; x.beginPath(); x.moveTo(98, 54); x.lineTo(198, 94); x.lineTo(98, 134); x.closePath(); x.fill(); }
+    else if (tipo === 'cima') { x.fillStyle = '#8a5412'; x.beginPath(); [[56, 172], [46, 86], [94, 126], [128, 60], [162, 126], [210, 86], [200, 172]].forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](p[0], p[1])); x.closePath(); x.fill(); rb(56, 182, 144, 22, 8, '#8a5412'); }
+    else if (tipo === 'premio') {
+      if (sub === 'quincena') { rb(40, 76, 176, 108, 18, W); dot(128, 130, 34, bg); txt('$', 56, 128, 134, W); }
+      else if (sub === 'tesoro') { x.fillStyle = W; x.beginPath(); [[128, 44], [206, 112], [128, 216], [50, 112]].forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](p[0], p[1])); x.closePath(); x.fill(); lin([[50, 112], [206, 112]], 8, bg); lin([[96, 112], [128, 44], [160, 112], [128, 216], [96, 112]], 8, bg); }
+      else if (sub === 'mirador') { dot(128, 132, 44, W); for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2; lin([[128 + Math.cos(a) * 64, 132 + Math.sin(a) * 64], [128 + Math.cos(a) * 92, 132 + Math.sin(a) * 92]], 14, W); } }
+      else { rb(52, 104, 152, 104, 16, W); rb(42, 76, 172, 40, 12, W); rb(116, 76, 24, 132, 0, bg); x.lineWidth = 12; x.strokeStyle = W; x.beginPath(); x.ellipse(104, 60, 24, 16, -.4, 0, PI * 2); x.stroke(); x.beginPath(); x.ellipse(152, 60, 24, 16, .4, 0, PI * 2); x.stroke(); }
+    }
+    else if (tipo === 'trampa') {
+      x.fillStyle = Y; x.strokeStyle = Y;
+      if (sub === 'ola') { x.lineWidth = 18; for (const dy of [0, 52]) { x.beginPath(); x.moveTo(40, 110 + dy); x.bezierCurveTo(70, 70 + dy, 100, 70 + dy, 128, 110 + dy); x.bezierCurveTo(156, 150 + dy, 186, 150 + dy, 216, 110 + dy); x.stroke(); } }
+      else if (sub === 'bloqueo') { rb(36, 96, 184, 52, 10, Y); x.fillStyle = bg; for (let i = 0; i < 4; i++) { x.beginPath(); x.moveTo(52 + i * 46, 148); x.lineTo(78 + i * 46, 96); x.lineTo(98 + i * 46, 96); x.lineTo(72 + i * 46, 148); x.closePath(); x.fill(); } rb(58, 148, 16, 60, 4, Y); rb(182, 148, 16, 60, 4, Y); }
+      else if (sub === 'ciclope') { x.beginPath(); x.ellipse(128, 132, 92, 58, 0, 0, PI * 2); x.fill(); dot(128, 132, 38, bg); dot(128, 132, 16, Y); lin([[60, 60], [196, 60]], 16, Y); }
+      else if (sub === 'telarana') { for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + .26; lin([[128, 128], [128 + Math.cos(a) * 98, 128 + Math.sin(a) * 98]], 8, Y); } for (const R of [34, 64, 92]) { x.lineWidth = 7; x.beginPath(); for (let i = 0; i <= 6; i++) { const a = i / 6 * PI * 2 + .26; x[i ? 'lineTo' : 'moveTo'](128 + Math.cos(a) * R, 128 + Math.sin(a) * R); } x.stroke(); } }
+      else if (sub === 'derrumbe') { dot(96, 160, 46, Y); dot(168, 168, 36, Y); dot(140, 96, 34, Y); lin([[60, 60], [84, 84]], 10, Y); lin([[196, 52], [180, 76]], 10, Y); }
+      else if (sub === 'videollamada') { rb(40, 84, 124, 96, 20, Y); x.beginPath(); x.moveTo(172, 124); x.lineTo(216, 92); x.lineTo(216, 172); x.lineTo(172, 140); x.closePath(); x.fill(); dot(84, 118, 12, bg); }
+      else { x.beginPath(); x.moveTo(128, 28); x.bezierCurveTo(150, 80, 208, 110, 208, 164); x.bezierCurveTo(208, 210, 172, 234, 128, 234); x.bezierCurveTo(84, 234, 48, 210, 48, 164); x.bezierCurveTo(48, 130, 76, 118, 84, 84); x.bezierCurveTo(100, 100, 108, 110, 112, 124); x.bezierCurveTo(124, 100, 130, 66, 128, 28); x.fill(); x.fillStyle = '#ff6b2c'; x.beginPath(); x.ellipse(128, 186, 34, 40, 0, 0, PI * 2); x.fill(); }
+    }
+    return c;
+  }
+
+  /* ---------- puentes: donde el camino va por el aire y el terreno no se aplana ---------- */
+  const VC = [70, -60];   // centro del volcán
+  const PUENTES = [
+    { n: 'odisea1', x: 56.5, z: 40.6, r: 7.4, tipo: 'madera' },
+    { n: 'odisea2', x: 56.6, z: 53.2, r: 7.4, tipo: 'madera' },
+    { n: 'arana', x: 30.4, z: -71.6, r: 4.2, tipo: 'tela' },
+    { n: 'crater', x: VC[0], z: VC[1], r: 7.6, r0: 2.9, tipo: 'piedra' }
+  ];
+  const enPuente = (x, z) => { for (const p of PUENTES) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r && d > (p.r0 || 0)) return p; } return null; };
+
+  /* ---------- el tablero ---------- */
+  function crea() {
+    const N = [], E = {};
+    const V3 = p => new T.Vector3(p[0], p[2], p[1]);
+    const curva = (pts, cerrada) => new T.CatmullRomCurve3(pts.map(V3), !!cerrada, 'centripetal');
+    const nodo = (v, spec, zona) => { const [tipo, sub] = (spec || 'azul').split(':'), n = { id: N.length, x: v.x, y: v.y, z: v.z, tipo, sub: sub || null, zona, next: [], prev: -1, rango: zona * 1000, r: 1.25 }; N.push(n); return n; };
+    const une = (a, b, pts, sup) => {
+      a.next.push(b.id); if (b.prev < 0) b.prev = a.id;
+      let L = 0; for (let i = 1; i < pts.length; i++) L += pts[i].distanceTo(pts[i - 1]);
+      E[a.id + '>' + b.id] = { a: a.id, b: b.id, pts, sup, L, aire: pts.map(p => !!enPuente(p.x, p.z)) };
+    };
+    const BASE = ['azul', 'azul', 'sorpresa', 'azul', 'roja', 'azul', 'sorpresa'];
+    // camino cerrado con n casillas
+    function lazo(ctrl, n, zona, sup) {
+      const P = curva(ctrl, true).getSpacedPoints(n * K), ns = [];
+      for (let i = 0; i < n; i++) ns.push(nodo(P[i * K], BASE[i % BASE.length], zona));
+      for (let i = 0; i < n; i++) une(ns[i], ns[(i + 1) % n], P.slice(i * K, (i + 1) * K + 1), sup);
+      return ns;
+    }
+    // camino abierto: sale de la casilla `a`, pasa por los puntos y llega a `b` (o termina en una casilla nueva si b es null)
+    function tramo(a, ctrl, b, n, zona, sup, tipos = []) {
+      const pts = [[a.x, a.z, a.y], ...ctrl]; if (b) pts.push([b.x, b.z, b.y]);
+      const seg = b ? n + 1 : n, P = curva(pts, false).getSpacedPoints(seg * K), ns = [];
+      for (let j = 1; j <= n; j++) ns.push(nodo(P[j * K], tipos[j - 1] || BASE[(j + 2) % BASE.length], zona));
+      let ant = a; ns.forEach((q, j) => { une(ant, q, P.slice(j * K, (j + 1) * K + 1), sup); ant = q; });
+      if (b) une(ant, b, P.slice(n * K), sup);
+      return ns;
+    }
+    const cerca = (ns, x, z) => ns.reduce((a, b) => Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a);
+    const pon = (n, spec, ex) => { const [tipo, sub] = spec.split(':'); n.tipo = tipo; n.sub = sub || null; Object.assign(n, ex); return n; };
+
+    /* LA PLAYA: un lazo largo por la bahía. Va por la orilla hacia el oeste y regresa por el paseo de palmeras. */
+    const P = lazo([[6, 63, 1.3], [-10, 64.5, 1.3], [-24, 62, 1.3], [-33, 55, 1.3], [-32, 46, 1.4], [-22, 40.5, 1.5], [-6, 39, 1.6], [10, 39.5, 1.6], [26, 41.5, 1.5], [36, 48, 1.4], [36, 57, 1.3], [24, 62.5, 1.3]], 28, 0, 'tabla');
+    pon(P[0], 'salida');
+    pon(cerca(P, -18, 63.5), 'trampa:ola'); pon(cerca(P, -33, 52), 'estrella'); pon(cerca(P, -12, 39.5), 'tienda'); pon(cerca(P, 16, 40), 'robo'); pon(cerca(P, 30, 61), 'trampa:ola');
+    // Isla de la Odisea: un desvío por dos puentes de madera
+    const oIn = cerca(P, 36, 48), oOut = cerca(P, 35.5, 57.5);
+    const O = tramo(oIn, [[45, 45, 1.5], [54, 42, 2.3], [63, 38, 2.3], [71, 33, 3], [80, 31, 4.6], [87, 37, 3.6], [86, 46, 2.6], [77, 50, 2.0], [67, 50, 1.9], [58, 53, 2.3], [48, 56, 1.6]], oOut, 17, 0, 'piedra');
+    pon(cerca(O, 71, 33), 'premio:caballo'); pon(cerca(O, 80, 31), 'estrella'); pon(cerca(O, 87.5, 39), 'trampa:ciclope'); pon(cerca(O, 80, 49.5), 'premio:tesoro'); pon(cerca(O, 67, 50), 'sorpresa');
+    [oIn, oOut].forEach(n => pon(n, 'azul'));
+
+    /* EL VALLE */
+    const V = lazo([[-36, 17, 9], [-50, 19, 9], [-63, 15, 9], [-70, 5, 9], [-66, -6, 9], [-54, -11, 9], [-40, -11.5, 9], [-27, -8, 9], [-19, 1, 9], [-22, 11, 9]], 22, 1, 'adoquin');
+    const tr1 = cerca(V, -50, 19), tr2 = cerca(V, -42, -11.5); pon(tr1, 'trufi', { otro: tr2.id }); pon(tr2, 'trufi', { otro: tr1.id });
+    pon(cerca(V, -58, -10), 'estrella'); pon(cerca(V, -19.5, 3), 'tienda'); pon(cerca(V, -31, -10), 'robo'); pon(cerca(V, -24, 12.5), 'trampa:bloqueo'); pon(cerca(V, -69.5, 1), 'trampa:bloqueo');
+    // el camino del Cristo: sube el cerro y vuelve a bajar
+    const cIn = cerca(V, -63, 15), cOut = cerca(V, -66, -6);
+    const CR = tramo(cIn, [[-73, 15, 11.5], [-81, 10, 14], [-86, 3, 16], [-80, -5, 13.5], [-72, -8, 11]], cOut, 8, 1, 'sendero');
+    pon(cerca(CR, -86, 3), 'premio:mirador'); pon(cerca(CR, -81, -4), 'estrella');
+    [cIn, cOut].forEach(n => pon(n, 'azul'));
+
+    /* LA ALTURA: el centro de oficinas al este y el barrio de ladrillo al oeste */
+    const A = lazo([[-18, -22, 18.6], [-4, -19, 18.2], [12, -18.5, 18.2], [26, -21, 18.2], [35, -29, 18.3], [34, -40, 18.8], [24, -47, 19.6], [8, -49, 20.6], [-8, -48.5, 21.4], [-22, -46, 22], [-31, -38, 21.5], [-29, -28, 20]], 28, 2, 'ciudad');
+    const te1 = cerca(A, 35, -31), te2 = cerca(A, -31, -36); pon(te1, 'teleferico', { otro: te2.id }); pon(te2, 'teleferico', { otro: te1.id });
+    pon(cerca(A, 14, -18.5), 'premio:quincena'); pon(cerca(A, 27, -21.5), 'trampa:videollamada'); pon(cerca(A, 2, -18.8), 'tienda'); pon(cerca(A, 33, -42), 'estrella');
+    pon(cerca(A, -2, -49), 'robo'); pon(cerca(A, -15, -47.5), 'trampa:derrumbe'); pon(cerca(A, -29.5, -29), 'estrella'); pon(cerca(A, 14, -48.5), 'trampa:videollamada');
+
+    /* las subidas con puerta */
+    const f1 = cerca(P, -22, 40.5), f2 = cerca(V, -27, -8), f3 = cerca(A, 24, -47);
+    [f1, f2, f3].forEach(n => pon(n, 'azul'));
+    const S1 = tramo(f1, [[-27, 35.5, 1.6], [-40, 31, 4.6], [-33, 25.5, 7.4]], V[0], 5, 1, 'escalera', ['puerta', 'azul', 'sorpresa', 'azul', 'roja']); S1[0].pide = 1;
+    const S2 = tramo(f2, [[-21, -10, 9.4], [-13, -9, 12.2], [-10, -15, 15.2]], A[0], 5, 2, 'escalera', ['puerta', 'azul', 'roja', 'sorpresa', 'azul']); S2[0].pide = 2;
+    pon(V[0], 'azul'); pon(A[0], 'azul');
+
+    /* EL VOLCÁN: la quebrada de las arañas y la espiral hasta la cima */
+    const Q0 = tramo(f3, [[27, -53, 20.8], [30, -60, 23.2]], null, 2, 3, 'canon', ['puerta', 'azul']); Q0[0].pide = 3;
+    const X1 = Q0[1];
+    const Qc = tramo(X1, [[27.5, -66, 25.2], [31, -72.5, 27.4], [38, -77, 29.5]], null, 3, 3, 'canon', ['trampa:telarana', 'sorpresa', 'azul']), X2 = Qc[2];   // corto y con telarañas
+    const Ql = tramo(X1, [[38, -60, 24.2], [44.5, -64.5, 25.8], [46, -71, 27.8]], X2, 4, 3, 'canon', ['azul', 'premio:tesoro', 'azul', 'roja']);                 // largo y tranquilo
+    const Q2 = tramo(X2, [[44.5, -77, 30.8], [50, -73, 32]], null, 2, 3, 'basalto', ['trampa:telarana', 'azul']), S0 = Q2[1];
+    const t0 = Math.atan2(S0.z - VC[1], S0.x - VC[0]), r0 = Math.hypot(S0.x - VC[0], S0.z - VC[1]), esp = [];
+    for (let i = 1; i <= 9; i++) { const t = i / 9, a = t0 - t * PI * 1.5, r = r0 + (9.6 - r0) * t; esp.push([VC[0] + Math.cos(a) * r, VC[1] + Math.sin(a) * r, 32 + 14.6 * t]); }
+    const SP = tramo(S0, esp, null, 13, 3, 'basalto', ['azul', 'roja', 'sorpresa', 'trampa:lava', 'azul', 'tienda', 'robo', 'azul', 'trampa:lava', 'sorpresa', 'roja', 'trampa:lava', 'azul']);
+    const borde = SP[12], CI = tramo(borde, [[(borde.x + VC[0]) / 2, (borde.z + VC[1]) / 2, 47.4], [VC[0], VC[1], 47.2]], null, 1, 3, 'piedra', ['cima'])[0];
+    // en el volcán cuenta qué tan arriba vas
+    let k = 0; [...Q0, ...Qc, ...Ql, ...Q2, ...SP, CI].forEach(n => { n.rango = 3000 + (++k); }); Ql.forEach((n, i) => { n.rango = Qc[0].rango + i * .5; });
+
+    N.forEach(n => {
+      if (n.tipo === 'salida' || n.tipo === 'puerta') n.r = 1.45; if (n.tipo === 'cima') n.r = 1.9;
+      const b = N[n.next[0]]; n.dir = b ? Math.atan2(b.x - n.x, b.z - n.z) : 0;
+    });
+    // descansos: junto a cada casilla el camino se pone plano a su altura, para que la casilla no quede enterrada en la cuesta
+    const sua = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+    for (const e of Object.values(E)) {
+      const a = N[e.a], b = N[e.b];
+      for (const p of e.pts) {
+        const ka = 1 - sua(a.r + .3, a.r + 2.2, Math.hypot(p.x - a.x, p.z - a.z)), kb = 1 - sua(b.r + .3, b.r + 2.2, Math.hypot(p.x - b.x, p.z - b.z));
+        p.y += (a.y - p.y) * ka; p.y += (b.y - p.y) * kb;
+      }
+      e.L = 0; for (let i = 1; i < e.pts.length; i++) e.L += e.pts[i].distanceTo(e.pts[i - 1]);
+    }
+    return {
+      N, E, P, V, A, O, CR, S1, S2, Q: [...Q0, ...Qc, ...Ql, ...Q2], SP, PUENTES, VC,
+      inicio: P[0].id, cima: CI.id, entradaVolcan: S0.id, puertas: [S1[0].id, S2[0].id, Q0[0].id],
+      teleferico: [te1.id, te2.id], trufi: [tr1.id, tr2.id]
+    };
+  }
+  return { crea, icono, TIPOS, SUBS, ZONAS, PUENTES, enPuente, PASO, VC };
+})();

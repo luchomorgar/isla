@@ -38,6 +38,7 @@ const KIT = (() => {
   }
   // Caja con esquinas redondas.
   function rboxGeo(w, h, d, r, n = 8) {
+    n = Math.max(3, n);
     r = Math.min(r, w / 2, h / 2, d / 2);
     const g = new T.BoxGeometry(2, 2, 2, n, n, n), p = g.attributes.position, nm = g.attributes.normal, t = 2 / n, v = new T.Vector3(), hf = [w / 2 - r, h / 2 - r, d / 2 - r];
     for (let i = 0; i < p.count; i++) {
@@ -100,6 +101,8 @@ const KIT = (() => {
   function make(S) {
     const K = { S }, mats = new Map(), geos = new Map();
     const B = S.kind === 'voxel', LP = S.kind === 'lowpoly', PA = S.kind === 'paper', n = S.seg || 24;
+    // con S.adapt (el mundo), las piezas chicas llevan menos lados: de lejos no se nota y la isla pesa bastante menos
+    const ns = r => !S.adapt ? n : r < .1 ? 6 : r < .28 ? 8 : r < .7 ? 10 : n;
     K.mat = (c, o) => { const k = c + (o ? JSON.stringify(o) : ''); let m = mats.get(k); if (!m) mats.set(k, m = S.mat(c, o || {})); return m; };
     const proc = g => S.proc ? S.proc(g) : g;
     const geo = (k, f, raw) => { if (S.unique && !raw) return proc(f()); k += raw ? '!' : ''; let g = geos.get(k); if (!g) geos.set(k, g = raw ? f() : proc(f())); return g; };
@@ -109,16 +112,16 @@ const KIT = (() => {
       return m;
     };
     K.raw = (g, c, o) => M(g, c, o);
-    K.ball = (r, c, o) => M(geo('b' + r, () => B ? new T.BoxGeometry(r * 1.62, r * 1.62, r * 1.62) : LP ? new T.IcosahedronGeometry(r, 1) : new T.SphereGeometry(r, n, Math.round(n * .7)), o && o.raw), c, o);
-    K.box = (w, h, d, c, o) => M(geo(['x', w, h, d, o && o.r].join(), () => B || LP || PA || (o && o.sharp) ? new T.BoxGeometry(w, h, d) : rboxGeo(w, h, d, ((o && o.r) ?? S.round ?? .2) * Math.min(w, h, d)), o && o.raw), c, o);
-    K.cyl = (rt, rb, h, c, o) => M(geo(['c', rt, rb, h].join(), () => B ? new T.BoxGeometry(Math.max(rt, rb) * 1.7, h, Math.max(rt, rb) * 1.7) : new T.CylinderGeometry(rt, rb, h, LP ? 6 : n), o && o.raw), c, o);
+    K.ball = (r, c, o) => M(geo('b' + r, () => B ? new T.BoxGeometry(r * 1.62, r * 1.62, r * 1.62) : LP ? new T.IcosahedronGeometry(r, 1) : new T.SphereGeometry(r, ns(r), Math.round(ns(r) * .7)), o && o.raw), c, o);
+    K.box = (w, h, d, c, o) => M(geo(['x', w, h, d, o && o.r, o && o.sharp ? 's' : ''].join(), () => B || LP || PA || (o && o.sharp) ? new T.BoxGeometry(w, h, d) : rboxGeo(w, h, d, ((o && o.r) ?? S.round ?? .2) * Math.min(w, h, d), S.caja || 8), o && o.raw), c, o);
+    K.cyl = (rt, rb, h, c, o) => M(geo(['c', rt, rb, h].join(), () => B ? new T.BoxGeometry(Math.max(rt, rb) * 1.7, h, Math.max(rt, rb) * 1.7) : new T.CylinderGeometry(rt, rb, h, LP ? 6 : ns(Math.max(rt, rb))), o && o.raw), c, o);
     K.cone = (r, h, c, o) => {
-      if (!B) return M(geo(['k', r, h].join(), () => new T.ConeGeometry(r, h, LP ? 7 : n)), c, o);
+      if (!B) return M(geo(['k', r, h].join(), () => new T.ConeGeometry(r, h, LP ? 7 : ns(r))), c, o);
       const g = new T.Group(); for (let i = 0; i < 3; i++) { const b = K.box(r * 1.7 * (1 - i * .3), h / 3, r * 1.7 * (1 - i * .3), c, o); b.position.y = -h / 2 + h / 6 + i * h / 3; g.add(b); } return g;
     };
-    K.cap = (r, len, c, o) => M(geo(['p', r, len].join(), () => B ? new T.BoxGeometry(r * 1.8, len + r * 2, r * 1.8) : new T.CapsuleGeometry(r, len, LP ? 2 : 6, LP ? 6 : n), o && o.raw), c, o);
-    K.torus = (R, r, c, arc = PI * 2, o) => M(geo(['t', R, r, arc].join(), () => new T.TorusGeometry(R, r, LP ? 4 : 8, LP ? 8 : Math.round(n * 1.4), arc), true), c, Object.assign({ noOut: true, noShadow: true }, o));
-    K.dome = (r, th, c, o) => M(geo(['d', r, th].join(), () => new T.SphereGeometry(r, LP ? 7 : n, LP ? 4 : Math.round(n / 2), 0, PI * 2, 0, th), o && o.raw), c, o);
+    K.cap = (r, len, c, o) => M(geo(['p', r, len].join(), () => B ? new T.BoxGeometry(r * 1.8, len + r * 2, r * 1.8) : new T.CapsuleGeometry(r, len, LP ? 2 : S.adapt && r < .28 ? 3 : 6, LP ? 6 : ns(r)), o && o.raw), c, o);
+    K.torus = (R, r, c, arc = PI * 2, o) => M(geo(['t', R, r, arc].join(), () => new T.TorusGeometry(R, r, LP ? 4 : S.adapt && r < .08 ? 5 : 8, LP ? 8 : Math.round(ns(R) * 1.4), arc), true), c, Object.assign({ noOut: true, noShadow: true }, o));
+    K.dome = (r, th, c, o) => M(geo(['d', r, th].join(), () => new T.SphereGeometry(r, LP ? 7 : ns(r), LP ? 4 : Math.round(ns(r) / 2), 0, PI * 2, 0, th), o && o.raw), c, o);
     K.lathe = (pts, c, o) => M(geo('l' + pts.join(), () => new T.LatheGeometry(pts.map(p => new T.Vector2(p[0], p[1])), LP ? 7 : n)), c, o);
     K.layer = (R, k, y0, y1, c, wob = 1, o) => {
       if (!PA) return M(geo(['y', R, k, y0, y1, wob].join(), () => layerGeo(R, k, y0, y1, S.bev ?? .1, LP ? 15 : 80, wob)), c, o);
@@ -143,5 +146,25 @@ const KIT = (() => {
     K.dispose = () => { geos.forEach(g => g.dispose()); mats.forEach(m => m.dispose()); };
     return K;
   }
-  return { T, PI, rnd, reseed, col, mix, noise, weld, wobble, rboxGeo, rad, layerGeo, ringGeo, blobShape, cutGeo, woodTex, toonRamp, envTex, outMat, make };
+  // Material del estilo "juguete de colección": plástico con una capa de barniz.
+  // Para el mundo: plástico mate (más barato de dibujar); el barniz solo en piezas con { gloss }.
+  const estiloMundo = seg => ({
+    kind: 'smooth', seg, round: .24, bev: .16, caja: 3, adapt: true,
+    mat: (c, o) => {
+      const m = o.gloss ? new T.MeshPhysicalMaterial({ color: c, roughness: .14, clearcoat: .6, clearcoatRoughness: .3, envMapIntensity: .5 }) : new T.MeshStandardMaterial({ color: c, roughness: o.mate ? .85 : .58, envMapIntensity: .32 });
+      if (o.op) { m.transparent = true; m.opacity = o.op; }
+      if (o.glow) { m.emissive = new T.Color(c); m.emissiveIntensity = o.glow; }
+      return m;
+    }
+  });
+  const estilo = seg => ({
+    kind: 'smooth', seg, round: .24, bev: .16, caja: seg >= 24 ? 8 : 3,
+    mat: (c, o) => {
+      const m = new T.MeshPhysicalMaterial({ color: c, roughness: o.gloss ? .12 : (o.mate ? .7 : .42), clearcoat: o.mate ? 0 : .6, clearcoatRoughness: .3, envMapIntensity: .45 });
+      if (o.op) { m.transparent = true; m.opacity = o.op; }
+      if (o.glow) { m.emissive = new T.Color(c); m.emissiveIntensity = o.glow; }
+      return m;
+    }
+  });
+  return { T, PI, rnd, reseed, col, mix, noise, weld, wobble, rboxGeo, rad, layerGeo, ringGeo, blobShape, cutGeo, woodTex, toonRamp, envTex, outMat, make, estilo, estiloMundo };
 })();

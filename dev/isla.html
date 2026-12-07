@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Visor de la isla</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&display=swap" rel="stylesheet">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#dcf0f9;font:13px/1.3 system-ui}#view{position:fixed;inset:0}#view canvas{width:100%;height:100%;display:block}#info{position:fixed;left:8px;top:8px;background:rgba(0,0,0,.55);color:#fff;padding:6px 9px;border-radius:8px;white-space:pre}</style></head>
+<body><div id="view"></div><div id="info">armando…</div>
+<script src="../three.min.js"></script><script src="../kit.js"></script><script src="../tablero.js"></script><script src="../terreno.js"></script><script src="../props.js"></script><script src="../mundo.js"></script><script src="../escena.js"></script>
+<script>
+/* Visor para revisar la isla. Parámetros: ?z=playa,valle (solo esas zonas; z=nada para ninguna) &fx=0 &tapiz=0 &fig=1
+   Arrastrar gira, rueda acerca, clic derecho (o Shift) mueve. VER.foto('nombre.jpg', { x, z, d, az, el, w, h }) guarda una captura. */
+(async () => {
+  const q = new URLSearchParams(location.search), T = THREE, $ = s => document.querySelector(s);
+  const carga = src => new Promise(r => { const s = document.createElement('script'); s.src = src; s.onload = () => r(true); s.onerror = () => r(false); document.head.appendChild(s); });
+  for (const z of ['playa', 'odisea', 'pradera', 'valle', 'altura', 'volcan']) await carga('../zona-' + z + '.js?' + Date.now());
+  if (q.get('fig')) await carga('../figuras.js?' + Date.now());
+  try { await Promise.race([document.fonts.load('600 80px Fredoka'), new Promise(r => setTimeout(r, 1500))]); } catch (e) { }
+  const S = ESCENA.crea($('#view'), { fx: q.get('fx') !== '0', prMax: 1 }), K = KIT.make(KIT.estiloMundo(14)); S.renderer.info.autoReset = false;
+  const W = MUNDO.build(K, { solo: q.get('z') ? q.get('z').split(',') : null, tapiz: q.has('tapiz') ? +q.get('tapiz') : 1 });
+  S.scene.add(W.g);
+  const C = { x: +(q.get('x') || 0), z: +(q.get('zz') || 10), y: 0, d: +(q.get('d') || 230), az: +(q.get('az') || 0), el: +(q.get('el') || .75), fov: 46 };
+  const figs = [];
+  if (q.get('fig') && window.FIG) { const KF = KIT.make(KIT.estilo(26)); Object.keys(FIG.DEF).slice(0, 4).forEach((w, i) => { try { const f = FIG.make(KF, w); f.scale.setScalar(.9); const n = W.nodos[(+q.get('fig') - 1 + i * 2) % W.nodos.length]; f.position.set(n.x, n.y + .33, n.z); S.scene.add(f); figs.push(f); } catch (e) { console.error(e); } }); }
+  function cam() {
+    C.y = Math.max(0, W.alto(C.x, C.z)); const ce = Math.cos(C.el); S.cam.fov = C.fov; S.cam.updateProjectionMatrix();
+    S.cam.position.set(C.x + Math.sin(C.az) * ce * C.d, C.y + Math.sin(C.el) * C.d, C.z + Math.cos(C.az) * ce * C.d); S.cam.lookAt(C.x, C.y + (C.dy || 0), C.z);
+    S.sombra(C.x, C.z, Math.min(150, Math.max(22, C.d * .75))); S.scene.fog.near = C.d * .6 + 90; S.scene.fog.far = C.d + 560;
+  }
+  const v = $('#view'); let dn = null;
+  v.addEventListener('contextmenu', e => e.preventDefault());
+  v.addEventListener('pointerdown', e => { dn = [e.clientX, e.clientY, e.button === 2 || e.shiftKey]; v.setPointerCapture(e.pointerId); });
+  v.addEventListener('pointermove', e => { if (!dn) return; const dx = e.clientX - dn[0], dy = e.clientY - dn[1]; dn[0] = e.clientX; dn[1] = e.clientY; if (dn[2]) { const k = C.d * .0016; C.x -= (Math.cos(C.az) * dx + Math.sin(C.az) * dy) * k; C.z -= (-Math.sin(C.az) * dx + Math.cos(C.az) * dy) * k; } else { C.az -= dx * .005; C.el = Math.max(.03, Math.min(1.5, C.el + dy * .004)); } });
+  v.addEventListener('pointerup', () => { dn = null; });
+  v.addEventListener('wheel', e => { e.preventDefault(); C.d = Math.max(4, Math.min(600, C.d * Math.exp(e.deltaY * .001))); }, { passive: false });
+  new ResizeObserver(() => S.mide()).observe(v); S.mide();
+  let t = 0, prev = performance.now(), fN = 0, fT = 0, fx = {};
+  function cuadro(now) {
+    const dt = Math.min(.05, (now - prev) / 1000); prev = now; t += dt; W.anim.forEach(f => f(t, dt)); figs.forEach(f => f.anim && f.anim(t, false)); cam(); S.pinta(S.scene, S.cam, C.d, fx);
+    fN++; fT += dt; const i = S.renderer.info.render, cal = i.calls, tri = i.triangles; S.renderer.info.reset(); if (fT > 1) { $('#info').textContent = `${Math.round(fN / fT)} fps · ${cal} llamadas · ${Math.round(tri / 1000)}k tri\nx ${C.x.toFixed(0)} z ${C.z.toFixed(0)} d ${C.d.toFixed(0)} az ${C.az.toFixed(2)} el ${C.el.toFixed(2)}`; fN = fT = 0; }
+    requestAnimationFrame(cuadro);
+  }
+  requestAnimationFrame(cuadro);
+  window.VER = {
+    S, W, C, K, get fx() { return fx; }, set fx(o) { fx = o; }, get t() { return t; },
+    // avanza las animaciones s segundos (el navegador las frena cuando la pestaña no se ve)
+    avanza(s = 1) { for (let k = 0; k < s * 30; k++) { t += 1 / 30; W.anim.forEach(f => f(t, 1 / 30)); } return t; },
+    foto(nombre, o = {}) {
+      Object.assign(C, o); const w = o.w || 1280, h = o.h || 720; S.mide(w, h, 1); cam(); W.anim.forEach(f => f(t, 0)); S.pinta(S.scene, S.cam, o.foco || C.d, fx);
+      const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(S.renderer.domElement, 0, 0); S.mide();
+      return fetch('/save?name=' + nombre, { method: 'POST', body: c.toDataURL('image/jpeg', .9) }).then(r => r.text());
+    }
+  };
+  $('#info').textContent = 'listo';
+})();
+</script></body></html>

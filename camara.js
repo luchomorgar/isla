@@ -1,0 +1,157 @@
+'use strict';
+/* La cámara del tablero. Tiene varios modos y pasa de uno a otro con suavidad:
+     'sigue'   tercera persona: detrás y un poco arriba del muñeco G.foco, mirando hacia donde camina
+     'frente'  de frente al muñeco (festejos, compras)
+     'evento'  de lado a una casilla G.nodo (trampas y premios)
+     'lugar'   un punto fijo G.lugar = { x, z, d, az, el, dy, giro } (paseos por la isla)
+     'isla'    toda la isla desde arriba (mapa)
+   Arrastrar con el ratón gira; la rueda acerca y aleja. La cámara nunca se mete bajo el terreno.
+   CAMARA.crea(S, W, view) devuelve { G, tick(dt, ya), corta(), foco, P, L }. */
+const CAMARA = (() => {
+  const T = THREE, PI = Math.PI;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const angdif = (a, b) => { let d = (a - b) % (PI * 2); if (d > PI) d -= PI * 2; if (d < -PI) d += PI * 2; return d; };
+  const esf = (o, az, el, d) => o.set(Math.sin(az) * Math.cos(el) * d, Math.sin(el) * d, Math.cos(az) * Math.cos(el) * d);
+
+  function crea(S, W, view) {
+    const cam = S.cam, P = new T.Vector3(40, 150, 220), L = new T.Vector3(-2, 10, -16), Pd = new T.Vector3(), Ld = new T.Vector3(), q = new T.Vector3();
+    const G = {
+      modo: 'isla', foco: null, nodo: null, lugar: null,
+      d: 11.5, el: .3, yaw: 0, zoom: 1,            // tercera persona
+      az: .5, elIsla: .6, zoomIsla: 1, gira: .035,  // vista de toda la isla
+      evAz: 2.25, evD: 13, evEl: .3,               // vista de evento
+      mano: false, libre: true                     // mano: el jugador está arrastrando; libre: se le deja mover la cámara
+    };
+    const CEN = [-2, 10, -16];
+    let rum = 0, foco = 200, ritmo = 2.2, modoAnt = '', deriva = 0;
+
+    // sube la cámara lo necesario para que el terreno no tape lo que mira
+    // cuánto habría que subir la cámara `b` para que el terreno no tape la línea que va de `a` a `b`
+    function falta(a, b, margen = .6) {
+      let sube = 0;
+      for (let i = 1; i <= 7; i++) {
+        const s = i / 7; q.lerpVectors(a, b, s);
+        const h = W.alto(q.x, q.z) + (i === 7 ? 1.5 : margen);
+        if (q.y < h) sube = Math.max(sube, (h - q.y) / s);
+      }
+      return sube;
+    }
+    function libra(margen = .6) { Pd.y += falta(Ld, Pd, margen); }
+    /* que nada tape al muñeco: rayos contra las piezas grandes del mundo (edificios, columnas, árboles) */
+    const ray = new T.Raycaster(), ro = new T.Vector3(), rd = new T.Vector3(), q2 = new T.Vector3(), tapan = W.tapan || [], toques = [];
+    // distancia hasta lo primero que estorba entre dos puntos (Infinity si no hay nada)
+    function despejado(desde, hasta) {
+      rd.subVectors(hasta, desde); const L = rd.length(); if (L < .01 || !tapan.length) return Infinity;
+      ray.set(desde, rd.multiplyScalar(1 / L)); ray.near = .45; ray.far = L; toques.length = 0; ray.intersectObjects(tapan, false, toques);
+      return toques.length ? toques[0].distance : Infinity;
+    }
+    // lo mismo con cinco rayos abiertos en abanico hacia la cámara: ve también lo que quedaría pegado al lente
+    function despejado5(desde, hasta) {
+      let lx = hasta.z - desde.z, lz = -(hasta.x - desde.x); const L = Math.hypot(lx, lz) || 1; lx /= L; lz /= L; let mn = Infinity;
+      for (const k of [0, -1, 1, -.5, .5]) { q2.set(hasta.x + lx * k * 1.7, hasta.y + (k ? 0 : .5), hasta.z + lz * k * 1.7); mn = Math.min(mn, despejado(desde, q2)); if (mn < 3) break; }
+      return mn;
+    }
+    // busca alrededor de `o` el ángulo más parecido a `base` desde el que se ve sin estorbos
+    function elige(o, base, el0, d0, pasos = 12, paso = PI / 6) {
+      let mejor = null;
+      for (const el of [el0, el0 + .22]) for (let i = 0; i < pasos; i++) {
+        const az = base + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * paso; esf(q, az, el, d0).add(o);
+        let pen = Math.ceil(i / 2) * 1.1 + (el > el0 ? 1.6 : 0), cerro = 0;
+        for (let j = 1; j <= 5; j++) { const t = j / 5, h = W.alto(o.x + (q.x - o.x) * t, o.z + (q.z - o.z) * t) + .5 - (o.y + (q.y - o.y) * t); if (h > 0) cerro += h * 1.6; }   // un cerro en medio
+        const lib = despejado5(o, q), punt = (lib === Infinity ? d0 + 6 : lib) - pen - cerro;
+        if (!mejor || punt > mejor.p) mejor = { p: punt, az, el, d: lib === Infinity ? d0 : clamp(lib - .9, 3.6, d0) };
+        if (lib === Infinity && !cerro) return mejor;   // van de la más parecida a la menos: la primera despejada es la buena
+      }
+      return mejor;
+    }
+    const libs = [Infinity, Infinity, Infinity], q3 = new T.Vector3(); let yawAuto = 0, yawObj = 0, quieto = 0, evX = 1e9, evZ = 0, evR = 0, iRay = 0, par = 0, acerca = 1, focoAnt = null, selEv = null, nodoEv = null, selFr = null;
+
+    function meta(dt) {
+      const m = G.modo, f = G.foco;
+      if (m !== modoAnt || f !== focoAnt) { if (m !== modoAnt) { ritmo = 1.9; deriva = 0; } modoAnt = m; focoAnt = f; libs.fill(Infinity); nodoEv = null; selFr = null; evX = 1e9; }
+      let obj = 2.4;
+      if (m === 'sigue' && f) {
+        const F = f.position, base = f.base ?? F.y;
+        rum += angdif(f.rumbo ?? f.rotation.y, rum) * (1 - Math.exp(-dt * 2.4));
+        if (f.anda && !G.mano) G.yaw += (0 - G.yaw) * (1 - Math.exp(-dt * 1.5));   // al caminar, la cámara vuelve a ponerse detrás
+        // parado junto a una pared (una esquina del cañón, el cráter): la cámara busca sola el lado despejado más cercano a "detrás"
+        if (f.anda) { quieto = 0; yawObj = 0; evX = 1e9; }
+        else if ((quieto += dt) > .22 || dt === 0) {
+          const h = f.rumbo ?? f.rotation.y;
+          if (Math.abs(F.x - evX) + Math.abs(F.z - evZ) > .3 || Math.abs(angdif(h, evR)) > .15) {
+            evX = F.x; evZ = F.z; evR = h; ro.set(F.x, base + 1.45, F.z); let mejor = 0, costo = 1e9;
+            for (const c of [0, .6, -.6, 1.2, -1.2, 1.85, -1.85, 2.6, -2.6]) {
+              esf(q2, h + PI + c, G.el, G.d * G.zoom).add(ro); q3.copy(q2);
+              let co = falta(ro, q3) * 1.4 + Math.abs(c) * .9; if (co < costo && despejado5(ro, q3) < Infinity) co += 4;
+              if (co < costo) { costo = co; mejor = c; } if (co < .95) break;
+            }
+            yawObj = mejor;
+          }
+        }
+        yawAuto += (yawObj - yawAuto) * (1 - Math.exp(-dt * 2.4)); if (dt === 0) yawAuto = yawObj;
+        const yaw = G.yaw + yawAuto, k = Math.max(0, Math.cos(yaw)) * clamp(1.3 - G.el, .15, 1);
+        Ld.set(F.x + Math.sin(rum) * 2.2 * k, base + 1.3, F.z + Math.cos(rum) * 2.2 * k);
+        esf(Pd, rum + PI + yaw, G.el, G.d * G.zoom).add(Ld); Pd.y += .25;
+        // si una pared o un edificio queda entre la cámara y el muñeco, la cámara se acerca hasta librarlo (un rayo cada dos cuadros; lo delgado, como un tronco, no cuenta)
+        ro.set(F.x, base + 1.45, F.z);
+        if ((par ^= 1) || dt === 0) { let lx = Pd.z - ro.z, lz = -(Pd.x - ro.x); const L = Math.hypot(lx, lz) || 1; q2.set(Pd.x + lx / L * (iRay - 1) * .8, Pd.y, Pd.z + lz / L * (iRay - 1) * .8); libs[iRay] = despejado(ro, q2); iRay = (iRay + 1) % 3; }
+        const D = ro.distanceTo(Pd); let nb = 0, mn = D; for (const l of libs) if (l < D - .3) { nb++; mn = Math.min(mn, l); }
+        let va = nb >= 2 ? clamp((mn - .8) / D, .3, 1) : 1;
+        // entre paredes (el cañón, el cráter) la cámara tendría que subir tanto que vería al muñeco desde arriba: mejor se acerca
+        { let kt = 1; for (let i = 0; i < 7; i++) { q2.subVectors(Pd, ro).multiplyScalar(kt).add(ro); if (falta(Ld, q2) <= 2.4) break; kt *= .84; } va = Math.min(va, Math.max(.32, kt)); }
+        acerca += (va - acerca) * (1 - Math.exp(-dt * (va < acerca ? 7 : 1.3)));
+        if (acerca < .995) { Pd.sub(ro).multiplyScalar(acerca).add(ro); Pd.y += (1 - acerca) * 1.1; }
+        libra(); obj = 5.5;
+      } else if (m === 'frente' && f) {
+        const F = f.position; Ld.set(F.x, (f.base ?? F.y) + 1.15, F.z);
+        if (!selFr) selFr = elige(Ld, (f.mira ?? f.rotation.y) + .42, .13, 5.6 * G.zoom, 9, PI / 4.5);
+        esf(Pd, selFr.az, selFr.el, selFr.d).add(Ld); libra(.3); obj = 3.2;
+      } else if (m === 'evento' && G.nodo) {
+        const n = G.nodo; Ld.set(n.x, n.y + 1.3, n.z);
+        if (nodoEv !== n) { nodoEv = n; selEv = elige(Ld, n.dir + PI + G.evAz, G.evEl, G.evD); }
+        esf(Pd, selEv.az, selEv.el, selEv.d).add(Ld); libra(); obj = 3;
+      } else if (m === 'lugar' && G.lugar) {
+        const o = G.lugar; deriva += dt * (o.vaiven ? .22 : (o.giro ?? .035)); const az = o.vaiven ? o.az + Math.sin(deriva) * o.vaiven : o.az + deriva;
+        Ld.set(o.x, Math.max(0, W.alto(o.x, o.z)) + (o.dy || 0), o.z);
+        esf(Pd, az, o.el, o.d).add(Ld); libra(); obj = o.ritmo || 1.6;
+      } else {
+        if (!G.mano) G.az += dt * G.gira;
+        const tv = Math.tan(cam.fov * PI / 360), th = tv * cam.aspect, d = Math.max(122 / th, 96 / tv) * G.zoomIsla;
+        Ld.set(CEN[0], CEN[1], CEN[2]); esf(Pd, G.az, G.elIsla, d).add(Ld); obj = 2.2;
+      }
+      ritmo += (obj - ritmo) * Math.min(1, dt * 1.6);
+    }
+    function tick(dt, ya) {
+      meta(dt);
+      const k = ya ? 1 : 1 - Math.exp(-dt * ritmo);
+      P.lerp(Pd, k); L.lerp(Ld, k);
+      const h = W.alto(P.x, P.z) + 1.3; if (P.y < h) P.y = h;
+      cam.position.copy(P); cam.lookAt(L);
+      const dist = P.distanceTo(L), r = clamp(dist * 2.8, 34, 150);
+      q.subVectors(L, P).setY(0).normalize();
+      S.scene.fog.near = dist * .6 + 95; S.scene.fog.far = dist + 580;
+      S.sombra(L.x + q.x * r * .4, L.z + q.z * r * .4, r);
+      foco = G.modo === 'lugar' && G.lugar && G.lugar.foco ? G.lugar.foco : G.modo === 'isla' ? dist : G.modo === 'sigue' ? dist * 2.1 : dist * 1.5;
+    }
+    const corta = () => { ritmo = 2; tick(0, true); };
+
+    /* ratón: arrastrar gira, la rueda acerca */
+    let ult = null;
+    view.addEventListener('contextmenu', e => e.preventDefault());
+    view.addEventListener('pointerdown', e => { if (!G.libre) return; ult = [e.clientX, e.clientY]; G.mano = true; try { view.setPointerCapture(e.pointerId); } catch (er) { } });
+    view.addEventListener('pointermove', e => {
+      if (!ult) return; const dx = e.clientX - ult[0], dy = e.clientY - ult[1]; ult = [e.clientX, e.clientY];
+      if (G.modo === 'isla') { G.az -= dx * .005; G.elIsla = clamp(G.elIsla + dy * .004, .2, 1.35); }
+      else if (G.modo === 'sigue') { G.yaw -= dx * .006; G.el = clamp(G.el + dy * .004, .05, 1.2); }
+    });
+    const suelta = () => { ult = null; G.mano = false; };
+    view.addEventListener('pointerup', suelta); view.addEventListener('pointercancel', suelta);
+    view.addEventListener('wheel', e => {
+      e.preventDefault(); const k = Math.exp(e.deltaY * .001);
+      if (G.modo === 'isla') G.zoomIsla = clamp(G.zoomIsla * k, .35, 1.35); else G.zoom = clamp(G.zoom * k, .55, 2.8);
+    }, { passive: false });
+
+    return { G, tick, corta, P, L, despejado, elige, get acerca() { return acerca; }, get yawAuto() { return yawAuto; }, get foco() { return foco; }, get rumbo() { return rum; }, gira(d) { if (G.modo === 'isla') G.az += d; else G.yaw += d; } };
+  }
+  return { crea, angdif };
+})();

@@ -3,30 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#f7e7dc">
-<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#dcf0f9">
 <title>La Isla (nombre provisional)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=1">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css?v=2">
+<link rel="stylesheet" href="vestidor.css?v=2">
+<link rel="stylesheet" href="minis.css?v=2">
 </head>
 <body>
 <div id="view"></div>
+<div id="mini" hidden></div>
 
-<div id="carga" class="f">Armando la isla…</div>
+<div id="carga"><div class="f"><b>La Isla</b><span>Armando la isla…</span><i></i></div></div>
 
 <section id="inicio" hidden>
   <div class="panel">
     <header><h1>La Isla</h1><span class="prov">nombre provisional</span></header>
     <p class="sub">Junta estrellas, cruza las puertas y llega antes que nadie a la cima del volcán.</p>
     <div id="slots"></div>
-    <div id="largos" role="group" aria-label="Duración de la partida"></div>
+    <div class="ops">
+      <div><span class="et">Partida</span><div id="largos" class="seg" role="group" aria-label="Duración de la partida"></div></div>
+      <div><span class="et">Minijuegos</span><div id="minis" class="seg" role="group" aria-label="Cada cuánto hay minijuego"></div></div>
+    </div>
     <p id="largoTxt"></p>
     <div class="fila">
-      <button id="bComo" class="btn" type="button">¿Cómo se juega?</button>
+      <button id="bJugar" class="btn pri grande" type="button">¡A jugar!</button>
       <button id="bCont" class="btn" type="button" hidden>Continuar partida</button>
-      <button id="bJugar" class="btn pri" type="button">¡A jugar!</button>
+    </div>
+    <div class="fila chica">
+      <button id="bMini" class="btn" type="button">Probar el minijuego</button>
+      <button id="bComo" class="btn" type="button">¿Cómo se juega?</button>
     </div>
   </div>
 </section>
@@ -35,39 +43,58 @@
   <div id="jug"></div>
   <div id="ronda" class="f"></div>
   <div id="bts">
-    <button id="bIsla" class="chip f" type="button">Ver isla</button>
+    <button id="bIsla" class="chip f" type="button" aria-pressed="false">Ver isla <kbd>M</kbd></button>
     <button id="bMenu" class="chip f" type="button" aria-label="Pausa">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>
     </button>
   </div>
+  <canvas id="mapa" width="500" height="410" title="Ver toda la isla (M)"></canvas>
   <div id="aviso" class="f" hidden></div>
   <div id="numero" class="f" hidden></div>
   <div id="pasos" class="f" hidden></div>
   <div id="flota"></div>
-  <button id="bDado" class="f" type="button" hidden>Tirar dado</button>
-  <div id="gira">Gira tu celular para ver mejor</div>
+  <div id="tiro" hidden>
+    <div id="objs"></div>
+    <button id="bDado" class="f" type="button">Tirar dado <kbd>Espacio</kbd></button>
+  </div>
 </div>
 
+<div id="titulo" class="f" hidden><b></b><span></span></div>
+<div id="salta" class="f" hidden>Clic o Espacio para saltar</div>
+
 <div id="carta" class="velo" hidden>
-  <div class="caja"><img id="cImg" alt=""><h2 id="cTit"></h2><p id="cTxt"></p><div id="cBot"></div></div>
+  <div class="caja"><img id="cImg" alt=""><h2 id="cTit"></h2><div id="cTxt"></div><div id="cBot"></div></div>
 </div>
 
 <div id="menu" class="velo" hidden>
   <div class="caja">
     <h2>Pausa</h2>
     <button class="btn pri" id="mSeguir" type="button">Seguir jugando</button>
-    <button class="btn" id="mAyuda" type="button">¿Qué hace cada casilla?</button>
-    <button class="btn" id="mSon" type="button">Sonido: sí</button>
+    <button class="btn" id="mAyuda" type="button">Cómo se juega</button>
+    <button class="btn" id="mSon" type="button">Sonidos: sí</button>
+    <button class="btn" id="mMus" type="button">Música: sí</button>
+    <button class="btn" id="mCal" type="button">Calidad de imagen: automática</button>
     <button class="btn" id="mSalir" type="button">Salir al inicio</button>
-    <p class="nota">La partida se guarda sola en este celular.</p>
+    <p class="nota">La partida se guarda sola en esta computadora.</p>
   </div>
 </div>
 
 <div id="ayuda" class="velo" hidden>
-  <div class="caja ancha">
+  <div class="caja ancha grande">
     <h2>Cómo se juega</h2>
-    <p class="reglas">Por turnos, cada quien tira el dado y avanza. La isla sube en cuatro zonas: la Playa, el Valle, la Altura y el Volcán. Entre zona y zona hay una puerta que pide 1, 2 y 3 estrellas. Las estrellas se compran con monedas en los postes de estrella. Gana quien llegue primero a la cima. Si se acaban las rondas, gana quien esté más arriba.</p>
-    <ul id="lista"></ul>
+    <p class="reglas">Por turnos, cada quien tira el dado y avanza. La isla sube en cuatro zonas: la Playa, el Valle, la Altura y el Volcán. Entre zona y zona hay una puerta que pide 1, 2 y 3 estrellas. Las estrellas se compran con monedas en los postes de estrella. Hay desvíos con premios y trampas, tiendas con objetos y, cada cierto número de rondas, un minijuego que reparte monedas. Gana quien llegue primero a la cima del volcán. Si se acaban las rondas, gana quien esté más arriba.</p>
+    <div class="cols">
+      <div><h3>Casillas</h3><ul id="lista"></ul></div>
+      <div><h3>Objetos</h3><ul id="listaObj"></ul>
+        <h3>Controles</h3>
+        <ul class="teclas">
+          <li><kbd>Espacio</kbd> tirar el dado o aceptar</li>
+          <li><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> elegir una opción o un objeto</li>
+          <li><kbd>M</kbd> ver toda la isla · <kbd>Esc</kbd> pausa</li>
+          <li>Arrastra con el ratón para mirar alrededor; la rueda acerca y aleja.</li>
+        </ul>
+      </div>
+    </div>
     <button class="btn pri" id="aCerrar" type="button">Entendido</button>
   </div>
 </div>
@@ -83,9 +110,26 @@
 </section>
 
 <script src="three.min.js"></script>
-<script src="kit.js?v=1"></script>
-<script src="figuras.js?v=1"></script>
-<script src="mundo.js?v=1"></script>
-<script src="juego.js?v=1"></script>
+<script src="kit.js?v=2"></script>
+<script src="figuras.js?v=2"></script>
+<script src="vestidor.js?v=2"></script>
+<script src="tablero.js?v=2"></script>
+<script src="terreno.js?v=2"></script>
+<script src="props.js?v=2"></script>
+<script src="mundo.js?v=2"></script>
+<script src="zona-playa.js?v=2"></script>
+<script src="zona-odisea.js?v=2"></script>
+<script src="zona-pradera.js?v=2"></script>
+<script src="zona-valle.js?v=2"></script>
+<script src="zona-altura.js?v=2"></script>
+<script src="zona-volcan.js?v=2"></script>
+<script src="escena.js?v=2"></script>
+<script src="minis.js?v=2"></script>
+<script src="mini-cima.js?v=2"></script>
+<script src="sonido.js?v=2"></script>
+<script src="camara.js?v=2"></script>
+<script src="hud.js?v=2"></script>
+<script src="juego.js?v=2"></script>
+<script src="partida.js?v=2"></script>
 </body>
 </html>
