@@ -64,28 +64,42 @@ const CAMARA = (() => {
       }
       return mejor;
     }
-    const libs = [Infinity, Infinity, Infinity], q3 = new T.Vector3(); let yawAuto = 0, yawObj = 0, quieto = 0, evX = 1e9, evZ = 0, evR = 0, iRay = 0, par = 0, acerca = 1, focoAnt = null, selEv = null, nodoEv = null, selFr = null;
+    const eF = new T.Vector3(), eR = new T.Vector3(), eU = new T.Vector3(), ARR = new T.Vector3(0, 1, 0), REJA = [[.55, 0], [-.55, 0], [0, .5], [0, -.5], [.55, .5], [-.55, .5], [.55, -.5], [-.55, -.5]];
+    const libs = [Infinity, Infinity, Infinity], q3 = new T.Vector3(), q4 = new T.Vector3(), CAND = [0, .6, -.6, 1.2, -1.2, 1.85, -1.85, 2.6, -2.6]; let evI = -1, evMejor = 0, evCosto = 1e9;
+    // cuántas cosas grandes quedarían cerca del lente y fuera del centro (un poste con su estrella, una roca, un cerro al lado): no tapan al muñeco pero ensucian la imagen
+    function estorbos(desde, D) {
+      let fx = ro.x - desde.x, fz = ro.z - desde.z; const L = Math.hypot(fx, fz) || 1; fx /= L; fz /= L; const lx = fz, lz = -fx; let n = 0;
+      // ocho rayos cortos repartidos por la pantalla, como la vería el jugador desde ahí
+      eF.subVectors(ro, desde).normalize(); eR.crossVectors(eF, ARR).normalize(); eU.crossVectors(eR, eF);
+      const tv = Math.tan(cam.fov * PI / 360), th = tv * cam.aspect;
+      for (const [x, y] of REJA) { q4.copy(eF).addScaledVector(eR, x * th).addScaledVector(eU, y * tv).normalize(); ray.set(desde, q4); ray.near = 1.8; ray.far = Math.min(4.6, D * .45); toques.length = 0; ray.intersectObjects(tapan, false, toques); if (toques.length) n++; }
+      for (const s of [-1, 1]) if (W.alto(desde.x + fx * 2.2 + lx * s * 2.6, desde.z + fz * 2.2 + lz * s * 2.6) > desde.y - .5) n++;
+      return n;
+    }
+    let yawAuto = 0, yawObj = 0, quieto = 0, evX = 1e9, evZ = 0, evR = 0, iRay = 0, par = 0, acerca = 1, focoAnt = null, selEv = null, nodoEv = null, selFr = null;
 
     function meta(dt) {
       const m = G.modo, f = G.foco;
-      if (m !== modoAnt || f !== focoAnt) { if (m !== modoAnt) { ritmo = 1.9; deriva = 0; } modoAnt = m; focoAnt = f; libs.fill(Infinity); nodoEv = null; selFr = null; evX = 1e9; }
+      if (m !== modoAnt || f !== focoAnt) { if (m !== modoAnt) { ritmo = 1.9; deriva = 0; } modoAnt = m; focoAnt = f; libs.fill(Infinity); nodoEv = null; selFr = null; evX = 1e9; evI = -1; }
       let obj = 2.4;
       if (m === 'sigue' && f) {
         const F = f.position, base = f.base ?? F.y;
         rum += angdif(f.rumbo ?? f.rotation.y, rum) * (1 - Math.exp(-dt * 2.4));
         if (f.anda && !G.mano) G.yaw += (0 - G.yaw) * (1 - Math.exp(-dt * 1.5));   // al caminar, la cámara vuelve a ponerse detrás
         // parado junto a una pared (una esquina del cañón, el cráter): la cámara busca sola el lado despejado más cercano a "detrás"
-        if (f.anda) { quieto = 0; yawObj = 0; evX = 1e9; }
+        if (f.anda) { quieto = 0; yawObj = 0; evX = 1e9; evI = -1; }
         else if ((quieto += dt) > .22 || dt === 0) {
           const h = f.rumbo ?? f.rotation.y;
-          if (Math.abs(F.x - evX) + Math.abs(F.z - evZ) > .3 || Math.abs(angdif(h, evR)) > .15) {
-            evX = F.x; evZ = F.z; evR = h; ro.set(F.x, base + 1.45, F.z); let mejor = 0, costo = 1e9;
-            for (const c of [0, .6, -.6, 1.2, -1.2, 1.85, -1.85, 2.6, -2.6]) {
-              esf(q2, h + PI + c, G.el, G.d * G.zoom).add(ro); q3.copy(q2);
-              let co = falta(ro, q3) * 1.4 + Math.abs(c) * .9; if (co < costo && despejado5(ro, q3) < Infinity) co += 4;
-              if (co < costo) { costo = co; mejor = c; } if (co < .95) break;
-            }
-            yawObj = mejor;
+          if (evI < 0 && (Math.abs(F.x - evX) + Math.abs(F.z - evZ) > .3 || Math.abs(angdif(h, evR)) > .15)) { evX = F.x; evZ = F.z; evR = h; evI = 0; evMejor = 0; evCosto = 1e9; }
+          // se prueba un ángulo por cuadro (son varios rayos cada uno) para que no se note ningún tirón
+          while (evI >= 0) {
+            const c = CAND[evI++]; ro.set(F.x, base + 1.45, F.z);
+            esf(q2, evR + PI + c, G.el, G.d * G.zoom).add(ro); q3.copy(q2);
+            let co = falta(ro, q3) * 1.4 + Math.abs(c) * .9; if (co < evCosto && despejado5(ro, q3) < Infinity) co += 4;
+            if (co < evCosto) co += estorbos(q3, ro.distanceTo(q3)) * 1.1;
+            if (co < evCosto) { evCosto = co; evMejor = c; }
+            if (co < .95 || evI >= CAND.length) { evI = -1; yawObj = evMejor; }
+            if (dt !== 0) break;
           }
         }
         yawAuto += (yawObj - yawAuto) * (1 - Math.exp(-dt * 2.4)); if (dt === 0) yawAuto = yawObj;
@@ -128,6 +142,8 @@ const CAMARA = (() => {
       const h = W.alto(P.x, P.z) + 1.3; if (P.y < h) P.y = h;
       cam.position.copy(P); cam.lookAt(L);
       const dist = P.distanceTo(L), r = clamp(dist * 2.8, 34, 150);
+      // lo que queda pegado al lente (un poste, una rama) no se dibuja: así nada chico puede tapar media pantalla
+      const cerca = clamp(dist * .22, .5, 2); if (Math.abs(cam.near - cerca) > .03) { cam.near = cerca; cam.updateProjectionMatrix(); }
       q.subVectors(L, P).setY(0).normalize();
       S.scene.fog.near = dist * .6 + 95; S.scene.fog.far = dist + 580;
       S.sombra(L.x + q.x * r * .4, L.z + q.z * r * .4, r);

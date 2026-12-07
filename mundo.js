@@ -299,6 +299,24 @@ void main(){
       const f = fusionar(ctx.est, 48); f.name = 'zona-' + z.nombre; g.add(f); anotaTapan(f);
     });
     g.add(vivo);
+    // también estorban las piezas repetidas de buen tamaño (palmeras, pinos, columnas, postes altos) que no se funden
+    { const m4 = new T.Matrix4(); g.traverse(m => { if (!m.isInstancedMesh || !m.count || m.material.transparent) return; for (let q = m.parent; q; q = q.parent) if (q === vivo) return; const gg = m.geometry; if (!gg.boundingSphere) gg.computeBoundingSphere(); m.getMatrixAt(0, m4); if (gg.boundingSphere.radius * m4.getMaxScaleOnAxis() >= 1) tapan.push(m); }); }
+    // …y las piezas sueltas de buen tamaño que las zonas ponen directo (rocas, postes de estrella, letreros), si no son tan pesadas que revisarlas cueste
+    { const ya = new Set(tapan); g.updateMatrixWorld(true); g.traverse(m => {
+      if (!m.isMesh || m.isInstancedMesh || ya.has(m) || m === ter.malla || m === ter.agua || m === ter.cielo || m.userData.lim === LIM[2]) return;
+      const mt = m.material; if (Array.isArray(mt) || mt.transparent || mt.isShaderMaterial || mt.depthWrite === false) return;
+      for (let q = m; q; q = q.parent) if (!q.visible) return;
+      const gg = m.geometry; if (!gg.attributes.position) return; if ((gg.index ? gg.index.count : gg.attributes.position.count) > 24000) return;
+      if (!gg.boundingSphere) gg.computeBoundingSphere(); const R = gg.boundingSphere.radius * m.matrixWorld.getMaxScaleOnAxis(); if (R < 1 || R > 40) return;
+      if (gg.boundingBox === null) gg.computeBoundingBox(); if ((gg.boundingBox.max.y - gg.boundingBox.min.y) * m.matrixWorld.getMaxScaleOnAxis() < .9) return;   // lo plano (caminos, casillas, plazas) no estorba
+      tapan.push(m);
+    }); }
+    // lo que resulta moverse de sitio (trufis, lanchas, cabinas, el globo) no cuenta: la cámara no debe reaccionar a lo que pasa por delante
+    { const enVivo = m => { for (let q = m.parent; q; q = q.parent) if (q === vivo) return true; return false; };
+      const mv = tapan.filter(enVivo).map(m => ({ m, p: m.getWorldPosition(new T.Vector3()) })), v = new T.Vector3(); let reloj = 0, rev = 0;
+      const revisa = () => { for (const o of mv) if (o.m.getWorldPosition(v).distanceTo(o.p) > .6) { const i = tapan.indexOf(o.m); if (i >= 0) tapan.splice(i, 1); o.p.set(1e9, 0, 0); } };
+      // (la primera vez solo se anota dónde está cada pieza: varias se colocan al primer cuadro)
+      anim.push((t, dt) => { if (rev > 2) return; reloj += dt || 0; if (reloj > [.5, 3.5, 10][rev]) { if (rev++) revisa(); else for (const o of mv) o.m.getWorldPosition(o.p); } }); }
     /* poda: lo chico deja de dibujarse cuando queda lejos de la cámara (no se nota y la isla corre mucho más ligera) */
     const podables = [], es = new T.Sphere(), caja = new T.Box3();
     g.updateMatrixWorld(true);
