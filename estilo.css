@@ -36,6 +36,7 @@ kbd { font: 700 .68em/1 Nunito, sans-serif; display: inline-block; min-width: 1.
 .btn:disabled { opacity: .5; cursor: default; }
 .fila { display: flex; gap: .7em; justify-content: center; flex-wrap: wrap; }
 .fila.chica { margin-top: .7em; font-size: .88em; }
+#bFull { position: absolute; right: max(18px, env(safe-area-inset-right)); top: max(16px, env(safe-area-inset-top)); z-index: 2; pointer-events: auto; font-size: .92em; }
 
 /* ----- inicio ----- */
 #inicio { position: absolute; inset: 0; display: flex; align-items: center; padding: 2vh max(3.4vw, var(--sl)); pointer-events: none; background: linear-gradient(90deg, rgba(255, 250, 240, .5), rgba(255, 250, 240, 0) 56%); }
@@ -106,7 +107,7 @@ kbd { font: 700 .68em/1 Nunito, sans-serif; display: inline-block; min-width: 1.
 .chip:active { transform: translateY(2px); }
 .chip[aria-pressed=true] { background: var(--ink); color: #fff; box-shadow: 0 .2em 0 #1f1713; }
 .chip[aria-pressed=true] kbd { background: rgba(255, 255, 255, .22); }
-#mapa { position: absolute; left: max(1em, var(--sl)); bottom: max(1em, var(--sb)); width: 15.5em; height: 12.7em; border-radius: 1.2em; background: rgba(214, 240, 250, .82); box-shadow: var(--sombra2), 0 0 0 .22em rgba(255, 251, 245, .92); cursor: pointer; backdrop-filter: blur(6px); }
+#mapa { position: absolute; left: max(1em, var(--sl)); bottom: max(1em, var(--sb)); width: 14.6em; height: 14.1em; border-radius: 1.2em; background: rgba(214, 240, 250, .82); box-shadow: var(--sombra2), 0 0 0 .22em rgba(255, 251, 245, .92); cursor: pointer; backdrop-filter: blur(6px); }
 #aviso { position: absolute; left: 50%; top: calc(max(1em, var(--st)) + 3.4em); transform: translateX(-50%); max-width: min(34em, 60vw); background: var(--ink); color: #fff; border-radius: 1.1em; padding: .55em 1.2em; font-size: 1.15em; line-height: 1.25; text-align: center; box-shadow: var(--sombra); animation: baja .25s; pointer-events: none !important; }
 @keyframes baja { from { opacity: 0; transform: translate(-50%, -10px); } }
 #tiro { position: absolute; right: max(1.4em, var(--sr)); bottom: max(1.4em, var(--sb)); display: flex; align-items: flex-end; gap: .7em; }
@@ -195,3 +196,61 @@ kbd { font: 700 .68em/1 Nunito, sans-serif; display: inline-block; min-width: 1.
   #lista { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { #bDado, #confeti i { animation: none; } }
+
+/* ----- explorar la isla (opción de desarrollador) ----- */
+#hud.solo-mapa > :not(#mapa) { display: none !important; }
+#explora { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+#explora > * { pointer-events: auto; }
+.ex-cab { position: absolute; top: max(1em, var(--st)); left: max(1em, var(--sl)); display: grid; gap: .1em; padding: .55em 1em .6em; background: var(--pan); border-radius: 1em; box-shadow: var(--sombra2); backdrop-filter: blur(6px); }
+.ex-cab b { font-size: 1.25em; line-height: 1.1; }
+.ex-cab small { font-size: .78em; color: var(--dim); font-variant-numeric: tabular-nums; min-width: 17em; }
+#exLug { position: absolute; left: max(1em, var(--sl)); top: calc(max(1em, var(--st)) + 4.6em); bottom: calc(max(1em, var(--sb)) + 15.4em); width: 13.5em; overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column; gap: .28em; padding: .6em; background: var(--pan); border-radius: 1em; box-shadow: var(--sombra2); backdrop-filter: blur(6px); scrollbar-width: thin; }
+#exLug h4 { margin: .55em .3em .1em; font: 700 .72em Nunito, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+#exLug button { font: 600 .9em Fredoka, Nunito, sans-serif; text-align: left; background: #fff; border-radius: .7em; min-height: 2.15em; padding: .15em .8em; box-shadow: 0 .12em 0 var(--borde); flex: none; }
+#exLug button:hover { filter: brightness(.97); }
+#exLug button.toda { background: linear-gradient(#ffd75e, #ffc02e); box-shadow: 0 .12em 0 var(--oro2); text-align: center; }
+#exLug button[aria-pressed=true] { background: var(--ink); color: #fff; box-shadow: 0 .12em 0 #1f1713; }
+.ex-bts { position: absolute; top: max(1em, var(--st)); right: max(1em, var(--sr)); display: flex; gap: .5em; flex-wrap: wrap; justify-content: flex-end; max-width: calc(100% - 22em); }
+.ex-bts .chip { font-size: .95em; white-space: nowrap; }
+.ex-pie { position: absolute; left: 50%; bottom: max(1em, var(--sb)); transform: translateX(-50%); max-width: calc(100% - 38em); padding: .55em 1.1em; background: var(--pan); border-radius: 1em; box-shadow: var(--sombra2); backdrop-filter: blur(6px); font-size: .82em; text-align: center; color: var(--ink); pointer-events: none !important; }
+.ex-pie kbd { margin: 0 .12em; }
+.ex-mini { display: none; position: absolute; left: 50%; bottom: max(1em, var(--sb)); transform: translateX(-50%); padding: .45em 1em; background: rgba(61, 47, 40, .55); color: #fff; border-radius: 99px; font-size: .85em; pointer-events: none !important; animation: exFuera 3.2s forwards; }
+.ex-mini kbd { background: rgba(255, 255, 255, .25); }
+@keyframes exFuera { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+#explora.limpio > :not(.ex-mini) { display: none !important; }
+#explora.limpio .ex-mini { display: block; }
+#exEt { position: absolute; inset: 0; pointer-events: none !important; overflow: hidden; }
+#exEt span { position: absolute; left: 0; top: 0; padding: .12em .55em .16em; border-radius: .6em; background: var(--c, #fff); color: #fff; font: 700 .72em/1.2 Nunito, sans-serif; white-space: nowrap; box-shadow: 0 2px 6px rgba(40, 28, 20, .35), 0 0 0 2px rgba(255, 255, 255, .9); text-shadow: 0 1px 1px rgba(0, 0, 0, .35); will-change: transform; }
+#exEt span.osc { box-shadow: 0 2px 6px rgba(40, 28, 20, .35), 0 0 0 2px #ffd43b; }
+@media (max-width: 900px) { .ex-pie { display: none; } #exLug { width: 11em; } }
+
+/* ----- etapa 3: eventos, recta final, equipos, level up, tienda grande, récords y mando ----- */
+#titulo i { display: none; font: 700 2.2em/1 Fredoka, sans-serif; font-style: normal; color: #ffd23e; -webkit-text-stroke: .17em var(--ink); paint-order: stroke fill; letter-spacing: .04em; margin-bottom: .1em; animation: nivel .9s cubic-bezier(.2, 1.6, .4, 1) both; }
+#titulo.sube i { display: block; }
+@keyframes nivel { 0% { transform: translateY(1.2em) scale(.3) rotate(-16deg); opacity: 0; } 60% { opacity: 1; } 100% { transform: rotate(-4deg); } }
+#evento { position: absolute; top: calc(max(1em, var(--st)) + 3.05em); left: 50%; transform: translateX(-50%); display: flex; align-items: baseline; gap: .6em; background: #5f3dc4; color: #fff; border-radius: 99px; padding: .3em 1.1em; box-shadow: var(--sombra2); white-space: nowrap; font-size: .92em; }
+#evento b { font-weight: 600; }
+#evento span { opacity: .85; font-size: .86em; font-family: Nunito, sans-serif; }
+#evento[data-id=erupcion] { background: #d9462b; }
+#evento[data-id=puente] { background: #178a8a; }
+#evento[data-id=paro] { background: #555e6b; }
+#evento[data-id=feria] { background: #e8508a; }
+#evento[data-id=alcista] { background: #2a9d5c; }
+#evento[data-id=promo] { background: #2f6fd6; }
+#evento[data-id=rebaja] { background: #f2a81d; color: var(--ink); }
+#evento:not([hidden]) ~ #aviso { top: calc(max(1em, var(--st)) + 5.7em); }
+#ronda i { font-style: normal; background: #ffd23e; color: var(--ink); border-radius: 99px; padding: 0 .5em; margin-left: .55em; font-size: .85em; }
+#ronda.recta { box-shadow: 0 0 0 2.5px #ffd23e, var(--sombra2); }
+#bRap { font-size: .84em; }
+.pj.eq0 { box-shadow: -.45em 0 0 #ec5f8f, var(--sombra2); }
+.pj.eq1 { box-shadow: -.45em 0 0 #3b9cf2, var(--sombra2); }
+#cBot.lista.doble { grid-template-columns: 1fr 1fr; }
+#cBot.lista.doble > .btn { grid-column: 1 / -1; }
+.caja.muy { width: min(50em, 100%); }
+@media (max-width: 880px) { #cBot.lista.doble { grid-template-columns: 1fr; } }
+.rec { list-style: none; margin: 0; padding: 0; display: grid; gap: .35em; text-align: left; }
+.rec li { display: flex; justify-content: space-between; align-items: baseline; gap: 1em; background: #fff; border-radius: .8em; padding: .42em .95em; box-shadow: 0 0 0 1.5px var(--borde); }
+.rec b { font-family: Fredoka, sans-serif; font-weight: 600; white-space: nowrap; }
+#fLista li b small { display: block; font: 800 .6em/1.3 Nunito, sans-serif; color: #c98400; }
+#fLista li.gana { background: #fff3c4; }
+.mando-foco { outline: .22em solid #ffb81f !important; outline-offset: .16em; }

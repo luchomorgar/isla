@@ -28,7 +28,7 @@ const MUNDO = (() => {
       if (m.isInstancedMesh) { sueltos.push(m); return; }
       if (!m.isMesh) return;
       for (let q = m; q && q !== root.parent; q = q.parent) if (!q.visible) return;   // lo escondido no se funde
-      const mt = m.material, raro = Array.isArray(mt) || mt.map || mt.transparent || mt.isShaderMaterial || mt.side !== T.FrontSide || (mt.emissiveIntensity > 0 && mt.emissive && mt.emissive.getHex() > 0) || mt.vertexColors;
+      const mt = m.material, raro = Array.isArray(mt) || mt.map || mt.transparent || mt.isShaderMaterial || mt.side !== T.FrontSide || (mt.emissiveIntensity > 0 && mt.emissive && mt.emissive.getHex() > 0) || (mt.vertexColors && !m.geometry.attributes.color);   // lo ya fundido (con colores por vértice) se puede volver a fundir
       // con `trozo`, las piezas se reparten en cuadros del mapa y por tamaño (0 grande, 1 mediana, 2 chica): así lo chico y lejano se puede dejar de dibujar
       let cl = 0, tz = trozo;
       if (trozo) {
@@ -43,11 +43,11 @@ const MUNDO = (() => {
     sets.forEach(s => {
       const pos = new Float32Array(s.nv * 3), nor = new Float32Array(s.nv * 3), col = s.raro ? null : new Float32Array(s.nv * 3), uv = s.uv ? new Float32Array(s.nv * 2) : null, idx = new Uint32Array(s.ni); let b = 0, bi = 0;
       for (const m of s.ms) {
-        const g = m.geometry, p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, c = m.material.color; mm.multiplyMatrices(inv, m.matrixWorld); nm.getNormalMatrix(mm);
+        const g = m.geometry, p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, c = m.material.color, ca = m.material.vertexColors ? g.attributes.color : null; mm.multiplyMatrices(inv, m.matrixWorld); nm.getNormalMatrix(mm);
         for (let i = 0; i < p.count; i++) {
           v.fromBufferAttribute(p, i).applyMatrix4(mm); pos[(b + i) * 3] = v.x; pos[(b + i) * 3 + 1] = v.y; pos[(b + i) * 3 + 2] = v.z;
           if (n) { v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); nor[(b + i) * 3] = v.x; nor[(b + i) * 3 + 1] = v.y; nor[(b + i) * 3 + 2] = v.z; } else nor[(b + i) * 3 + 1] = 1;
-          if (col) { col[(b + i) * 3] = c.r; col[(b + i) * 3 + 1] = c.g; col[(b + i) * 3 + 2] = c.b; }
+          if (col) { if (ca) { col[(b + i) * 3] = c.r * ca.getX(i); col[(b + i) * 3 + 1] = c.g * ca.getY(i); col[(b + i) * 3 + 2] = c.b * ca.getZ(i); } else { col[(b + i) * 3] = c.r; col[(b + i) * 3 + 1] = c.g; col[(b + i) * 3 + 2] = c.b; } }
           if (uv && u) { uv[(b + i) * 2] = u.getX(i); uv[(b + i) * 2 + 1] = u.getY(i); }
         }
         if (g.index) { const a = g.index.array; for (let i = 0; i < a.length; i++) idx[bi + i] = b + a[i]; bi += a.length; } else { for (let i = 0; i < p.count; i++) idx[bi + i] = b + i; bi += p.count; }
@@ -183,12 +183,14 @@ void main(){
     }
 
     /* casillas */
+    const AROS = { duelo: '#ff6b6b', vuelo: '#eaf6ff', atajo: '#ff9a3d' };   // las casillas nuevas llevan su aro de color, para verlas de lejos
     const padGeo = new T.CylinderGeometry(1.2, 1.27, .24, 40), topGeo = new T.CylinderGeometry(1.06, 1.06, .1, 40), icoGeo = new T.CircleGeometry(1.0, 40).rotateX(-PI / 2), aroGeo = new T.TorusGeometry(1.14, .07, 6, 40).rotateX(PI / 2), icoMats = {};
     const icoMat = n => { const key = n.tipo + (n.pide || '') + (n.sub || ''); if (!icoMats[key]) { const tx = new T.CanvasTexture(icono(n.tipo, n.pide, n.sub)); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 8; icoMats[key] = new T.MeshPhysicalMaterial({ map: tx, roughness: .38, clearcoat: .7, clearcoatRoughness: .25, envMapIntensity: .5 }); } return icoMats[key]; };
     N.forEach(n => {
       const p = new T.Group(), ic = new T.Mesh(icoGeo, icoMat(n)), k = n.r / 1.25; ic.receiveShadow = true;
       p.add(at(M(padGeo, C.pad), 0, .12, 0), at(M(topGeo, TIPOS[n.tipo].c), 0, .27, 0), at(ic, 0, .325, 0));
       if (n.tipo === 'trampa') p.add(at(M(aroGeo, '#ffd43b', { noShadow: 1 }), 0, .3, 0)); else if (n.tipo === 'estrella' || n.tipo === 'cima' || n.tipo === 'premio') p.add(at(M(aroGeo, C.oro, { noShadow: 1, gloss: 1 }), 0, .3, 0));
+      else if (AROS[n.tipo]) p.add(at(M(aroGeo, AROS[n.tipo], { noShadow: 1, gloss: 1 }), 0, .3, 0));
       p.scale.set(k, 1, k); fijo.add(at(p, n.x, n.y, n.z));
     });
     // punto al lado de una casilla: d metros a la derecha (s = 1) o izquierda (s = -1) del sentido del camino
@@ -208,7 +210,7 @@ void main(){
     const CEL = 8, oc = new Map(), okey = (x, z) => Math.floor(x / CEL) + ',' + Math.floor(z / CEL);
     const ocupa = (x, z, r) => { const k = okey(x, z); let L = oc.get(k); if (!L) oc.set(k, L = []); L.push(x, z, r); };
     const choca = (x, z, r) => { const cx = Math.floor(x / CEL), cz = Math.floor(z / CEL), R = Math.ceil((r + 6) / CEL); for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) { const L = oc.get((cx + a) + ',' + (cz + b)); if (L) for (let i = 0; i < L.length; i += 3) if (Math.hypot(x - L[i], z - L[i + 1]) < r + L[i + 2]) return true; } return false; };
-    const enCamino = (x, z, r) => { if (ter.camino(x, z) > .85) return true; for (let k = 0; k < 6; k++) { const a = k / 6 * PI * 2; if (ter.camino(x + Math.cos(a) * r, z + Math.sin(a) * r) > .85) return true; } return false; };
+    const enCamino = (x, z, r) => { if (ter.camino(x, z) > .85 || ter.llano(x, z)) return true; for (let k = 0; k < 6; k++) { const a = k / 6 * PI * 2; if (ter.camino(x + Math.cos(a) * r, z + Math.sin(a) * r) > .85) return true; } return false; };
     for (const e of Object.values(tab.E)) e.pts.forEach((p, i) => { if (e.aire[i] && i % 3 === 0) ocupa(p.x, p.z, 2.2); });
     const libre = (x, z, r = 1) => !enCamino(x, z, r) && !choca(x, z, r);
 
@@ -244,7 +246,7 @@ void main(){
     function siembra(n, caja, r, hacer, o = {}) { let ok = 0; for (let i = 0; i < n * 40 && ok < n; i++) { const [x, z] = enCaja(caja); if (!pasa(x, z, o) || !libre(x, z, r)) continue; const ob = hacer(x, z); if (!ob) continue; pon(ob, x, z, r, o); ok++; } return ok; }
     // muchas copias de una geometría chica (pasto, flores, piedritas) en una sola malla
     function tapiz(o) {
-      const lista = []; for (let i = 0; i < o.n * 30 && lista.length < o.n; i++) { const [x, z] = enCaja(o.caja); if (!pasa(x, z, o) || ter.camino(x, z) > (o.camino ?? .6) || (o.libre && choca(x, z, o.libre))) continue; lista.push(x, alto(x, z), z); }
+      const lista = []; for (let i = 0; i < o.n * 30 && lista.length < o.n; i++) { const [x, z] = enCaja(o.caja); if (!pasa(x, z, o) || ter.camino(x, z) > (o.camino ?? .6) || ter.llano(x, z) || (o.libre && choca(x, z, o.libre))) continue; lista.push(x, alto(x, z), z); }
       if (!lista.length) return null;
       // una malla por cuadro del mapa: lo que queda lejos o fuera de la vista no se dibuja
       const CU = 36, cuadros = new Map(), ob = new T.Object3D(), cl = new T.Color(), es = o.escala || [.8, 1.3], mat = o.mat || K.mat('#ffffff', { mate: 1 }), grupo = new T.Group();
@@ -258,8 +260,60 @@ void main(){
       });
       g.add(grupo); return grupo;
     }
+    /* ---------- vida: rutas, gente que camina y estados de la isla ---------- */
+    // ruta(puntos, cerrada): camino suave por puntos [x, z]. Da f(d) → { x, z, ang } a d unidades del inicio (el mismo objeto cada vez) y f.largo.
+    // Si no es cerrada, va y vuelve.
+    function ruta(pts, cerrada) {
+      const cv = new T.CatmullRomCurve3(pts.map(p => new T.Vector3(p[0], 0, p[1])), !!cerrada, 'catmullrom', .5), L = cv.getLength(), n = Math.max(8, Math.ceil(L / 1.1)), sp = cv.getSpacedPoints(n), o = { x: 0, z: 0, ang: 0 };
+      const f = d => {
+        let q, inv = false;
+        if (cerrada) q = ((d % L) + L) % L; else { q = ((d % (2 * L)) + 2 * L) % (2 * L); if (q > L) { q = 2 * L - q; inv = true; } }
+        const fi = q / L * n, i = Math.min(n - 1, Math.floor(fi)), u = fi - i, a = sp[i], b = sp[i + 1];
+        o.x = a.x + (b.x - a.x) * u; o.z = a.z + (b.z - a.z) * u; o.ang = Math.atan2(b.x - a.x, b.z - a.z) + (inv ? PI : 0); return o;
+      };
+      f.largo = L; return f;
+    }
+    // peaton({ piel, pelo, ropa, pant, largo, gorro, s }): una figurita sencilla de juguete (1.9 de alto) que sabe caminar: p.paso(fase, fuerza)
+    const PIEL = ['#f2c9a0', '#e3ad80', '#c98d62', '#9a6544', '#f7d9bc'], PELO = ['#2b2118', '#4a2f1d', '#15151a', '#7a4a22', '#d9b25f', '#9a9aa2'], ROPA = ['#e8554e', '#2f7fd6', '#ffd23e', '#39b97a', '#b06be0', '#ff8a3c', '#fffaf0', '#27323f', '#ff8fb1', '#3dc1c9'], PANT = ['#27323f', '#3b5b8c', '#e9dcc0', '#6b4a32', '#555e6b', '#8a2f3a'];
+    function peaton(op = {}) {
+      const piel = op.piel || pick(PIEL), pelo = op.pelo || pick(PELO), ropa = op.ropa || pick(ROPA), pant = op.pant || pick(PANT), largo = op.largo ?? rnd() < .45, p = new T.Group(), cu = new T.Group();
+      cu.add(at(K.box(.6, .66, .4, ropa, { r: .16 }), 0, 1.02, 0), at(K.box(.56, .2, .38, pant, { r: .08 }), 0, .7, 0), at(K.ball(.33, piel), 0, 1.62, 0));
+      const cap = K.ball(.345, pelo); cap.scale.set(1, .72, 1.02); cu.add(at(cap, 0, 1.72, -.04));
+      if (largo) cu.add(at(K.box(.56, .5, .2, pelo, { r: .09 }), 0, 1.45, -.24));
+      if (op.gorro) { cu.add(at(K.cyl(.36, .37, .16, op.gorro), 0, 1.9, 0), at(K.cyl(.5, .5, .04, op.gorro), 0, 1.83, .1)); }
+      for (const s of [1, -1]) cu.add(at(K.ball(.045, '#2a2228'), s * .12, 1.64, .3));
+      const cuerpo = fusionar(cu); p.add(cuerpo);
+      const miembro = (x, y, r, h, c, pie) => { const q = new T.Group(), gm = new T.Group(); gm.add(at(K.cyl(r, r * .92, h, c), 0, -h / 2, 0)); if (pie) gm.add(at(K.box(r * 2.2, .12, r * 3.1, pie, { r: .05 }), 0, -h - .02, .06)); else gm.add(at(K.ball(r * 1.15, piel), 0, -h, 0)); q.add(fusionar(gm)); q.position.set(x, y, 0); p.add(q); return q; };
+      const L = [miembro(.15, .66, .115, .56, pant, op.zapato || '#3b3340'), miembro(-.15, .66, .115, .56, pant, op.zapato || '#3b3340')], A = [miembro(.39, 1.26, .085, .46, ropa), miembro(-.39, 1.26, .085, .46, ropa)];
+      p.traverse(m => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; } }); cuerpo.traverse(m => { if (m.isMesh) m.castShadow = true; });
+      p.cuerpo = cuerpo; p.brazos = A; p.piernas = L;
+      p.paso = (f, k = 1) => { const s = Math.sin(f) * .62 * k; L[0].rotation.x = s; L[1].rotation.x = -s; A[0].rotation.x = -s * .8; A[1].rotation.x = s * .8; cuerpo.position.y = Math.abs(Math.cos(f)) * .05 * k; };
+      if (op.s) p.scale.setScalar(op.s);
+      return p;
+    }
+    // gente(puntos, { n, vel, cerrada, hacer, s, pausa }): n figuritas caminando por una ruta. hacer(i) puede dar una figura propia con .paso(fase, fuerza).
+    // Con pausa > 0 se detienen un rato de vez en cuando. Devuelve la lista de figuras.
+    function gente(pts, o = {}) {
+      const r = ruta(pts, o.cerrada), n = o.n || 2, L = r.largo * (o.cerrada ? 1 : 2), lista = [];
+      for (let i = 0; i < n; i++) {
+        const p = o.hacer ? o.hacer(i) : peaton({ s: o.s }), vel = (o.vel || 1.25) * rr(.85, 1.15), d0 = L * (i + rr(-.25, .25)) / n, sent = o.cerrada && i % 2 ? -1 : 1, pausa = o.pausa || 0, fase = rr(0, 20);
+        const q = r(d0); p.position.set(q.x, alto(q.x, q.z), q.z); vivo.add(p); lista.push(p);
+        let d = d0, tp = 0, quieto = 0;
+        anim.push((t, dt) => {
+          if (!p.parent.visible) return; dt = Math.min(.1, dt || .016);
+          if (pausa) { tp += dt; const c = (tp + fase) % (9 + pausa); quieto += ((c > 9 ? 1 : 0) - quieto) * Math.min(1, dt * 6); }
+          const k = 1 - quieto; d += sent * vel * k * dt; const u = r(d);
+          p.position.set(u.x, (o.y != null ? o.y : alto(u.x, u.z)) + (o.dy || 0), u.z); p.rotation.y = u.ang + (sent < 0 ? PI : 0); if (p.paso) p.paso(d * 3.3 + fase, k);
+        });
+      }
+      return lista;
+    }
+    // estado('erupcion', v => …): lo que cambia en la isla cuando el juego enciende o apaga un evento. El juego llama W.estado(nombre, valor).
+    const estados = {}, oyentes = {};
+    const estado = (nombre, v) => { estados[nombre] = v; (oyentes[nombre] || []).forEach(f => { try { f(v); } catch (er) { console.error('estado ' + nombre, er); } }); };
     const ctx = {
       T, K, P, C, M, E, at, gy, mix, rnd, rr, pick, PI, tab, N, ter, alto, lado, libre, ocupa, choca, pon, siembra, tapiz, vivo, est: null, raiz: g,
+      ruta, peaton, gente, fusionar, estado: (nombre, f) => { (oyentes[nombre] = oyentes[nombre] || []).push(f); if (nombre in estados) f(estados[nombre]); }, estados,
       anim: f => anim.push(f), flujo: mFlujo, cintaGeo, estrellaGeo, TIPOS, SUBS,
       // efecto('ciclope', nodo => segundos): animación de una sola vez que el juego dispara cuando alguien cae en esa trampa o premio
       efecto: (nombre, f) => { efectos[nombre] = f; },
@@ -267,6 +321,20 @@ void main(){
       lugar: (nombre, o) => { lugares[nombre] = o; },
       nodos: f => N.filter(f), cerca: (x, z, f) => N.filter(f || (() => true)).reduce((a, b) => Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a)
     };
+
+    /* duelo: dos espadas de juguete que caen cruzadas sobre la casilla y un aro que se abre (una zona puede poner el suyo encima con efecto('duelo', …)) */
+    {
+      const esp = () => { const s = new T.Group(); s.add(at(K.box(.15, 1.5, .06, '#e9eef5', { gloss: 1 }), 0, .98, 0), at(K.box(.58, .13, .13, C.oro, { gloss: 1 }), 0, .2, 0), at(K.cyl(.07, .07, .42, '#8a4f2d'), 0, -.06, 0)); s.traverse(m => { m.castShadow = false; }); return s; };
+      const gD = new T.Group(), e1 = esp(), e2 = esp(), aro = new T.Mesh(new T.TorusGeometry(1, .07, 6, 40).rotateX(PI / 2), new T.MeshBasicMaterial({ color: '#ff5b5b', transparent: true, depthWrite: false }));
+      gD.add(e1, e2, aro); gD.visible = false; g.add(gD); let tD = -1;
+      efectos.duelo = n => { gD.position.set(n.x, n.y + .45, n.z); gD.visible = true; tD = 0; return 1.6; };
+      anim.push((t, dt) => {
+        if (tD < 0) return; tD += Math.min(.1, dt || .016); const k = Math.min(1, tD / 1.6), b = 1 - Math.pow(1 - Math.min(1, tD / .32), 3), fin = k > .86 ? (1 - k) / .14 : 1;
+        [e1, e2].forEach((e, i) => { const s = i ? -1 : 1; e.position.set(s * 1.7 * (1 - b), 2.3 - 1.15 * b + Math.sin(Math.min(1, tD / .6) * PI) * .18, 0); e.rotation.z = s * (PI - (PI - .6) * b); e.scale.setScalar(1.3 * fin + .001); });
+        aro.scale.setScalar(.5 + k * 2.8); aro.material.opacity = (1 - k) * .9; gD.rotation.y = .6 + tD * 1.4;
+        if (k >= 1) { gD.visible = false; tD = -1; }
+      });
+    }
 
     /* pasto, flores y piedritas por toda la isla (cada zona puede sumar los suyos) */
     {
@@ -336,7 +404,7 @@ void main(){
       }
     }
     console.log('isla lista en ' + Math.round(performance.now() - t0) + ' ms');
-    return { g, nodos: N, E: tab.E, tab, ter, anim, alto, lado, efectos, lugares, poda, podables, tapan, inicio: tab.inicio, cima: tab.cima, entradaVolcan: tab.entradaVolcan, puertas: tab.puertas };
+    return { g, nodos: N, E: tab.E, tab, ter, anim, alto, lado, efectos, lugares, estado, estados, alEstado: ctx.estado, poda, podables, tapan, inicio: tab.inicio, cima: tab.cima, entradaVolcan: tab.entradaVolcan, puertas: tab.puertas };
   }
   return { zona, build, icono, estrellaGeo, fusionar, flujo, cintaGeo, TIPOS, ZONAS, SUBS, C };
 })();

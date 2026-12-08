@@ -164,6 +164,16 @@ MUNDO.zona('playa', ctx => {
       if (i) { const [x0, z0] = pts[i - 1]; fijo(barra([x0, alto(x0, z0) + h * .82, z0], [x, y + h * .82, z], .035, '#fffaf0')); }
     }
   }
+  // tinto de verano: jarra y copa con su rodaja de naranja (el vino se ve por el vidrio)
+  const VINO = '#a3153a', VIDRIO = '#e8f7ff', NARANJA = '#ff9a3c';
+  function jarraTinto() {
+    return G(at(cil(.2, .17, .5, VINO, 10), 0, .25, 0), at(tubo(.21, .205, .14, VIDRIO, 10), 0, .57, 0), at(cil(.195, .195, .02, '#c22a52', 10), 0, .51, 0), at(rot(toro(.13, .03, VIDRIO, PI), 0, 0, -PI / 2), .21, .34, 0),
+      at(rot(cil(.1, .1, .03, NARANJA, 9), PI / 2, 0, .2), -.04, .6, .18), at(rot(cil(.08, .08, .025, NARANJA, 8), .3, 0, 0), .06, .53, -.06), at(caja(.08, .08, .08, VIDRIO), -.08, .54, -.05), at(caja(.07, .07, .07, VIDRIO), .1, .54, .07));
+  }
+  function copaTinto(s = 1) {
+    const g = G(at(cil(.09, .1, .02, VIDRIO, 8), 0, .01, 0), at(cil(.016, .016, .2, VIDRIO, 4), 0, .11, 0), at(cil(.1, .045, .15, VINO, 8), 0, .27, 0), at(tubo(.106, .1, .05, VIDRIO, 8), 0, .37, 0), at(rot(cil(.07, .07, .02, NARANJA, 8), PI / 2, 0, 0), .02, .38, .1));
+    g.scale.setScalar(s); return g;
+  }
   const camPt = (e, k) => { const a = e.pts[k], b = e.pts[k + 1]; return { x: a.x, y: a.y, z: a.z, ang: Math.atan2(b.x - a.x, b.z - a.z) }; };
   const tramo = (a, b, k) => { const o = []; for (let i = 0; i <= k; i++) o.push([a[0] + (b[0] - a[0]) * i / k, a[1] + (b[1] - a[1]) * i / k]); return o; };
 
@@ -240,6 +250,8 @@ MUNDO.zona('playa', ctx => {
     // vasos, cocos y piñas en la barra
     for (let i = 0; i < 9; i++) { const a = i / 9 * PI * 2 + .2, x = cos(a) * 2.25, z = sin(a) * 2.25, k = i % 3; if (k === 0) g.add(at(cil(.11, .08, .3, pick(SOL), 5), x, 1.55, z)); else if (k === 1) g.add(at(bola(.17, C.nut, null, 0), x, 1.56, z), at(rot(caja(.02, .28, .02, '#f06595'), 0, 0, -.3), x, 1.78, z)); else g.add(at(elip(.16, .22, .16, '#ffc93d', null, 0), x, 1.62, z), at(cono(.12, .26, C.leaf, 4), x, 1.94, z)); }
     for (let i = 0; i < 5; i++) g.add(at(cil(.08, .1, .42, SOL[i], 5), cos(i * 1.26) * .55, 2.36, sin(i * 1.26) * .55));
+    // tinto de verano en la barra, del lado que da a la playa
+    g.add(at(jarraTinto(), cos(1.25) * 2.3, 1.4, sin(1.25) * 2.3), at(copaTinto(1.3), cos(1.93) * 2.3, 1.4, sin(1.93) * 2.3), at(copaTinto(1.3), cos(2.08) * 2.42, 1.4, sin(2.08) * 2.42));
     // un loro en el techo
     const loro = G(at(elip(.22, .3, .2, '#f0564f'), 0, .3, 0), at(bola(.17, '#f0564f', null, 0), 0, .62, .06), at(cono(.07, .18, '#ffc93d', 4), 0, .58, .24).rotateX(PI / 2 + .5), at(elip(.07, .22, .14, '#3b9cf2', null, 0), .2, .3, -.02), at(elip(.07, .22, .14, '#3b9cf2', null, 0), -.2, .3, -.02), at(elip(.07, .3, .05, '#ffc93d', null, 0), 0, .05, -.22).rotateX(-.6));
     g.add(at(loro, 1.7, 4.55, 1.7).rotateY(.8));
@@ -253,7 +265,7 @@ MUNDO.zona('playa', ctx => {
       for (let k = 0; k < 3; k++) fijo(barra(cur(k / 3), cur((k + 1) / 3), .02, '#3d4658'));
     }
     // mesas con pufs
-    for (const [x, z] of [[8.2, 46.6], [21.4, 46.2], [7.6, 57.2]]) { const m = G(at(cil(.9, .9, .12, '#fffaf0', 10), 0, .92, 0), at(cil(.1, .14, .9, C.madera2, 5), 0, .45, 0), at(elip(.14, .2, .14, '#ffc93d', null, 0), .2, 1.16, .1), at(cil(.1, .08, .26, '#19b8a6', 5), -.25, 1.11, -.1)); for (let i = 0; i < 3; i++) { const a = i * 2.1 + rr(0, 1); m.add(at(elip(.42, .3, .42, SOL[(i * 2 + Math.abs(Math.round(x))) % 6]), cos(a) * 1.5, .28, sin(a) * 1.5)); } pon(m, x, z, 2); }
+    for (const [x, z] of [[8.2, 46.6], [21.4, 46.2], [7.6, 57.2]]) { const m = G(at(cil(.9, .9, .12, '#fffaf0', 10), 0, .92, 0), at(cil(.1, .14, .9, C.madera2, 5), 0, .45, 0), at(elip(.14, .2, .14, '#ffc93d', null, 0), .2, 1.16, .1), at(cil(.1, .08, .26, '#19b8a6', 5), -.25, 1.11, -.1)); for (let i = 0; i < 3; i++) { const a = i * 2.1 + rr(0, 1); m.add(at(elip(.42, .3, .42, SOL[(i * 2 + Math.abs(Math.round(x))) % 6]), cos(a) * 1.5, .28, sin(a) * 1.5)); } m.add(at(copaTinto(1.2), -.2, .98, .4), at(copaTinto(1.2), .45, .98, -.35)); pon(m, x, z, 2); }
   }
   // tumbonas con sombrilla, de cara al mar
   for (const [x, z, k] of [[-1.6, 56.6, 0], [2.6, 56.9, 1], [-1.2, 50.4, 2], [3.2, 50.0, 3], [-5.4, 46.2, 4]]) {
@@ -330,7 +342,7 @@ MUNDO.zona('playa', ctx => {
     const ro = P.rotulo('SALVAVIDAS', 2.0, .42, R, '#ffffff'); ro.rotation.y = PI; g.add(at(ro, 0, 4.45, -1.47));
     alta(g, -3, 69.3, 2.2);
     // boyas de la zona de nado
-    for (let k = 0; k <= 16; k++) { const a = PI * (.1 + .8 * k / 16); fijo(at(bola(.24, k % 2 ? R : '#ffffff', null, 0), cos(a) * 11.5, .07, 71.4 + sin(a) * 10.4)); }
+    for (let k = 0; k <= 16; k++) { const a = PI * (.1 + .8 * k / 16), x = cos(a) * 11.5, z = 71.4 + sin(a) * 10.4; if (alto(x, z) < -.2) fijo(at(bola(.24, k % 2 ? R : '#ffffff', null, 0), x, .07, z)); }   // las que caen en la península nueva no van
   }
 
   /* ====================== el faro del cuerno sureste ====================== */
@@ -412,7 +424,7 @@ MUNDO.zona('playa', ctx => {
     const hx = -57.5, hz = 51.4; pon(palma(5.8, .16), hx - 2.3, hz, .6); pon(palma(6.3, .2), hx + 2.3, hz, .6);
     pon(G(at(elip(1.9, .22, .55, '#ff7a59', null, 2), 0, 1.15, 0), at(elip(1.5, .1, .5, '#fffaf0'), 0, 1.25, 0), barra([-1.8, 1.25, 0], [-2.2, 1.9, 0], .03, '#fffaf0'), barra([1.8, 1.25, 0], [2.2, 1.9, 0], .03, '#fffaf0'), at(elip(.3, .12, .3, '#ffc93d', null, 0), 1.2, 1.4, 0)), hx, hz, 0);
     // campamento de pesca junto a la caleta
-    pon(bote('#3b9cf2'), -52.2, 62.6, 1.8, { ry: 2.2, y: alto(-52.2, 62.6) - .12 }); pon(bote('#ffc93d'), -48.6, 64.2, 1.8, { ry: 2.6, y: alto(-48.6, 64.2) - .12 });
+    pon(bote('#3b9cf2'), -57.4, 66.2, 1.8, { ry: 2.4, y: alto(-57.4, 66.2) - .12 }); pon(bote('#ffc93d'), -55.8, 70.4, 1.8, { ry: 2.9, y: alto(-55.8, 70.4) - .12 });   // (se movieron: estorbaban al desvío del aeropuerto)
     pon(redPesca(), -55.6, 59.2, 1.8, { ry: -.5 }); pon(P.caja(.8), -50.2, 59.6, .6); pon(P.caja(.6, C.madera2), -49.4, 60.4, .4, { ry: .6 }); pon(P.barril('#f27b5c'), -57.6, 61.8, .6);
     const ancla = G(at(cil(.09, .09, 1.5, '#4a5061', 5), 0, .95, 0), at(toro(.2, .06, '#4a5061'), 0, 1.85, 0), at(caja(.9, .12, .12, '#4a5061'), 0, 1.5, 0), at(rot(toro(.6, .09, '#4a5061', PI), 0, 0, PI), 0, .7, 0)); pon(rot(ancla, 0, 0, .5), -48.8, 60.8, .8, { y: alto(-48.8, 60.8) + .1 });
     // tortugas rumbo al mar
@@ -426,6 +438,262 @@ MUNDO.zona('playa', ctx => {
       g.position.set(x, alto(x, z), z); g.rotation.set(.05 * (i ? 1 : -1), 0, .06); fijo(g);
     });
   }
+
+  /* ====================== etapa 3: la subida a El Valle, el desvío del aeropuerto y los gustos de Lucho y Yorka ====================== */
+  const dCas = (x, z) => { let d = 1e9; for (const n of ctx.N) { const q = hyp(x - n.x, z - n.z); if (q < d) d = q; } return d; };
+  // de las coordenadas de una pieza (en x0, z0, girada ry) al mundo
+  const aMundo = (x0, z0, ry, lx, lz) => [x0 + lx * cos(ry) + lz * sin(ry), z0 - lx * sin(ry) + lz * cos(ry)];
+  // texto pintado en un lienzo chico; con `borde`, letras con contorno
+  const texto = (txt, w, h, bg, fg, o = {}) => {
+    const c = document.createElement('canvas'); c.width = 512; c.height = Math.max(32, Math.round(512 * h / w)); const x = c.getContext('2d');
+    x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height); x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+    const fu = s => `700 ${s}px Fredoka, "Arial Rounded MT Bold", "Segoe UI Symbol", sans-serif`; let sz = c.height * (o.k || .66); x.font = fu(sz);
+    while (x.measureText(txt).width > c.width * .9 && sz > 10) { sz -= 2; x.font = fu(sz); }
+    if (o.borde) { x.lineWidth = sz * .16; x.strokeStyle = o.borde; x.strokeText(txt, c.width / 2, c.height * .55); }
+    x.fillStyle = fg; x.fillText(txt, c.width / 2, c.height * .55);
+    const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 4; const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map: tx, roughness: .6 })); m.receiveShadow = true; return m;
+  };
+  // el mismo texto por las dos caras de un tablero de grosor e (comparten material: se dibujan juntas)
+  const dosTextos = (txt, w, h, bg, fg, e, o) => { const a = texto(txt, w, h, bg, fg, o), b = new T.Mesh(a.geometry, a.material); b.rotation.y = PI; a.position.z = e / 2 + .012; b.position.z = -e / 2 - .012; return G(a, b); };
+  // aparta el paso de la gente para que luego no le caigan rocas, troncos ni toallas encima
+  const aparta = (pts, dmin) => { const den = []; pts.forEach((q, i) => { if (i) den.push([(q[0] + pts[i - 1][0]) / 2, (q[1] + pts[i - 1][1]) / 2]); den.push(q.slice()); });
+    return den.map(([x, z]) => { for (let k = 0; k < 30; k++) { let bi = 0, bd = 1e9; for (let i = 0; i < cam.length; i += 2) { const q = hyp(x - cam[i], z - cam[i + 1]); if (q < bd) { bd = q; bi = i; } } if (bd >= dmin) break; x += (x - cam[bi]) / (bd || 1) * (dmin - bd + .05); z += (z - cam[bi + 1]) / (bd || 1) * (dmin - bd + .05); } return [x, z]; }); };
+  const reserva = (pts, r = .9) => { const f = ctx.ruta(pts); for (let d = 0; d <= f.largo; d += 1.2) { const q = f(d); ocupa(q.x, q.z, r); } };
+  // gente quieta: la misma figurita que ctx.peaton pero con piezas sueltas, para que se funda (con sus colores) con lo demás de la zona
+  const PIEL = ['#f2c9a0', '#e3ad80', '#c98d62', '#9a6544', '#f7d9bc'], PELO = ['#2b2118', '#4a2f1d', '#15151a', '#7a4a22', '#d9b25f'], ROPA = ['#e8554e', '#2f7fd6', '#ffd23e', '#39b97a', '#b06be0', '#ff8a3c', '#3dc1c9'];
+  function muneco(op = {}) {
+    const piel = op.piel || pick(PIEL), pelo = op.pelo || pick(PELO), ropa = op.ropa || pick(ROPA), pant = op.pant || '#27323f', largo = op.largo ?? rnd() < .45, p = new T.Group();
+    p.add(at(K.box(.6, .66, .4, ropa, { r: .16 }), 0, 1.02, 0), at(K.box(.56, .2, .38, pant, { r: .08 }), 0, .7, 0), at(K.ball(.33, piel), 0, 1.62, 0));
+    const cap = K.ball(.345, pelo); cap.scale.set(1, .72, 1.02); p.add(at(cap, 0, 1.72, -.04)); if (largo) p.add(at(K.box(.56, .5, .2, pelo, { r: .09 }), 0, 1.45, -.24));
+    if (op.gorro) p.add(at(K.cyl(.36, .37, .16, op.gorro), 0, 1.9, 0), at(K.cyl(.5, .5, .04, op.gorro), 0, 1.83, .1));
+    for (const s of [1, -1]) p.add(at(K.ball(.045, '#2a2228'), s * .12, 1.64, .3));
+    const miembro = (x, y, r, h, c, pie) => { const q = new T.Group(); q.add(at(K.cyl(r, r * .92, h, c), 0, -h / 2, 0)); q.add(pie ? at(K.box(r * 2.2, .12, r * 3.1, pie, { r: .05 }), 0, -h - .02, .06) : at(K.ball(r * 1.15, piel), 0, -h, 0)); q.position.set(x, y, 0); p.add(q); return q; };
+    p.piernas = [miembro(.15, .66, .115, .56, pant, '#3b3340'), miembro(-.15, .66, .115, .56, pant, '#3b3340')]; p.brazos = [miembro(.39, 1.26, .085, .46, ropa), miembro(-.39, 1.26, .085, .46, ropa)];
+    if (op.s) p.scale.setScalar(op.s); return p;
+  }
+  // Devuelve un grupo (g.p es la figurita); pose 'sentado', 'acostado' o de pie
+  const persona = (o = {}, pose, dy = 0) => {
+    const p = muneco(o), s = o.s || 1, g = G(p); g.p = p;
+    if (pose === 'sentado') { p.piernas.forEach(l => { l.rotation.x = -PI / 2; }); p.brazos.forEach(a => { a.rotation.x = -.3; }); p.position.y = -.55 * s + dy; }
+    else if (pose === 'acostado') { p.rotation.x = -PI / 2 + .12; p.position.set(0, .22 * s + dy, .95 * s); p.brazos.forEach((a, i) => { a.rotation.z = i ? -.25 : .25; }); }
+    else p.position.y = dy;
+    return g;
+  };
+
+  /* ---------- el letrero «Sube de Nivel» al pie de la escalera de El Valle ---------- */
+  let SUBE;
+  {
+    const cands = [[-20.6, 34.4], [-20.2, 34.9], [-19.6, 34.4], [-19, 35]];   // al este de la puerta: visto desde la playa no tapa la subida
+    const [x, z] = cands.find(([x, z]) => dCas(x, z) >= 4.9 && libre(x, z, 2.2)) || cands[0];
+    const ry = .04, TQ = '#19b8a6', PX2 = 3.05, g = new T.Group(), y = Math.min(...[-1, 0, 1].map(s => alto(x + s * PX2 * cos(ry), z - s * PX2 * sin(ry)))) - .04;
+    for (const s of [1, -1]) {
+      g.add(at(cil(.6, .68, .3, C.oro, 10), s * PX2, .15, 0));
+      for (let k = 0; k < 5; k++) g.add(at(cil(.24, .24, .63, k % 2 ? '#ffffff' : TQ, 10), s * PX2, .6 + k * .63, 0));   // postes a rayas, como la puerta
+      g.add(at(bola(.34, '#ffffff'), s * PX2, 3.7, 0), at(M(ctx.estrellaGeo(.4, .13), C.oro), s * PX2, 4.3, 0));
+    }
+    g.add(at(K.box(6.5, 1.8, .34, '#ffffff', { r: .35 }), 0, 2.6, 0), at(dosTextos('Sube de Nivel', 6.0, 1.36, TQ, '#ffffff', .34, { borde: '#0b7268' }), 0, 2.6, 0));
+    pon(g, x, z, 3.4, { y, ry });
+    // la flecha grande que sube y baja encima del letrero (una sola pieza)
+    const sh = new T.Shape(); sh.moveTo(-.42, 0); sh.lineTo(.42, 0); sh.lineTo(.42, .95); sh.lineTo(1.0, .95); sh.lineTo(0, 2.0); sh.lineTo(-1.0, .95); sh.lineTo(-.42, .95); sh.closePath();
+    const fg = new T.ExtrudeGeometry(sh, { depth: .3, bevelEnabled: true, bevelThickness: .08, bevelSize: .08, bevelSegments: 2, curveSegments: 2 }); fg.translate(0, 0, -.15);
+    const fb = fg.clone(); fb.scale(1.2, 1.12, .75); fb.translate(0, -.12, 0);
+    const fl = funde(G(M(fg, '#ffc93d'), M(fb, '#ffffff'))); vivo.add(fl);
+    vida.push(t => { fl.position.set(x, y + 3.75 + .3 * Math.abs(sin(t * 2.1)), z); fl.rotation.y = ry + .3 * sin(t * .8); });
+    ocupa(x + sin(ry) * 4.2, z + cos(ry) * 4.2, 2.4);   // que ninguna palmera le quede delante…
+    for (const k of [8, 11, 14]) ocupa(x + .22 * k, z + .98 * k, 2);   // …ni entre el letrero y la vista de toda la playa
+    SUBE = { x, z, ry };
+  }
+
+  /* ---------- gimnasio al aire libre, dentro del desvío del aeropuerto ---------- */
+  const GX = -31.6, GZ = 69.6, GR = .12;
+  {
+    const g = new T.Group(), AM = '#ffd43b', RJ = '#f0564f', MET = '#c9cfd6', NEG = '#2f3640', y0 = .14;
+    g.add(at(K.box(9.4, .14, 6.2, '#3b9cf2', { r: .25 }), 0, .07, 0), at(caja(.1, .012, 5.6, '#ffffff'), -1.0, .145, 0), at(caja(8.6, .012, .1, '#ffffff'), 0, .145, -.2));
+    for (const s of [1, -1]) g.add(at(caja(9.9, .22, .24, C.madera2), 0, .11, s * 3.2), at(caja(.24, .22, 6.64, C.madera2), s * 4.83, .11, 0));
+    // barra de dominadas
+    const BX = -2.9, BZ = -1.5, BH = 2.5;
+    for (const s of [1, -1]) g.add(at(cil(.11, .13, BH + .1, AM, 8), BX + s * 1.15, y0 + BH / 2, BZ), at(bola(.16, RJ, null, 0), BX + s * 1.15, y0 + BH + .12, BZ), at(cil(.24, .28, .12, NEG, 8), BX + s * 1.15, y0 + .06, BZ));
+    g.add(at(rot(cil(.05, .05, 2.4, MET, 6), 0, 0, PI / 2), BX, y0 + BH - .05, BZ));
+    // paralelas
+    for (const sz of [1, -1]) { for (const sx of [1, -1]) g.add(at(cil(.07, .08, 1.2, AM, 6), .9 + sx * 1.0, y0 + .6, -1.8 + sz * .34)); g.add(at(rot(cil(.045, .045, 2.3, MET, 6), 0, 0, PI / 2), .9, y0 + 1.2, -1.8 + sz * .34)); }
+    // banca con su barra de pesas en el soporte
+    const KX = 3.2, KZ = .7;
+    g.add(at(K.box(.56, .16, 1.5, RJ, { r: .4 }), KX, y0 + .5, KZ), at(caja(.14, .42, .44, NEG), KX, y0 + .21, KZ + .5), at(caja(.14, .42, .44, NEG), KX, y0 + .21, KZ - .5));
+    for (const s of [1, -1]) g.add(at(cil(.045, .045, 1.25, NEG, 5), KX + s * .45, y0 + .62, KZ - .8), at(caja(.12, .05, .14, NEG), KX + s * .45, y0 + 1.2, KZ - .77));
+    g.add(at(rot(cil(.03, .03, 2.0, MET, 5), 0, 0, PI / 2), KX, y0 + 1.27, KZ - .8));
+    for (const s of [1, -1]) g.add(at(rot(cil(.34, .34, .1, NEG, 12), 0, 0, PI / 2), KX + s * .78, y0 + 1.27, KZ - .8), at(rot(cil(.24, .24, .1, RJ, 10), 0, 0, PI / 2), KX + s * .66, y0 + 1.27, KZ - .8));
+    // estante de mancuernas
+    const RX = -.2, RZ = 2.1;
+    g.add(at(caja(2.5, .1, .56, NEG), RX, y0 + .52, RZ), at(caja(2.5, .08, .56, NEG), RX, y0 + .2, RZ)); for (const s of [1, -1]) g.add(at(caja(.1, .56, .56, NEG), RX + s * 1.2, y0 + .28, RZ));
+    ['#f0564f', '#3b9cf2', '#ffd43b', '#19b8a6', '#a66bf0'].forEach((c, i) => { const m = G(at(rot(cil(.03, .03, .42, MET, 5), PI / 2, 0, 0), 0, 0, 0), at(rot(cil(.1, .1, .11, c, 6), PI / 2, 0, 0), 0, 0, .2), at(rot(cil(.1, .1, .11, c, 6), PI / 2, 0, 0), 0, 0, -.2)); m.scale.setScalar(1.1 - i * .07); g.add(at(m, RX - .96 + i * .48, y0 + .67, RZ)); });
+    // pesas rusas, llanta, balón y una toalla
+    for (const [x, z, c] of [[-4.0, 2.2, NEG], [-3.3, 2.5, RJ]]) g.add(at(bola(.22, c), x, y0 + .2, z), at(toro(.13, .04, c), x, y0 + .44, z));
+    g.add(at(rot(toro(.62, .24, NEG), PI / 2, 0, 0), 3.1, y0 + .24, -1.9), at(bola(.3, AM), 1.9, y0 + .3, 2.4), at(caja(.5, .04, .9, '#fffaf0'), KX, y0 + .6, KZ + .1), at(cil(.07, .07, .26, '#3b9cf2', 6), KX + .3, y0 + .71, KZ + .55));
+    // letrero de dos caras
+    g.add(at(G(at(cil(.08, .1, 2.0, C.madera2, 5), -1.35, 1.0, 0), at(cil(.08, .1, 2.0, C.madera2, 5), 1.35, 1.0, 0), at(K.box(3.1, .95, .2, '#ffffff', { r: .3 }), 0, 1.95, 0), at(dosTextos('Gimnasio', 2.8, .72, AM, RJ, .2, { borde: '#ffffff' }), 0, 1.95, 0)), -1.4, 0, 3.75));
+    // una que descansa en la banca, con su botella
+    const des = persona({ ropa: '#ff8fb1', pant: '#27323f', largo: true, pelo: '#4a2f1d' }, 'sentado', y0 + .62); des.p.piernas.forEach(l => { l.rotation.x = -.55; }); des.p.brazos[0].rotation.x = -2.3;
+    des.p.brazos[0].add(at(cil(.06, .06, .24, '#19b8a6', 6), 0, -.5, .05)); g.add(at(des, KX, 0, KZ + .55));
+    pon(g, GX, GZ, 5.6, { ry: GR });
+    // el que hace dominadas: las manos quedan en la barra y el cuerpo sube y baja
+    const a1 = ctx.peaton({ ropa: RJ, pant: '#27323f', piel: '#c98d62', pelo: '#15151a', largo: false }); vivo.add(a1); a1.rotation.y = GR;
+    const [bx, bz] = aMundo(GX, GZ, GR, BX, BZ), by = alto(GX, GZ) + y0 + BH - .05, fx = sin(GR), fz = cos(GR);
+    vida.push(t => {
+      const c = Math.min(1, Math.max(0, .5 - .62 * cos(t * 2.2))), u = c * c * (3 - 2 * c), D = .47 - .36 * u, th = -Math.acos(-D / .5), hz = -sin(th) * .5;
+      a1.position.set(bx - fx * hz, by - D - 1.26, bz - fz * hz); a1.brazos[0].rotation.x = a1.brazos[1].rotation.x = th; a1.piernas[0].rotation.x = .15 + .3 * u; a1.piernas[1].rotation.x = .25 + .3 * u;
+    });
+  }
+
+  /* ---------- la taquería, con su trompo de pastor ---------- */
+  const TX = -48.6, TZ = 51.4, TR = 1.0;
+  {
+    const g = new T.Group(), RJ = '#f0564f', B = '#fffaf0', TOR = '#f3dca0', NEG = '#3d4658', y0 = .26;
+    g.add(at(K.box(6.8, .26, 4.4, C.madera, { r: .15 }), 0, .13, .1));                                                                  // tarima
+    g.add(at(caja(4.8, 2.9, .2, '#ffc93d'), 0, y0 + 1.45, -1.55), at(caja(4.6, 1.0, .6, B), 0, y0 + .5, -1.15));                     // pared y mesa de atrás
+    for (const s of [1, -1]) g.add(at(caja(.16, 1.25, 2.7, '#ffc93d'), s * 2.42, y0 + .62, -.2), at(cil(.1, .1, 3.0, C.madera2, 6), s * 2.42, y0 + 1.5, 1.12));
+    g.add(at(K.box(4.7, 1.0, 1.0, '#19b8a6', { r: .15 }), 0, y0 + .5, .6), at(K.box(4.9, .14, 1.3, B, { r: .3 }), 0, y0 + 1.07, .6));   // mostrador
+    for (let i = 0; i < 6; i++) g.add(at(caja(.5, .5, .04, i % 2 ? '#ffc93d' : '#ff8fb1'), -1.9 + i * .76, y0 + .5, 1.11));          // azulejos
+    // toldo a rayas con orilla de picos
+    for (let i = 0; i < 9; i++) g.add(at(rot(caja(.56, .1, 3.3, i % 2 ? B : RJ), .3, 0, 0), -2.24 + i * .56, y0 + 3.0, -.05));
+    for (let i = 0; i < 9; i++) g.add(at(rot(cil(.2, .2, .05, i % 2 ? B : RJ, 8, null), PI / 2, 0, 0), -2.24 + i * .56, y0 + 2.5, 1.56));
+    // letrero «Tacos» con dos chiles
+    g.add(at(K.box(3.3, 1.05, .22, RJ, { r: .3 }), 0, y0 + 3.85, -1.45), at(dosTextos('Tacos', 2.9, .8, '#ffd43b', RJ, .22, { borde: B, k: .78 }), 0, y0 + 3.85, -1.45));
+    for (const s of [1, -1]) g.add(at(rot(elip(.13, .42, .13, '#e8332b', null, 0), 0, 0, s * .5), s * 1.95, y0 + 3.9, -1.45), at(cono(.07, .16, '#2fbf6b', 5), s * 2.12, y0 + 4.3, -1.45));
+    // papel picado
+    g.add(barra([-2.4, y0 + 2.7, 1.25], [2.4, y0 + 2.7, 1.25], .015, '#ffffff')); for (let i = 0; i < 9; i++) g.add(at(caja(.34, .4, .012, SOL[i % 6]), -2.0 + i * .5, y0 + 2.48, 1.26));
+    // en el mostrador: tortillas, comal, tacos servidos, salsas y limones
+    for (let i = 0; i < 6; i++) g.add(at(cil(.26, .26, .025, TOR, 10), -1.55, y0 + 1.16 + i * .03, .55));
+    g.add(at(cil(.45, .45, .05, NEG, 10), -.55, y0 + 1.17, .45), at(cil(.23, .23, .02, TOR, 10), -.65, y0 + 1.21, .4), at(cil(.23, .23, .02, TOR, 10), -.4, y0 + 1.22, .55));
+    const taco = () => G(at(rot(M(geo('taco', () => dosCaras(new T.CylinderGeometry(.14, .14, .36, 8, 1, true, PI, PI))), TOR), 0, 0, PI / 2), 0, .14, 0), at(elip(.09, .07, .16, '#b5502a', null, 0).rotateY(PI / 2), 0, .12, 0), at(bola(.04, '#2fbf6b', null, 0), .05, .19, .03), at(bola(.035, '#ffffff', null, 0), -.06, .19, -.02));
+    g.add(at(cil(.32, .32, .03, B, 10), .72, y0 + 1.16, .5)); for (let i = 0; i < 2; i++) g.add(at(taco(), .72, y0 + 1.16, .38 + i * .24));
+    [['#d62828', -.35], ['#2fbf6b', -.05], ['#ff8a3c', .25]].forEach(([c, x]) => g.add(at(cil(.14, .1, .1, B, 8), x, y0 + 1.19, 1.0), at(cil(.12, .12, .02, c, 8), x, y0 + 1.24, 1.0)));
+    for (const [c, x] of [['#d62828', -2.15], ['#2fbf6b', -1.95]]) g.add(at(cil(.07, .08, .3, c, 6), x, y0 + 1.29, .95), at(cono(.03, .12, c, 5), x, y0 + 1.5, .95));
+    g.add(at(cil(.16, .12, .1, '#e9dcc0', 8), .75, y0 + 1.19, 1.0)); for (let i = 0; i < 4; i++) g.add(at(bola(.065, '#8fd14f', null, 0), .75 + cos(i * 1.6) * .07, y0 + 1.27, 1.0 + sin(i * 1.6) * .07));
+    // la plancha encendida detrás del trompo
+    g.add(at(caja(.62, 1.15, .1, '#ff7a3c', LUZ), 1.75, y0 + 1.78, .02), at(caja(.72, .1, .2, NEG), 1.75, y0 + 2.4, .02), at(caja(.72, 1.2, .06, NEG), 1.75, y0 + 1.78, -.05), at(cil(.3, .3, .05, NEG, 10), 1.75, y0 + 1.17, .45));
+    // el taquero y dos clientes; mesas altas a los lados
+    const tq = persona({ ropa: B, pant: '#27323f', gorro: '#ffffff', largo: false }); tq.p.brazos.forEach(a => { a.rotation.x = -.7; }); g.add(at(tq, -.6, y0, -.42));
+    const c1 = persona({ ropa: '#3b9cf2', largo: false }); c1.rotation.y = PI; g.add(at(c1, -1.3, y0, 1.75));
+    const mesa = (x, z) => { g.add(at(cil(.07, .09, 1.05, NEG, 6), x, .52, z), at(cil(.3, .34, .05, NEG, 8), x, .03, z), at(cil(.5, .5, .06, B, 12), x, 1.08, z), at(cil(.22, .22, .02, B, 10), x - .1, 1.12, z), at(taco(), x - .1, 1.13, z), at(cil(.08, .08, .24, '#e8332b', 8), x + .22, 1.23, z + .1)); for (const s of [1, -1]) g.add(at(cil(.04, .04, .66, NEG, 5), x + s * .75, .33, z + .2), at(cil(.22, .22, .08, RJ, 8), x + s * .75, .7, z + .2)); };
+    mesa(4.0, 1.3); mesa(-4.1, 1.5);
+    const c2 = persona({ ropa: '#ffd23e', largo: true }); c2.p.brazos[0].rotation.x = -1.5; c2.p.brazos[0].add(at(rot(taco(), 0, PI / 2, 0), 0, -.55, .05)); c2.rotation.y = -PI / 2; g.add(at(c2, 4.95, 0, 1.1));
+    pon(g, TX, TZ, 4.8, { ry: TR });
+    // el trompo que gira: carne en capas, vetas doradas y la piña arriba
+    const tr = new T.Group(), rs = [.22, .26, .29, .31, .33, .34, .32];
+    tr.add(at(cil(.03, .03, 1.6, '#c9cfd6', 5), 0, .8, 0));
+    for (let k = 0; k < 6; k++) tr.add(at(cil(rs[k + 1], rs[k], .18, k % 2 ? '#c8642e' : '#a9431d', 10), 0, .14 + .18 * k + .09, 0));
+    for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2; tr.add(at(rot(caja(.07, .62, .05, '#e8913f'), 0, PI / 2 - a, 0), cos(a) * .3, .78, sin(a) * .3)); }
+    tr.add(at(elip(.16, .2, .16, '#ffc93d', null, 0), 0, 1.38, 0), at(cono(.11, .28, C.leaf, 5), 0, 1.68, 0), at(bola(.12, '#fffaf0', null, 0), 0, .09, 0));
+    tr.scale.setScalar(.82); const tro = funde(G(tr)), [tx, tz] = aMundo(TX, TZ, TR, 1.75, .45), ty = alto(TX, TZ) + y0 + 1.19; vivo.add(tro);
+    vida.push(t => { tro.position.set(tx, ty, tz); tro.rotation.y = t * 1.1; });
+  }
+
+  /* ---------- tinto de verano junto a la palapa ---------- */
+  {
+    const x = 16.4, z = 58.2, g = new T.Group(), NEG = '#3d4658';
+    g.add(at(cil(.07, .09, 1.05, NEG, 6), 0, .52, 0), at(cil(.36, .4, .06, NEG, 8), 0, .03, 0), at(cil(.62, .62, .07, '#fffaf0', 12), 0, 1.08, 0));
+    g.add(at(jarraTinto(), -.15, 1.115, -.12), at(copaTinto(1.25), .3, 1.115, .22), at(copaTinto(1.25), -.32, 1.115, .3), at(cil(.17, .12, .09, '#e9dcc0', 8), .3, 1.16, -.3));
+    for (let i = 0; i < 3; i++) g.add(at(bola(.08, NARANJA, null, 0), .3 + cos(i * 2.1) * .06, 1.24, -.3 + sin(i * 2.1) * .06));
+    // la pizarra
+    const pz = G(at(K.box(2.7, 1.0, .1, C.madera, { r: .3 }), 0, 1.55, 0), at(dosTextos('Tinto de verano', 2.45, .78, '#7a1631', '#ffffff', .1), 0, 1.55, 0), at(cil(.06, .07, 2.05, C.madera2, 5), -1.2, 1.02, -.07), at(cil(.06, .07, 2.05, C.madera2, 5), 1.2, 1.02, -.07), at(copaTinto(1.6), .95, 2.05, 0), at(copaTinto(1.6), -.95, 2.05, 0));
+    g.add(at(pz, 2.0, 0, .35).rotateY(-.3));
+    // dos que brindan
+    for (const s of [1, -1]) {
+      const p = persona(s > 0 ? { ropa: '#3dc1c9', pant: '#e9dcc0', largo: false } : { ropa: '#ff8fb1', pant: '#3b5b8c', largo: true }); p.p.brazos[s > 0 ? 1 : 0].rotation.x = -1.55; p.p.brazos[s > 0 ? 1 : 0].add(at(copaTinto(1.1), 0, -.55, -.15).rotateX(PI / 2));
+      p.rotation.y = s > 0 ? -PI / 2 : PI / 2; g.add(at(p, s * .95, 0, -.05));
+    }
+    pon(g, x, z, 1.7, { ry: .2 });
+  }
+
+  /* ---------- el carrito de Cola junto a la cancha ---------- */
+  {
+    const g = new T.Group(), R = '#e8332b', B = '#ffffff', lata = () => G(at(cil(.09, .09, .26, R, 8), 0, .13, 0), at(cil(.085, .085, .02, '#d9dde2', 8), 0, .27, 0), at(caja(.12, .05, .01, B), 0, .14, .09));
+    g.add(at(K.box(1.7, .95, 1.0, R, { r: .25 }), 0, .8, 0), at(caja(1.72, .12, 1.02, B), 0, .42, 0), at(dosTextos('Cola', 1.25, .5, R, B, 1.0, { k: .8 }), 0, .86, 0));
+    for (const s of [1, -1]) g.add(at(rot(cil(.3, .3, .12, '#3d4658', 10), 0, 0, PI / 2), s * .92, .3, -.1), at(rot(cil(.12, .12, .14, '#d9dde2', 8), 0, 0, PI / 2), s * .93, .3, -.1));
+    g.add(at(K.box(1.5, .12, .8, '#e8f7ff', { r: .4 }), 0, 1.29, 0), at(rot(K.box(1.7, .1, 1.0, R, { r: .3 }), -1.15, 0, 0), 0, 1.72, -.72), barra([-.85, 1.1, .3], [-1.35, 1.3, .3], .03, '#d9dde2'), barra([-.85, 1.1, -.3], [-1.35, 1.3, -.3], .03, '#d9dde2'), barra([-1.35, 1.3, -.32], [-1.35, 1.3, .32], .04, '#3d4658'));
+    for (let i = 0; i < 6; i++) g.add(at(rot(lata(), rr(-.25, .25), 0, rr(-.25, .25)), -.5 + (i % 3) * .5, 1.22, -.2 + Math.floor(i / 3) * .4));
+    const so = sombrilla(R); so.scale.setScalar(.85); g.add(at(so, .45, 0, -.3));
+    g.add(at(P.caja(.6), 1.5, 0, .25)); [[0, 0], [.2, 0], [-.2, 0], [.1, .27], [-.1, .27], [0, .54]].forEach(([dx, dy]) => g.add(at(lata(), 1.5 + dx, .6 + dy, .25)));
+    const p = persona({ ropa: '#fffaf0', pant: '#3b5b8c', largo: false, gorro: '#19b8a6' }); p.p.brazos[0].rotation.x = -2.5; p.p.brazos[0].add(at(lata(), 0, -.52, .08).rotateX(PI)); p.rotation.y = -.5; g.add(at(p, 1.1, 0, 1.6));
+    pon(g, -17.4, 57.9, 1.9, { ry: .3 });
+  }
+
+  /* ---------- viajes: poste de flechas, bienvenida, turistas con maletas y carrito de maletas ---------- */
+  {
+    const x = -8.4, z = 68.6, g = G(at(cil(.13, .16, 4.5, C.madera2, 6), 0, 2.25, 0), at(bola(.22, '#ffc93d', null, 0), 0, 4.56, 0), at(cil(.38, .44, .22, '#cfc6bd', 8), 0, .11, 0));
+    [['Aeropuerto ✈', -35, 95, '#3b9cf2'], ['El Arco', -79, 83.4, '#ff7a59'], ['Isla de la Odisea', 75, 46, '#19b8a6'], ['El Valle ▲', -26, 36, '#2fbf6b']].forEach(([txt, tx, tz, c], i) => {
+      const w = 2.9, h = .56, sh = new T.Shape(); sh.moveTo(0, -h / 2); sh.lineTo(w - .42, -h / 2); sh.lineTo(w, 0); sh.lineTo(w - .42, h / 2); sh.lineTo(0, h / 2); sh.closePath();
+      const eg = new T.ExtrudeGeometry(sh, { depth: .1, bevelEnabled: true, bevelThickness: .03, bevelSize: .03, bevelSegments: 1 }); eg.translate(0, 0, -.05);
+      const fl = G(M(eg, c), at(dosTextos(txt, w - .62, h - .1, c, '#ffffff', .16), (w - .42) / 2 + .02, 0, 0));
+      fl.position.set(0, 4.15 - i * .62, 0); fl.rotation.y = Math.atan2(-(tz - z), tx - x); g.add(fl);
+    });
+    pon(g, x, z, 1.7);
+    // maletas sueltas junto al poste
+    pon(G(at(K.box(.5, .66, .28, '#a66bf0', { r: .3 }), 0, .4, 0), at(rot(toro(.1, .025, '#3d4658', PI), 0, 0, 0), 0, .73, 0), at(K.box(.42, .52, .26, '#ffc93d', { r: .3 }), .55, .33, .12)), x + .9, z - 1.0, .6, { ry: .4 });
+  }
+  {
+    const x = -38.6, z = 53.6, ry = -.2, g = new T.Group();
+    for (const s of [1, -1]) { for (let k = 0; k < 6; k++) g.add(at(cil(.2 - k * .008, .24 - k * .008, .62, k % 2 ? C.trunk : C.trunk2, 7), s * 3.35, .31 + k * .6, 0)); g.add(at(arbusto(.55, C.leaf), s * 3.35, 3.5, 0)); }
+    g.add(at(K.box(7.1, 1.65, .3, '#ffffff', { r: .35 }), 0, 2.55, 0), at(dosTextos('Bienvenidos a la Playa', 6.6, 1.25, '#3b9cf2', '#ffffff', .3, { borde: '#1f5fa8' }), 0, 2.55, 0));
+    g.add(at(bola(.5, '#ffc93d'), 0, 3.95, 0)); for (let i = 0; i < 9; i++) { const a = i / 8 * PI; g.add(at(rot(cono(.11, .36, '#ffb020', 4), 0, 0, a - PI / 2), cos(a) * .78, 3.95 + sin(a) * .78, 0)); }
+    for (const s of [1, -1]) for (const f of [1, -1]) g.add(at(M(ctx.estrellaGeo(.26, .08), '#ff8a3c'), s * 3.0, 1.95, f * .18));
+    pon(g, x, z, 3.6, { ry });
+  }
+  {
+    // carrito de maletas a un lado del camino del aeropuerto, con una turista que mira el mapa
+    const g = new T.Group(), MET = '#c9cfd6';
+    g.add(at(caja(1.5, .08, .9, MET), 0, .3, 0), at(cil(.035, .035, 1.15, MET, 5), -.72, .88, -.38), at(cil(.035, .035, 1.15, MET, 5), -.72, .88, .38), at(rot(cil(.045, .045, .9, '#3d4658', 5), PI / 2, 0, 0), -.72, 1.45, 0));
+    for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) g.add(at(rot(cil(.12, .12, .06, '#3d4658', 8), PI / 2, 0, 0), sx * .6, .13, sz * .4));
+    g.add(at(K.box(1.15, .42, .74, '#f0564f', { r: .3 }), .05, .55, 0), at(rot(K.box(.9, .38, .6, '#3b9cf2', { r: .3 }), 0, .2, 0), 0, .95, 0), at(K.box(.62, .52, .34, '#ffd43b', { r: .3 }), -.1, 1.4, 0), at(toro(.1, .025, '#3d4658', PI), -.1, 1.68, 0));
+    const p = persona({ ropa: '#19b8a6', pant: '#e9dcc0', largo: true, gorro: '#fffaf0' }); p.p.brazos.forEach(a => { a.rotation.x = -1.15; }); p.p.add(at(rot(caja(.7, .5, .02, '#fffaf0'), -.5, 0, 0), 0, 1.12, .56), at(rot(caja(.3, .3, .025, '#7fd9f2'), -.5, 0, 0), -.1, 1.14, .575));
+    g.add(at(p, 1.3, 0, .9).rotateY(-2.2));
+    pon(g, -13.4, 77.6, 1.6, { ry: .6 });
+  }
+  // turistas que van y vienen del aeropuerto, al lado del camino (no encima), jalando su maleta
+  {
+    const pts = aparta([[-10.4, 67.2], [-11.8, 70.6], [-15.6, 74.7], [-20.5, 78.7], [-25.8, 81.3]], 2.6).filter(q => q[1] < 81.6); reserva(pts, .8);
+    const MAL = ['#a66bf0', '#ffc93d', '#f0564f'];
+    ctx.gente(pts, { n: 2, vel: .9, pausa: 2, hacer: i => {
+      const p = ctx.peaton({ ropa: ['#ff8a3c', '#fffaf0'][i], pant: ['#3b5b8c', '#e9dcc0'][i], gorro: i ? '#ffd23e' : null, largo: !!i }), c = MAL[i];
+      p.add(funde(G(at(rot(K.box(.42, .6, .24, c, { r: .3 }), .5, 0, 0), .42, .38, -.78), barra([.42, .62, -.64], [.4, .82, -.22], .025, '#3d4658'), at(rot(cil(.06, .06, .3, '#3d4658', 6), 0, 0, PI / 2), .42, .06, -.93))));
+      const ps = p.paso; p.paso = (f, k) => { ps(f, k); p.brazos[0].rotation.x = .45; }; return p;
+    } });
+  }
+
+  /* ---------- vida en la arena y en el agua ---------- */
+  {
+    // por la orilla
+    const orilla = [[.8, 68.7], [6, 68.6], [11, 68.7], [16.2, 68.6]]; reserva(orilla, .7); ctx.gente(orilla, { n: 2, vel: .8, pausa: 3 });
+    // vendedor de cocos con su hielera entre las sombrillas
+    const ven = aparta([[-8.4, 60.4], [-4.6, 60.3], [-1.2, 60.1], [3.4, 60.4]], 2.6); reserva(ven, .7);
+    ctx.gente(ven, { n: 1, vel: .6, pausa: 4, hacer: () => {
+      const p = ctx.peaton({ ropa: '#fffaf0', pant: '#6b4a32', gorro: '#e8c36a', largo: false });
+      p.add(funde(G(at(K.box(.34, .4, .56, '#3b9cf2', { r: .3 }), .64, .74, 0), at(K.box(.36, .08, .58, '#ffffff', { r: .3 }), .64, .97, 0), barra([.3, 1.36, .12], [.62, 1.0, 0], .02, '#3d4658'), at(bola(.14, C.nut, null, 0), .62, 1.08, .1))));
+      const ps = p.paso; p.paso = (f, k) => { ps(f, k); p.brazos[0].rotation.x = -.15; }; return p;
+    } });
+    // un niño que hace su castillo (sentado; la mano da palmaditas)
+    const kx = -17.0, kz = 52.5, s = .78, kid = ctx.peaton({ s, ropa: '#ffd23e', pant: '#3dc1c9', largo: false }); vivo.add(kid);
+    kid.piernas.forEach(l => { l.rotation.x = -PI / 2; }); kid.rotation.y = Math.atan2(-18.2 - kx, 50.6 - kz); kid.position.set(kx, alto(kx, kz) - .43 * s, kz); ocupa(kx, kz, .7);
+    vida.push(t => { kid.brazos[0].rotation.x = -1.0 + .35 * sin(t * 5.5); kid.brazos[1].rotation.x = -.6 - .25 * sin(t * 2.7); kid.cuerpo.rotation.x = .12 + .05 * sin(t * 5.5); });
+    pon(cubeta('#3b9cf2'), kx + .9, kz + .3, 0, { ry: 1.2 });
+    // bañistas con flotador (los dos en una sola pieza)
+    const nad = (piel, pelo, aro, ry) => { const g = G(at(bola(.3, piel), 0, .34, 0), at(elip(.31, .2, .32, pelo), 0, .44, -.03), at(elip(.44, .2, .3, piel), 0, -.02, 0), at(rot(toro(.52, .17, aro), PI / 2, 0, 0), 0, -.04, 0), at(bola(.045, '#2a2228', null, 0), .1, .36, .27), at(bola(.045, '#2a2228', null, 0), -.1, .36, .27), at(rot(elip(.09, .08, .28, piel), 0, .4, 0), .46, .1, .16), at(rot(elip(.09, .08, .28, piel), 0, -.4, 0), -.46, .1, .16)); g.rotation.y = ry; return g; };
+    const bx = 1.4, bz = 75.6, ban = funde(G(at(nad('#f2c9a0', '#7a4a22', '#ff8fb1', .4), 1.3, 0, -1.5), at(nad('#c98d62', '#15151a', '#ffd43b', 2.6), -1.6, 0, 1.6))); vivo.add(ban);
+    vida.push(t => { ban.position.set(bx, -.12 + .07 * sin(t * 1.5), bz); ban.rotation.set(.03 * sin(t * 1.1), .12 * sin(t * .25), .03 * sin(t * 1.3)); });
+    // dos que toman el sol en las tumbonas de la izquierda
+    [[-2.75, 57.1, '#ff8a3c'], [-6.55, 46.7, '#2f7fd6']].forEach(([x, z, c], i) => { const p = persona({ ropa: c, pant: '#27323f', largo: !!i }, 'acostado', .42); pon(p, x, z + .3, 0, { ry: 0 }); });
+    // un cangrejo más, que corre de lado en la orilla de la bahía
+    const cg = funde(cangrejo('#ff8a3c', .8, 0)), cx = -55.0, cz = 71.6; vivo.add(cg);
+    vida.push(t => { const u = sin(t * .6 + 1) * 1.8; cg.position.set(cx + u, Math.max(alto(cx + u, cz), 0) + .02 + .03 * Math.abs(sin(t * 9)), cz); cg.rotation.y = 1.2 + .2 * sin(t * .4); });
+  }
+
+  /* ---------- lugares nuevos para «Explorar la isla» ---------- */
+  ctx.lugar('subenivel', { x: SUBE.x, z: SUBE.z, d: 21, az: SUBE.ry, el: .26, dy: 2.4, n: 'Sube de Nivel', zona: 'La Playa' });
+  ctx.lugar('gimnasio', { x: GX, z: GZ, d: 17, az: GR + .3, el: .42, n: 'El gimnasio de la playa', zona: 'La Playa' });
+  ctx.lugar('taqueria', { x: TX, z: TZ, d: 15, az: TR, el: .3, dy: 1.2, n: 'La taquería', zona: 'La Playa' });
+  ctx.lugar('tinto', { x: 16.4, z: 58.2, d: 9, az: .25, el: .3, dy: .9, n: 'Tinto de verano', zona: 'La Playa' });
+  ctx.lugar('cola', { x: -17.4, z: 57.9, d: 9, az: .3, el: .3, dy: .9, n: 'El carrito de Cola', zona: 'La Playa' });
+  ctx.lugar('bienvenidos', { x: -38.6, z: 53.6, d: 20, az: -.2, el: .3, dy: 2, n: 'Bienvenidos a la Playa', zona: 'La Playa' });
 
   /* ====================== palmas, árboles, rocas, cercas y cosas sueltas ====================== */
   // paseo de palmas y faroles al norte del camino
@@ -441,11 +709,11 @@ MUNDO.zona('playa', ctx => {
   // antorchas alrededor del club
   for (const [x, z] of [[-3.6, 59.2], [8.6, 59], [-16.4, 44.6], [-4.4, 44.2], [20.6, 58.6], [31.6, 49.2], [2.2, 44]]) if (libre(x, z, .4) && dCam(x, z) > 3.2) pon(antorcha(), x, z, .3);
   // franja junto al mar: toallas, castillos, pelotas, cubetas y tablas tiradas
-  [[-9.6, 67.6], [-12.2, 68.2], [9.4, 66.9], [12.4, 67.4], [-25.4, 66.6], [25.2, 66.4], [33.2, 65.6], [-1.6, 67.2]].forEach(([x, z], i) => { if (libre(x, z, .9)) pon(toalla(SOL[i % 6]), x, z, 1, { ry: rr(-.5, .5) }); });
-  [[-7.2, 68.4, .9], [14.8, 67.8, 1.1], [-22.2, 67.4, .8], [27.8, 65.9, .9], [6.2, 68.2, .7]].forEach(([x, z, s]) => { if (libre(x, z, .9)) pon(castillo(s), x, z, .9, { ry: rr(0, 6) }); });
-  [[-14.2, 67.2], [11.2, 68.6], [0.4, 58.6], [-29.6, 63.4], [22.4, 66.9], [-44.2, 46.6], [-61.2, 47.8], [36.2, 63.4]].forEach(([x, z], i) => { if (libre(x, z, .5)) pon(pelota(SOL[(i * 5 + 1) % 6]), x, z, .5); });
-  [[-10.8, 69.2, '#f0564f'], [15.6, 66.2, '#ffc93d'], [-20.2, 68.6, '#19b8a6'], [31.2, 67.2, '#3b9cf2']].forEach(([x, z, c]) => { if (libre(x, z, .4)) pon(cubeta(c), x, z, .4, { ry: rr(0, 6) }); });
-  [[-27.2, 65.4, 1.2], [18.2, 66.6, 2.6], [-39, 61.4, .4], [-63, 58, 2], [40.6, 63.2, .8]].forEach(([x, z, ry], i) => { if (libre(x, z, 1)) pon(G(rot(tabla(SOL[(i + 2) % 6], '#ffffff'), -PI / 2 + .06, 0, 0)), x, z, 1, { ry, y: alto(x, z) + .12 }); });
+  [[-9.6, 67.6], [-12.2, 68.2], [9.4, 66.9], [12.6, 66.7], [-25.4, 66.6], [25.2, 66.4], [33.2, 65.6], [-1.6, 67.2]].forEach(([x, z], i) => { if (libre(x, z, .9)) pon(toalla(SOL[i % 6]), x, z, 1, { ry: rr(-.5, .5) }); });
+  [[-7.2, 68.4, .9], [14.5, 66.1, 1.1], [-22.2, 67.4, .8], [27.8, 65.9, .9], [6.4, 66.5, .7]].forEach(([x, z, s]) => { if (libre(x, z, .9)) pon(castillo(s), x, z, .9, { ry: rr(0, 6) }); });
+  [[-14.2, 67.2], [10.8, 65.9], [0.4, 58.6], [-29.6, 63.4], [22.4, 66.9], [-44.2, 46.6], [-61.2, 47.8], [36.2, 63.4]].forEach(([x, z], i) => { if (libre(x, z, .5)) pon(pelota(SOL[(i * 5 + 1) % 6]), x, z, .5); });
+  [[-10.8, 69.2, '#f0564f'], [16.6, 67.0, '#ffc93d'], [-20.2, 68.6, '#19b8a6'], [31.2, 67.2, '#3b9cf2']].forEach(([x, z, c]) => { if (libre(x, z, .4)) pon(cubeta(c), x, z, .4, { ry: rr(0, 6) }); });
+  [[-27.2, 65.4, 1.2], [18.2, 66.6, 2.6], [-52.6, 64.4, .4], [-63, 58, 2], [40.6, 63.2, .8]].forEach(([x, z, ry], i) => { if (libre(x, z, 1)) pon(G(rot(tabla(SOL[(i + 2) % 6], '#ffffff'), -PI / 2 + .06, 0, 0)), x, z, 1, { ry, y: alto(x, z) + .12 }); });
   // rocas de playa, troncos que trajo el mar y cocos caídos
   for (let i = 0, k = 0; i < 900 && k < 28; i++) { const x = rr(-92, 47), z = rr(38, 77), y = alto(x, z); if (y < .25 || y > 2.2 || !libre(x, z, 1.2) || dCam(x, z) < 3.6) continue; const s = rr(.45, 1.15); roca(x, z, s * rr(1, 1.4), s * rr(.6, .9), s, { pal: rnd() < .6 ? 'arena' : 'gris' }); k++; }
   for (let i = 0, k = 0; i < 600 && k < 13; i++) { const x = rr(-88, 46), z = rr(60, 76), y = alto(x, z); if (y < .2 || y > .95 || !libre(x, z, 1.2) || dCam(x, z) < 3.4) continue; const L = rr(1.4, 2.6); pon(G(at(rot(cil(.16, .2, f1(L), '#c9b79c', 5), PI / 2, 0, 0), 0, .16, 0), at(rot(cil(.07, .09, .6, '#c9b79c', 4), 1.0, 0, .6), .12, .32, L * .2)), x, z, 1.1, { ry: rr(0, 6.28) }); k++; }
@@ -472,8 +740,9 @@ MUNDO.zona('playa', ctx => {
     g.add(at(M(geo('vela1', () => triGeo([0, 0, 0], [0, 5.2, 0], [0, .1, -2.7])), '#ffffff'), 0, 1.3, .3).rotateY(.22), at(M(geo('vela2', () => triGeo([0, 0, 0], [0, 4.4, -.1], [0, 0, 2.5])), cv), 0, 1.2, .55).rotateY(.22), at(banderin(cv), 0, 6.3, .4).rotateY(PI / 2), at(caja(.05, .05, 2.8, '#fffaf0'), 0, 1.3, -1.0).rotateY(.22));
     return funde(g);
   }
-  // rutas: elipses [cx, cz, rx, rz, segundos por vuelta, fase]; la segunda pasa por debajo del arco
-  [['#f0564f', '#ffc93d', -10, 106, 38, 6, 170, 0], ['#3b9cf2', '#ff7a59', AX - .2, 96.4, 17, 13.1, 95, 1.2], ['#19b8a6', '#f06595', 68, 88, 13, 8, 80, 3], ['#ffc93d', '#3b9cf2', -30, 86, 20, 5, 120, 4.4]].forEach(([c, cv, cx, cz, rx, rz, T0, f], i) => {
+  // rutas: elipses [cx, cz, rx, rz, segundos por vuelta, fase]. Los tres veleros del sur y del arco se quitaron en la etapa 3:
+  // la península del aeropuerto les quedó encima y esa bahía ahora es del yate (el mar lo decora zona-horizonte.js)
+  [['#19b8a6', '#f06595', 68, 88, 13, 8, 80, 3]].forEach(([c, cv, cx, cz, rx, rz, T0, f], i) => {
     const b = velero(c, cv); vivo.add(b);
     vida.push(t => { const a = f + t / T0 * PI * 2; b.position.set(cx + cos(a) * rx, .02 + .08 * sin(t * 1.2 + i), cz + sin(a) * rz); b.rotation.set(.03 * sin(t * 1.1 + i), Math.atan2(-sin(a) * rx, cos(a) * rz), .07 + .04 * sin(t * .8 + i * 2)); });
   });
@@ -491,8 +760,9 @@ MUNDO.zona('playa', ctx => {
     const b = new T.Group(); for (let i = 0; i < 6; i++) b.add(at(caja(3.2, .14, .5, i % 2 ? '#dba96c' : '#cf9a5c'), 0, .5, -1.3 + i * .53)); for (const sx of [1, -1]) b.add(at(rot(cil(.4, .4, 3.0, '#3b9cf2', 8), PI / 2, 0, 0), sx * 1.2, .2, 0)); b.add(at(cil(.05, .05, 1.8, '#fffaf0', 4), 1.3, 1.4, 1.2), at(banderin('#f0564f'), 1.3, 1.6, 1.2), at(pelota('#f06595', .32), -.6, .57, .3), at(caja(.5, .06, 1.0, '#fffaf0'), -1.0, .3, 1.9), at(cangrejo('#ff8a3c', 1.0, 0), .6, .56, -.6));
     b.position.set(4.2, -.1, 80.4); b.rotation.set(.02, .3, -.02); fijo(b);
     const f = new T.Group(), R = '#ff8fb1'; f.add(at(rot(toro(.95, .36, R), PI / 2, 0, 0), 0, .25, 0), at(rot(cil(.2, .26, 1.1, R, 7), .25, 0, 0), 0, .9, .85), at(rot(cil(.17, .2, .9, R, 7), -.5, 0, 0), 0, 1.75, .78), at(bola(.3, R), 0, 2.15, .52), at(rot(cono(.14, .5, '#2a2a30', 5), PI / 2 + .5, 0, 0), 0, 2.0, .88), at(bola(.05, '#2a2a30', null, 0), .2, 2.25, .68), at(bola(.05, '#2a2a30', null, 0), -.2, 2.25, .68), at(elip(.2, .4, .6, '#ffb3c9', null, 0), .95, .55, -.1), at(elip(.2, .4, .6, '#ffb3c9', null, 0), -.95, .55, -.1), at(rot(cono(.3, .6, R, 5), -1.0, 0, 0), 0, .5, -1.1));
-    const fl = funde(f); vivo.add(fl); vida.push(t => { const a = t * .12; fl.position.set(-6.6 + cos(a) * 1.6, -.02 + .05 * sin(t * 1.4), 77.2 + sin(a) * 1.2); fl.rotation.set(.04 * sin(t), a * 1.5, .04 * sin(t * 1.3)); });
-    [[-41, 82, '#f0564f'], [32.5, 75.4, '#19b8a6'], [-63.5, 88, '#f0564f'], [9, 91, '#ffc93d']].forEach(([x, z, c], i) => {
+    const fl = funde(f); vivo.add(fl); vida.push(t => { const a = t * .12; fl.position.set(6.4 + cos(a) * 1.6, -.02 + .05 * sin(t * 1.4), 75.6 + sin(a) * 1.2); fl.rotation.set(.04 * sin(t), a * 1.5, .04 * sin(t * 1.3)); });
+    [[-68.5, 79.5, '#f0564f'], [32.5, 75.4, '#19b8a6'], [-88.5, 72.8, '#f0564f'], [9, 91, '#ffc93d']].forEach(([x, z, c], i) => {
+      if (alto(x, z) > -.3) return;
       const m = G(at(cil(.5, .66, .55, c, 8), 0, .12, 0), at(cil(.52, .52, .14, '#fffaf0', 8), 0, .42, 0), at(cono(.44, 1.0, c, 7), 0, .98, 0), at(cil(.04, .04, .7, '#3d4658', 4), 0, 1.7, 0), at(bola(.15, '#ffe9a8', null, 0), 0, 2.1, 0));
       m.position.set(x, .02, z); m.rotation.set(.1 * sin(i * 2.3), 0, .1 * cos(i * 1.7)); fijo(m);
     });
@@ -500,7 +770,7 @@ MUNDO.zona('playa', ctx => {
   {
     // delfines que saltan y una ballena que resopla
     const delfin = () => { const a = '#5d8fc4'; return funde(G(at(elip(.36, .38, 1.2, a, null, 2), 0, 0, 0), at(elip(.3, .28, 1.0, '#dfeaf5'), 0, -.12, .05), at(rot(cono(.16, .6, a, 5), PI / 2, 0, 0), 0, -.02, 1.3), at(rot(cono(.16, .5, a, 4), -.5, 0, 0), 0, .45, -.1), at(elip(.5, .06, .22, a, null, 0), 0, 0, -1.25), at(rot(elip(.3, .05, .14, a, null, 0), 0, .5, -.5), .4, -.2, .4), at(rot(elip(.3, .05, .14, a, null, 0), 0, -.5, .5), -.4, -.2, .4), at(bola(.045, '#2a2a30', null, 0), .26, .08, .85), at(bola(.045, '#2a2a30', null, 0), -.26, .08, .85))); };
-    [[-22, 96, .5, 0], [-18.5, 98.5, .9, 2.1]].forEach(([x, z, h, f]) => {
+    [[9, 104, .5, 0], [12.5, 106.5, .9, 2.1]].forEach(([x, z, h, f]) => {
       const d = delfin(); d.rotation.order = 'YXZ'; d.scale.setScalar(1.25); vivo.add(d);
       vida.push(t => { const u = ((t + f) % 6.5) / 1.5; if (u > 1) { d.visible = false; return; } d.visible = true; const p = u * PI, R = 2.9; d.position.set(x - sin(h) * cos(p) * R, sin(p) * R - 1.1, z - cos(h) * cos(p) * R); d.rotation.y = h; d.rotation.x = p - PI / 2; });
     });

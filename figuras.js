@@ -1,5 +1,5 @@
 'use strict';
-/* Los muñecos del juego, en estilo juguete de colección: Lucho, Yorka, Santi y Rubí.
+/* Los muñecos del juego, en estilo juguete de colección: Lucho, Yorka, Mike y Rubí.
    FIG.make(K, quien, look) arma la figura; look = { ropa, lentes } (ver FIG.ROPA y FIG.LENTES).
    Cada figura trae cabeza, brazos y piernas que se mueven, parpadea y tiene gestos:
    fig.gesto('feliz' | 'normal' | 'triste' | 'wow' | 'enojo' | 'guiño' | 'risa') y
@@ -18,7 +18,7 @@ const FIG = (() => {
   const DEF = {
     lucho: { name: 'Lucho', col: '#3b82f6', sexo: 'h', skin: '#d9a273', hair: '#221b1a', hair2: '#5a4336', brow: '#1f1918', lip: '#a05a48' },
     yorka: { name: 'Yorka', col: '#ec5f8f', sexo: 'm', skin: '#efc6a4', hair: '#271c19', hair2: '#5e4234', brow: '#3a2a22', lip: '#cf5d68' },
-    santi: { name: 'Santi', col: '#2fbf6b', sexo: 'h', skin: '#f3cba9', hair: '#e6bd52', hair2: '#f8e39a', brow: '#c2963a', lip: '#b3685a' },
+    santi: { name: 'Mike', col: '#2fbf6b', sexo: 'h', skin: '#f3cba9', hair: '#e6bd52', hair2: '#f8e39a', brow: '#c2963a', lip: '#b3685a' },
     rubi: { name: 'Rubí', col: '#f59e0b', sexo: 'm', skin: '#f9dcc8', hair: '#c4451f', hair2: '#ee8442', brow: '#a4401c', lip: '#d9606a' }
   };
   const ALIAS = { toro: 'santi', oso: 'rubi' };
@@ -157,7 +157,7 @@ const FIG = (() => {
         return [lerp(-.06, t, m), top * (.5 + .5 * onda) * .38];
       };
     })(),
-    // Santi: rubio despeinado, con fleco hacia un lado
+    // Mike (clave interna santi): rubio despeinado, con fleco hacia un lado
     santi: (() => {
       const L0 = tab([[0, .44], [.8, .42], [1.05, .2], [1.22, -.14], [1.42, -.16], [1.56, 0], [1.86, .02], [2.1, -.36], [PI, -.5]]), L = a => L0(Math.abs(a)) - .17 * Math.exp(-(((a + .35) / .5) ** 2));
       return v => {

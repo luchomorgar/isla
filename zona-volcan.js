@@ -78,8 +78,10 @@ MUNDO.zona('volcan', ctx => {
     for (let j = 1; j <= na; j++) { const f = Math.pow(j / (na + .3), .85); for (let i = 0; i < ns; i++) { const k = (i + 1) % ns, A = c.clone().lerp(ext[i], f), B = c.clone().lerp(ext[k], f), m = A.clone().add(B).multiplyScalar(.5).lerp(c, .1); tira(A, m, w * .8, n); tira(m, B, w * .8, n); } }
     if (o.velo !== false) { const k0 = velo.pos.length / 3; velo.pos.push(c.x, c.y, c.z); ext.forEach(p => velo.pos.push(p.x, p.y, p.z)); for (let i = 0; i < ns; i++) velo.idx.push(k0, k0 + 1 + i, k0 + 1 + (i + 1) % ns); }
     (o.anclas || []).forEach(p => { let b = 0, bd = -9; const d = p.clone().sub(c).normalize(); dir.forEach((q, i) => { const k = q.dot(d); if (k > bd) { bd = k; b = i; } }); hilo(ext[b], p, w * 1.3); });
-    return { c, n, u, v, R, pt: (f, a) => c.clone().addScaledVector(u, Math.cos(a) * R * f).addScaledVector(v, Math.sin(a) * R * f) };
+    const tw = { c, n, u, v, R, pt: (f, a) => c.clone().addScaledVector(u, Math.cos(a) * R * f).addScaledVector(v, Math.sin(a) * R * f) };
+    TELAS.push(tw); return tw;
   }
+  const TELAS = [];   // todas las telarañas redondas (por ellas corretean las arañitas)
 
   // puntos del terreno alrededor de p que quedan a su altura o más arriba (para amarrar hilos)
   function agarres(p, dMax = 10, paso = .52) { const fs = []; for (let a = 0; a < 6.28; a += paso) for (let d = 1.5; d < dMax; d += .5) { const x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, y = alto(x, z); if (y > p.y - .4) { fs.push({ a, d, q: V3(x, Math.max(y, p.y), z) }); break; } } return fs.sort((u, w) => u.d - w.d); }
@@ -102,16 +104,17 @@ MUNDO.zona('volcan', ctx => {
   // árbol sembrado: cerca del camino va entero en ctx.est (la cámara lo esquiva); lejos es una copia barata de un molde
   const unArbol = (x, z, s) => { if (dCam(x, z) < 12) return arbol(s); pone('arbol' + (rnd() < .5 ? 0 : 1), { x, y: alto(x, z) - .15, z, s, ry: rr(0, 6.28), c: pick(['#ffffff', '#ffffff', '#e6e2ff', '#ffe6ea']) }); return new T.Group(); };
   // pilar de roca azul apilada, con gorro de telaraña; devuelve la punta. Cerca del camino va en ctx.est; lejos, en bloques instanciados
-  function ponPilar(x, z, h, w, gorro = true) {
-    const yb = alto(x, z), g = dCam(x, z) < 10 ? new T.Group() : null; let y = -.8;
+  // Con `tope` el pilar se queda en un tocón de esa altura (para los que tapaban al muñeco): gasta los mismos números al azar, así lo demás no se mueve
+  function ponPilar(x, z, h, w, gorro = true, tope = 0) {
+    const yb = alto(x, z), g = dCam(x, z) < 10 ? new T.Group() : null, hT = tope ? Math.min(h, tope) : h; let y = -.8;
     while (y < h) {
-      const hh = Math.min(h - y, rr(2.4, 3.6)) + .35, ww = w * (1 - .55 * Math.max(0, y) / h), sx = ww * rr(.9, 1.1), sz = ww * rr(.9, 1.1), ry = rr(0, 1.5), ox = rr(-.12, .12) * w, oz = rr(-.12, .12) * w, c = pick(ROCA);
-      if (g) { const b = M(BLOQUE(), c); b.scale.set(sx, hh, sz); b.rotation.y = ry; g.add(at(b, ox, y + hh / 2, oz)); } else pone('bloque', { x: x + ox, y: yb + y + hh / 2, z: z + oz, sx, sy: hh, sz, ry, c });
+      const hh = Math.min(h - y, rr(2.4, 3.6)) + .35, ww = w * (1 - .55 * Math.max(0, y) / h), sx = ww * rr(.9, 1.1), sz = ww * rr(.9, 1.1), ry = rr(0, 1.5), ox = rr(-.12, .12) * w, oz = rr(-.12, .12) * w, c = pick(ROCA), h2 = tope ? Math.min(hh, tope - y) : hh;
+      if (h2 > .3) { if (g) { const b = M(BLOQUE(), c); b.scale.set(sx, h2, sz); b.rotation.y = ry; g.add(at(b, ox, y + h2 / 2, oz)); } else pone('bloque', { x: x + ox, y: yb + y + h2 / 2, z: z + oz, sx, sy: h2, sz, ry, c }); }
       y += hh - .35;
     }
     if (g) est.add(at(g, x, yb, z));
-    if (gorro) pone('blanco', { x, y: yb + h + .05, z, sx: w * .36, sy: .22, sz: w * .36 });
-    return V3(x, yb + h, z);
+    if (gorro) pone('blanco', { x, y: yb + hT + .05, z, sx: w * .36, sy: .22, sz: w * .36 });
+    return V3(x, yb + hT, z);
   }
   const hongo = (x, z, s = 1) => pone('hongo', { x, y: alto(x, z) - .06 * s, z, s, ry: rr(0, 6.28), c: pick(['#ff3b52', '#ff5468', '#e8364a']) });
   const hongos = (x, z, n, r = .8, s0 = .8, s1 = 1.6) => { for (let i = 0; i < n; i++) { const a = rr(0, 6.28), d = rr(.1, r); hongo(x + Math.cos(a) * d, z + Math.sin(a) * d, rr(s0, s1)); } };
@@ -159,6 +162,7 @@ MUNDO.zona('volcan', ctx => {
 
   /* ---------- lava, humo y fuego ---------- */
   const mLava = ctx.flujo({ a: '#ff4310', b: '#ffcf3a', espuma: '#5a1206', vel: 1.5, bandas: 1.7, brillo: 2.0, orilla: .22, doble: 1 });
+  const mFoso = ctx.flujo({ a: '#ff4310', b: '#ffd84a', espuma: '#7a1c08', vel: .5, bandas: 3, brillo: 2.3, orilla: .12, doble: 1 });   // la lava del foso del cráter
   const lavaG = { pos: [], uv: [], idx: [] };
   // sigue la pendiente hacia abajo desde (x, z); se detiene en el mar, a `cam` metros de un camino o si choca con algo
   function baja(x, z, o = {}) {
@@ -182,9 +186,11 @@ MUNDO.zona('volcan', ctx => {
       if (i) { const q = k0 + i * 3; lavaG.idx.push(q - 3, q, q - 2, q - 2, q, q + 1, q - 2, q + 1, q - 1, q - 1, q + 1, q + 2); }
       if (i % 2 === 0 && i > 0) for (const s of [-1, 1]) { const x = p[0] + tz * s * (w / 2 + .28), z = p[1] - tx * s * (w / 2 + .28); pone('roca', { x, y: alto(x, z) + .05, z, sx: rr(.4, .75), sy: rr(.3, .5), sz: rr(.4, .75), ry: rr(0, 3), c: pick(BAS) }); }
       if (i % 4 === 2) ocupa(p[0], p[1], w / 2 + .6);
+      if (i > 1 && i < n - 1) LAVP.push([p[0], Math.max(alto(p[0], p[1]), -.05) + .32, p[1], w]);
     }
     return d;
   }
+  const LAVP = [];   // puntos del centro de la lava (para las burbujas y las chispas)
   // boca de roca por donde sale (o entra) la lava
   function boca(x, z, r = 1) { for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + .3, px = x + Math.cos(a) * r * 1.05, pz = z + Math.sin(a) * r * 1.05; pone('basaltoL', { x: px, y: alto(px, pz) - 1.2, z: pz, sx: r * .5, sy: 1.2 + rr(.5, 1.3) * r, sz: r * .5, ry: rr(0, 1), c: pick(BAS) }); } pone('nar', { x, y: alto(x, z) + .1, z, sx: r * .75, sy: r * .4, sz: r * .75 }); }
   // humo y vapor: bolas que suben, crecen y se encogen (una sola malla para todas)
@@ -275,12 +281,14 @@ MUNDO.zona('volcan', ctx => {
     const izq = ((QC0.x - p.x) * Math.cos(mira) - (QC0.z - p.z) * Math.sin(mira)) > 0 ? 1 : -1;   // de qué lado queda el atajo visto desde la casilla
     g.add(flecha('ATAJO', 2.55, izq, '#e8364a', '#ffffff'), flecha('CAMINO LARGO', 1.8, -izq, '#3b5bdb', '#ffffff'));
     g.rotation.y = mira; F(at(g, p.x, alto(p.x, p.z) - .1, p.z)); ocupa(p.x, p.z, 1);
-    // pilares de bienvenida con una telaraña entre los dos (por encima del camino, pasando la puerta)
+    // pilares de bienvenida. Antes sostenían una telaraña por encima del camino, pero el pilar de la derecha y la tela le tapaban el muñeco a la cámara
+    // en las dos casillas de la bifurcación: ese pilar queda en un tocón bajo y la telaraña de bienvenida pasa a la pared de la cuña, detrás del poste
+    // (se ve de frente al llegar y ya no se cruza con ninguna cámara)
     const e = arista(PUERTA, X1), iz = alLado(e, 6, 6.0, 1), de = alLado(e, 6, 6.0, -1), hP = 9.4;
-    [iz, de].forEach(q => { ponPilar(q.x, q.z, hP, 2.4); ocupa(q.x, q.z, 1.6); });
-    const py = e.pts[6].y, c = V3(e.pts[6].x, py + 8.7, e.pts[6].z);
-    const twE = telarana(c, V3(iz.lx, 0, iz.lz), Y, 2.5, { rayos: 9, aros: 4, anclas: [V3(iz.x, iz.y + hP, iz.z), V3(de.x, de.y + hP, de.z), V3(iz.x, iz.y + 5.8, iz.z), V3(de.x, de.y + 5.8, de.z)] });
-    ponArana(twE.pt(.45, 1.1).addScaledVector(twE.n, .08), .75, twE.n.clone(), V3(0, -1, 0)); ponArana(twE.pt(.5, 3.9).addScaledVector(twE.n, -.08), .6, twE.n.clone().negate(), V3(0, 1, 0), { c: AZUL, c2: ROJO });
+    [iz, de].forEach((q, k) => { ponPilar(q.x, q.z, hP, 2.4, true, k ? 2.1 : 0); ocupa(q.x, q.z, 1.6); });
+    const c = V3(X1.x + 2.9, X1.y + 9.0, X1.z - 4.4), uW = V3(.9, 0, .43).normalize(), aW = amarres(c, 3, 9).map(a => a.q);
+    const twE = telarana(c, uW, Y, 2.5, { rayos: 9, aros: 4, anclas: aW.concat([V3(c.x - 2.6, alto(c.x - 2.6, c.z - 1.25) + .1, c.z - 1.25), V3(c.x + 3.3, alto(c.x + 3.3, c.z + 1.4) + .1, c.z + 1.4)]) });
+    ponArana(twE.pt(.45, 1.1).addScaledVector(twE.n, .08), .75, twE.n.clone(), V3(0, -1, 0)); ponArana(twE.pt(.5, 3.9).addScaledVector(twE.n, .08), .6, twE.n.clone(), V3(0, 1, 0), { c: AZUL, c2: ROJO });
   }
 
   /* --- el tesoro del camino largo: un cofre envuelto en telaraña, con su guardián dormido --- */
@@ -305,7 +313,8 @@ MUNDO.zona('volcan', ctx => {
       // hongos que brillan
       if (j % 5 === 2) { const q = alLado(e, i, rr(2.8, 5.4), rnd() < .5 ? 1 : -1); if (dCam(q.x, q.z) > 2.6 && !choca(q.x, q.z, .4)) hongos(q.x, q.z, 2 + Math.floor(rnd() * 4), .7); }
       // faroles rojos de papel
-      if (j % 9 === 4) { ladoF = -ladoF; for (const s of [ladoF, -ladoF]) { const q = alLado(e, i, 3.0, s); if (Math.abs(q.y - p.y) < 1.7 && dCam(q.x, q.z) > 2.7 && !choca(q.x, q.z, .5)) { const ry = Math.atan2(-q.lz, -q.lx) * -1; pone('farol', { x: q.x, y: q.y, z: q.z, ry }); const c = Math.cos(ry), sn = Math.sin(ry); pone('rojo', { x: q.x + c * .78, y: q.y + 1.82, z: q.z - sn * .78, sx: .3, sy: .37, sz: .3 }); ocupa(q.x, q.z, .5); break; } } }
+      // (el que quedaba pegado a la casilla de la bifurcación le tapaba el muñeco a la cámara: ese no se pone, pero su sitio sigue apartado)
+      if (j % 9 === 4) { ladoF = -ladoF; for (const s of [ladoF, -ladoF]) { const q = alLado(e, i, 3.0, s); if (Math.abs(q.y - p.y) < 1.7 && dCam(q.x, q.z) > 2.7 && !choca(q.x, q.z, .5)) { const ry = Math.atan2(-q.lz, -q.lx) * -1; if (Math.hypot(q.x - X1.x, q.z - X1.z) > 4.4) { pone('farol', { x: q.x, y: q.y, z: q.z, ry }); const c = Math.cos(ry), sn = Math.sin(ry); pone('rojo', { x: q.x + c * .78, y: q.y + 1.82, z: q.z - sn * .78, sx: .3, sy: .37, sz: .3 }); } ocupa(q.x, q.z, .5); break; } } }
       // telarañas chicas contra la pared
       if (j % 17 === 9) for (const s of [1, -1]) { let d = 0; for (let k = 2.9; k < 7.5; k += .4) { if (alLado(e, i, k, s).y > p.y + 2.5) { d = k; break; } } if (!d) continue; const q = alLado(e, i, d - .55, s), c = V3(q.x, p.y + 2.7, q.z), w = alLado(e, i, d + .5, s); telarana(c, V3(q.tx, 0, q.tz), Y, rr(1.5, 2.1), { rayos: 8, aros: 4, anclas: [V3(w.x, p.y + 4.6, w.z), V3(w.x + q.tx * 2, p.y + 2.2, w.z + q.tz * 2), V3(w.x - q.tx * 2, p.y + 2.2, w.z - q.tz * 2)] }); if (rnd() < .6) { ponArana(V3(q.x + q.lx * .08, p.y + 2.7 + rr(-.5, .5), q.z + q.lz * .08), rr(.45, .6), V3(-q.lx, 0, -q.lz), V3(0, rnd() < .5 ? 1 : -1, 0).add(V3(q.tx, 0, q.tz).multiplyScalar(rr(-.6, .6))), rnd() < .5 ? { c: AZUL, c2: ROJO } : {}); } break; }
       // telarañas atravesadas por encima del camino, de pared a pared
@@ -367,8 +376,10 @@ MUNDO.zona('volcan', ctx => {
     siembra(20, [-40, 58, -99, -85], 2.2, (x, z) => unArbol(x, z, rr(.9, 1.4)), { bio: [4], pend: 2.4, y0: 3 });
     siembra(10, [-40, 58, -99, -85], 1.6, (x, z) => { ponPilar(x, z, rr(2.5, 5), rr(1.6, 2.4)); return new T.Group(); }, { bio: [4], pend: 2.4, y0: 2 });
     // repisa de la entrada, entre la ciudad y la quebrada
-    siembra(4, [35, 46, -58.6, -50], 2.2, () => arbol(rr(1.0, 1.3)), { pend: .7, y0: 18, y1: 31, si: (x, z) => dCam(x, z) > 6.5 });
-    siembra(3, [32.5, 46, -58.6, -50], 1.5, (x, z) => { ponPilar(x, z, rr(3, 5), 2); return new T.Group(); }, { pend: .8, y0: 18, y1: 31, si: (x, z) => dCam(x, z) > 5.6 });
+    // (lo que queda cerca de la puerta y de la bifurcación va bajito: arbolitos jóvenes y tocones, para no tapar al muñeco desde el sur)
+    const junto = (x, z) => [PUERTA, X1, QL0].some(n => Math.hypot(n.x - x, n.z - z) < 11);
+    siembra(4, [35, 46, -58.6, -50], 2.2, (x, z) => { const a = arbol(rr(1.0, 1.3)); if (junto(x, z)) a.scale.multiplyScalar(.52); return a; }, { pend: .7, y0: 18, y1: 31, si: (x, z) => dCam(x, z) > 6.5 });
+    siembra(3, [32.5, 46, -58.6, -50], 1.5, (x, z) => { ponPilar(x, z, rr(3, 5), 2, true, junto(x, z) ? 1.5 : 0); return new T.Group(); }, { pend: .8, y0: 18, y1: 31, si: (x, z) => dCam(x, z) > 5.6 });
     for (let i = 0; i < 10; i++) { const x = rr(32, 46), z = rr(-58, -50); if (dCam(x, z) > 2.8 && libre(x, z, .6) && alto(x, z) < 31) hongos(x, z, 3, .9, .9, 1.9); }
   }
 
@@ -497,7 +508,7 @@ MUNDO.zona('volcan', ctx => {
     const n = 56, r0 = 3.0, r1 = 6.1, pos = [], uv = [], idx = [];
     for (let i = 0; i <= n; i++) { const a = i / n * PI * 2; pos.push(Math.cos(a) * r0, 0, Math.sin(a) * r0, Math.cos(a) * r1, 0, Math.sin(a) * r1); uv.push(0, a * 1.9, 1, a * 1.9); if (i) { const k = i * 2; idx.push(k - 2, k - 1, k, k, k - 1, k + 1); } }
     const gF = new T.BufferGeometry(); gF.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); gF.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); gF.setIndex(idx);
-    raiz.add(at(new T.Mesh(gF, ctx.flujo({ a: '#ff4310', b: '#ffd84a', espuma: '#7a1c08', vel: .5, bandas: 3, brillo: 2.3, orilla: .12, doble: 1 })), VX, 46.5, VZ));
+    raiz.add(at(new T.Mesh(gF, mFoso), VX, 46.5, VZ));
     const ang0 = Math.atan2(SP[SP.length - 1].z - VZ, SP[SP.length - 1].x - VX) * 180 / PI;
     for (const d of [88, 272]) { const [x, z] = polar(ang0 + d, 4.5); emisor(x, 46.9, z, { n: 8, alto: 30, dx: 10, dz: -4, tam: 2.0, vida: 10, c: '#d6ccca', c2: '#b3a8a9', pulso: 1 }); chispas(x, 46.8, z, 7, 1.6, 9); }
     chispas(VX, 46.6, VZ, 6, 5, 7);
@@ -554,6 +565,78 @@ MUNDO.zona('volcan', ctx => {
       g.scale.setScalar(1.5); g.rotation.y = fs.ang + 1.2; F(at(g, fs.x, fs.y - .2, fs.z)); ocupa(fs.x, fs.z, 5);
     }
   }
+
+  /* ================================================================== */
+  /* LO NUEVO: arañitas, el túnel del atajo y más vida en la lava        */
+  /* (con números al azar propios, para no mover de sitio nada de lo de antes) */
+  /* ================================================================== */
+  let sem = 20261207;
+  const azar = () => { sem = (sem + 0x6D2B79F5) | 0; let k = Math.imul(sem ^ (sem >>> 15), 1 | sem); k = (k + Math.imul(k ^ (k >>> 7), 61 | k)) ^ k; return ((k ^ (k >>> 14)) >>> 0) / 4294967296; }, ra = (a, b) => a + (b - a) * azar();
+  const NAR = () => new T.Color(2.6, .95, .2);   // el naranja que brilla
+  // un marco para armar algo girado: W(lx, ly, lz) pasa de sus medidas al mundo (su frente mira hacia +z)
+  const marco = (x, y, z, ang) => { const c = Math.cos(ang), s = Math.sin(ang); return { x, y, z, ang, c, s, W: (lx, ly, lz) => V3(x + c * lx + s * lz, y + ly, z - s * lx + c * lz) }; };
+  const bq = (sx, sy, sz, c, x, y, z, ry = 0, rz = 0) => { const b = M(BLOQUE(), c); b.scale.set(sx, sy, sz); b.rotation.set(0, ry, rz); return at(b, x, y, z); };
+
+  /* --- arañitas: muchas y chiquitas, correteando por las paredes, por el suelo junto al camino y por las telarañas --- */
+  const MINIS = [];
+  {
+    // cada ruta es una vuelta cerrada de puntos con su "arriba"; va en arreglos planos para moverlas sin crear nada en cada cuadro
+    const ruta = pts => {
+      const n = pts.length, P3 = new Float32Array(n * 3 + 3), N3 = new Float32Array(n * 3 + 3), T3 = new Float32Array(n * 3 + 3), cum = new Float32Array(n + 1), d = new T.Vector3();
+      for (let i = 0; i <= n; i++) { const q = pts[i % n]; q.p.toArray(P3, i * 3); q.n.toArray(N3, i * 3); d.subVectors(pts[(i + 1) % n].p, pts[(i - 1 + n) % n].p).normalize().toArray(T3, i * 3); if (i) cum[i] = cum[i - 1] + q.p.distanceTo(pts[i - 1].p); }
+      return { n, P3, N3, T3, cum, L: cum[n] };
+    };
+    const suelta = (r, k, s0, s1, tope, paso) => { for (let i = 0; i < k && MINIS.length < tope; i++) MINIS.push({ r, u0: r.L * (i + ra(0, .6)) / k, s: ra(s0, s1), dir: azar() < .5 ? 1 : -1, w: ra(.3, .52), off: ra(0, 9), hop: ra(paso * .55, paso), rf: ra(.38, .62), f: ra(0, 6.28), v: MINIS.length % 2 }); };
+    // por el suelo y las paredes, a los lados del camino (nunca a menos de 2.4 del centro del camino: no pisan camino ni casillas)
+    const es = EV.filter(e => e.sup === 'canon'); for (const e of [arista(X2, TELA2), arista(TELA2, S0)]) if (e && !es.includes(e)) es.push(e);
+    for (const e of es) for (let i = 2; i < e.pts.length - 2; i += 2) {
+      if (e.aire[i]) continue;
+      for (const s of [1, -1]) {
+        if (azar() < .5) continue;
+        const c = alLado(e, i, ra(3.5, 6.4), s), a = ra(1.0, 2.1), b = ra(.6, 1.3), g0 = ra(0, 6.28), pts = []; let ok = true;
+        for (let k = 0; k < 14 && ok; k++) {
+          const g = g0 + k / 14 * PI * 2, w = 1 + .18 * Math.sin(g * 3 + g0), x = c.x + (c.tx * Math.cos(g) * a + c.lx * Math.sin(g) * b) * w, z = c.z + (c.tz * Math.cos(g) * a + c.lz * Math.sin(g) * b) * w;
+          if (dCam(x, z) < 2.4 || choca(x, z, .3) || alto(x, z) < 2) ok = false; else { const n3 = normal(x, z); pts.push({ p: V3(x, alto(x, z), z).addScaledVector(n3, .03), n: n3 }); }
+        }
+        if (ok) suelta(ruta(pts), 2 + (azar() < .4 ? 1 : 0), .3, .46, 68, 3.2);
+      }
+    }
+    // por las telarañas de la quebrada: dan la vuelta por los aros
+    for (const tw of TELAS) {
+      const c = tw.c; if (c.x < 14 || c.x > 50 || c.z > -50 || tw.R < 1.4) continue;
+      if (Math.abs(tw.n.y) > .5 && Math.hypot(c.x - 24.2, c.z + 72) < 1.5) continue;   // la tela de la reina: ella llena el centro
+      if (N.some(n => Math.hypot(n.x - c.x, n.z - c.z) < 2.6)) continue;                // ninguna justo encima de una casilla
+      const nn = tw.n.clone();   // de qué lado de la tela caminan: arriba si está tendida; si está parada, del lado del camino
+      if (nn.y < -.3) nn.negate(); else if (Math.abs(nn.y) <= .3) { let m = null, md = 1e9; for (const p of ptsCam) { const d = (p.x - c.x) * (p.x - c.x) + (p.z - c.z) * (p.z - c.z); if (d < md) { md = d; m = p; } } if (m && nn.x * (m.x - c.x) + nn.z * (m.z - c.z) < 0) nn.negate(); }
+      for (const f of tw.R >= 4 ? [.52, .84] : [.78]) { const pts = []; for (let k = 0; k < 16; k++) pts.push({ p: tw.pt(f, k / 16 * PI * 2).addScaledVector(nn, .05), n: nn }); suelta(ruta(pts), tw.R >= 4 ? 2 : 1 + (azar() < .35 ? 1 : 0), .26, .38, 94, 1.7); }
+    }
+  }
+
+  /* --- el atajo: la puerta de piedra del túnel de lava (junto a la casilla del atajo) y, más arriba, la boca por donde se sale --- */
+  const ATA = {};
+  {
+    // la entrada: metida en la ladera y medio escondida entre rocas, mirando a la casilla (queda del lado del cráter: no tapa a nadie)
+    const ang = -1.31, gx = S0.x + 3.05, gz = S0.z + .25, gy = alto(gx + Math.sin(ang) * .9, gz + Math.cos(ang) * .9) + .02, mc = marco(gx, gy, gz, ang), g = new T.Group();
+    for (const s of [1, -1]) g.add(bq(1.55, 2.2, 1.6, BAS[1], s * 1.88, .8, -.3, s * .12), bq(1.4, 1.75, 1.5, BAS[0], s * 1.82, 2.6, -.35, -s * .1));
+    g.add(bq(5.3, 1.05, 1.65, BAS[3], 0, 3.85, -.3, .03), bq(2.3, .8, 1.3, BAS[2], .5, 4.6, -.55, .3), bq(1.2, .6, 1.0, BAS[0], -1.5, 4.5, -.6, -.2));
+    g.add(at(K.box(2.3, 3.5, .2, '#120c0e', { sharp: 1 }), 0, 1.6, -.98), at(K.box(2.7, .3, 1.3, '#5e4f52', { r: .2 }), 0, .02, .75), at(elip(3.3, 2.5, 2.0, BAS[2]), 0, 2.2, -3.15));
+    g.rotation.y = ang; est.add(at(g, gx, gy, gz)); ocupa(gx, gz, 2.7);
+    for (const [lx, lz, s, k] of [[-3.2, .1, 1.3, 2], [4.4, -1.0, 1.6, 1], [-4.1, -.9, 1.5, 3], [-2.6, .5, .75, 0], [3.0, -1.6, 1.1, 0]]) { const p = mc.W(lx, 0, lz); if (dCam(p.x, p.z) < 2.9) continue; pone('roca', { x: p.x, y: alto(p.x, p.z) + .25 * s, z: p.z, sx: .95 * s, sy: .68 * s, sz: .85 * s, ry: ra(0, 3), c: BAS[k] }); }
+    { const p = mc.W(-4.7, 0, .1); if (dCam(p.x, p.z) > 3.2 && !choca(p.x, p.z, .8)) { espinas(p.x, p.z, 4, 2.3); ocupa(p.x, p.z, 1); } }
+    ATA.ent = mc;
+    // la salida: una boca redonda de basalto que asoma de la ladera, con resplandor naranja adentro
+    const n = N[S0.otro] || SP[4], dC = afuera(n.x, n.z), ux = (VX - n.x) / dC, uz = (VZ - n.z) / dC, mx = n.x + ux * 3.8, mz = n.z + uz * 3.8, a2 = Math.atan2(-ux, -uz), ms = marco(mx, alto(mx, mz) - .3, mz, a2), h = new T.Group(), R = 1.85;
+    for (let k = 0; k < 9; k++) { const a = (-25 + k * 28.75) * PI / 180; h.add(bq(1.3, 1.1, 1.7, BAS[k % 4], Math.cos(a) * R, 1.05 + Math.sin(a) * R, -.1, 0, a - PI / 2)); }
+    h.add(at(elip(3.0, 2.6, 2.2, BAS[2]), 0, 1.6, -2.6), at(K.box(2.6, .5, 1.5, '#4b3c40', { r: .2 }), 0, -.2, .1));
+    h.rotation.y = a2; est.add(at(h, ms.x, ms.y, ms.z)); ocupa(mx, mz, 2.6);
+    for (const [lx, lz, s, k] of [[2.6, .7, 1.0, 0], [-2.7, .6, 1.1, 2], [1.5, 1.3, .6, 1], [-1.4, 1.4, .55, 3], [3.4, -.3, 1.4, 1], [-3.5, -.4, 1.3, 0]]) { const p = ms.W(lx, 0, lz); if (dCam(p.x, p.z) < 2.8) continue; pone('roca', { x: p.x, y: alto(p.x, p.z) + .25 * s, z: p.z, sx: .95 * s, sy: .68 * s, sz: .85 * s, ry: ra(0, 3), c: BAS[k] }); }
+    { const p = ms.W(0, .1, .35); pone('nar', { x: p.x, y: p.y, z: p.z, sx: .75, sy: .1, sz: .5, ry: a2 }); }
+    { const p = ms.W(.3, 3.7, -.6), q = ms.W(0, .9, .2); emisor(p.x, p.y, p.z, { n: 2, alto: 3.6, dx: .7, dz: .2, tam: .45, vida: 3.4, c: '#e4dedf' }); chispas(q.x, q.y, q.z, 3, .6, 2.6); }
+    ATA.sal = ms;
+  }
+
+  /* --- más chispas saltando de los ríos de lava (las burbujas se arman más abajo, con lo que se mueve) --- */
+  { const ps = LAVP.filter(p => p[3] > 1.2 && p[1] > 3); for (let i = 0; i < 9 && ps.length; i++) { const p = ps[Math.floor(azar() * ps.length)]; chispas(p[0], p[1] + .2, p[2], 2, .7, 3.2); } }
 
   /* ================================================================== */
   /* ARMAR LAS MALLAS                                                    */
@@ -669,6 +752,247 @@ MUNDO.zona('volcan', ctx => {
     });
   }
 
+  /* ================================================================== */
+  /* LO NUEVO QUE SE MUEVE                                               */
+  /* ================================================================== */
+  const vivos = [];   // lo que se mueve en cada cuadro: f(t, dt)
+  const nada = (im, i) => { dm.position.set(0, -60, 0); dm.rotation.set(0, 0, 0); dm.scale.setScalar(.0001); dm.updateMatrix(); im.setMatrixAt(i, dm.matrix); };
+  const pon3 = (mc, lx, ly, lz) => dm.position.set(mc.x + mc.c * lx + mc.s * lz, mc.y + ly, mc.z - mc.s * lx + mc.c * lz);
+
+  /* --- arañitas: el cuerpo y dos juegos de patas por color (6 mallas instanciadas para todas) --- */
+  if (MINIS.length) {
+    const hecha = (c1, c2) => {
+      const cu = new T.Group(), pa = [new T.Group(), new T.Group()];
+      cu.add(at(elip(.5, .45, .56, c1), 0, .56, -.36), at(bola(.4, c1), 0, .52, .3), at(elip(.25, .08, .28, c2, null, 0), 0, .97, -.38));
+      for (const s of [1, -1]) {
+        cu.add(at(bola(.2, '#ffffff', null, 0), s * .19, .64, .58), at(bola(.1, '#1b1b2b', null, 0), s * .2, .65, .75));
+        [1.0, .4, -.22, -.85].forEach((a, i) => { const dx = Math.cos(a) * s, dz = Math.sin(a), h = V3(s * .26, .5, .12 - i * .17), kn = V3(h.x + dx * .5, .82, h.z + dz * .5), ft = V3(h.x + dx * .95, 0, h.z + dz * .95); pa[(i + (s > 0 ? 0 : 1)) % 2].add(tubo(h, kn, .085, .07, c2, null, 4), tubo(kn, ft, .07, .045, c2, null, 4)); });
+      }
+      return [cu, pa[0], pa[1]].map(g => { g.traverse(m => { m.castShadow = false; }); return MUNDO.fusionar(g).children[0]; });
+    };
+    const porV = [MINIS.filter(m => !m.v), MINIS.filter(m => m.v)], esf = new T.Sphere(), cj = new T.Box3(), v3 = new T.Vector3();
+    MINIS.forEach(m => { for (let i = 0; i < m.r.n; i++) cj.expandByPoint(v3.fromArray(m.r.P3, i * 3)); }); cj.getBoundingSphere(esf);
+    // de lejos no se dibujan ni se mueven (la poda de la isla les apaga `visible`)
+    const IM = [hecha(ROJO, AZUL), hecha(AZUL, ROJO)].map((ps, v) => ps.map(f => { const im = new T.InstancedMesh(f.geometry, f.material, Math.max(1, porV[v].length)); im.count = porV[v].length; im.castShadow = false; im.boundingSphere = esf; im.userData.siempre = true; im.userData.lim = 55; vivo.add(im); return im; }));
+    vivos.push(t => {
+      for (let v = 0; v < 2; v++) {
+        const mc = IM[v][0], ma = IM[v][1], mb = IM[v][2], lista = porV[v]; if (!mc.visible || !lista.length) continue;
+        const ac = mc.instanceMatrix.array, aa = ma.instanceMatrix.array, ab = mb.instanceMatrix.array;
+        for (let i = 0; i < lista.length; i++) {
+          // corre un tramo, se queda quieta un rato y vuelve a correr
+          const m = lista[i], r = m.r, tau = t * m.w + m.off, ci = Math.floor(tau), fr = tau - ci, run = fr < m.rf ? fr / m.rf : 1, cum = r.cum, P3 = r.P3, N3 = r.N3, T3 = r.T3, s = m.s;
+          let u = (m.u0 + (ci + run * run * (3 - 2 * run)) * m.hop * m.dir) % r.L; if (u < 0) u += r.L;
+          let k = 0; while (k < r.n - 1 && cum[k + 1] <= u) k++;
+          const g = (u - cum[k]) / (cum[k + 1] - cum[k] || 1), a = k * 3;
+          let nx = N3[a] + (N3[a + 3] - N3[a]) * g, ny = N3[a + 1] + (N3[a + 4] - N3[a + 1]) * g, nz = N3[a + 2] + (N3[a + 5] - N3[a + 2]) * g, q = 1 / (Math.hypot(nx, ny, nz) || 1); nx *= q; ny *= q; nz *= q;
+          let fx = (T3[a] + (T3[a + 3] - T3[a]) * g) * m.dir, fy = (T3[a + 1] + (T3[a + 4] - T3[a + 1]) * g) * m.dir, fz = (T3[a + 2] + (T3[a + 5] - T3[a + 2]) * g) * m.dir;
+          q = fx * nx + fy * ny + fz * nz; fx -= nx * q; fy -= ny * q; fz -= nz * q; q = 1 / (Math.hypot(fx, fy, fz) || 1); fx *= q; fy *= q; fz *= q;
+          const xx = ny * fz - nz * fy, xy = nz * fx - nx * fz, xz = nx * fy - ny * fx, anda = run < 1 ? Math.sin(run * PI) : 0, pas = Math.sin(t * 24 + m.f), bote = anda * Math.abs(Math.sin(t * 17 + m.f)) * .06 * s;
+          const px = P3[a] + (P3[a + 3] - P3[a]) * g + nx * bote, py = P3[a + 1] + (P3[a + 4] - P3[a + 1]) * g + ny * bote, pz = P3[a + 2] + (P3[a + 5] - P3[a + 2]) * g + nz * bote, o = i * 16;
+          ac[o] = xx * s; ac[o + 1] = xy * s; ac[o + 2] = xz * s; ac[o + 4] = nx * s; ac[o + 5] = ny * s; ac[o + 6] = nz * s; ac[o + 8] = fx * s; ac[o + 9] = fy * s; ac[o + 10] = fz * s; ac[o + 12] = px; ac[o + 13] = py; ac[o + 14] = pz; ac[o + 15] = 1;
+          // las patas: un juego gira un poco hacia delante y el otro hacia atrás, y se levantan al dar el paso
+          const w = pas * .34 * anda + Math.sin(t * 1.9 + m.f) * .05, cw = Math.cos(w) * s, sw = Math.sin(w) * s, l1 = Math.max(0, pas) * .06 * anda * s, l2 = Math.max(0, -pas) * .06 * anda * s;
+          aa[o] = xx * cw - fx * sw; aa[o + 1] = xy * cw - fy * sw; aa[o + 2] = xz * cw - fz * sw; aa[o + 4] = nx * s; aa[o + 5] = ny * s; aa[o + 6] = nz * s; aa[o + 8] = xx * sw + fx * cw; aa[o + 9] = xy * sw + fy * cw; aa[o + 10] = xz * sw + fz * cw; aa[o + 12] = px + nx * l1; aa[o + 13] = py + ny * l1; aa[o + 14] = pz + nz * l1; aa[o + 15] = 1;
+          ab[o] = xx * cw + fx * sw; ab[o + 1] = xy * cw + fy * sw; ab[o + 2] = xz * cw + fz * sw; ab[o + 4] = nx * s; ab[o + 5] = ny * s; ab[o + 6] = nz * s; ab[o + 8] = fx * cw - xx * sw; ab[o + 9] = fy * cw - xy * sw; ab[o + 10] = fz * cw - xz * sw; ab[o + 12] = px + nx * l2; ab[o + 13] = py + ny * l2; ab[o + 14] = pz + nz * l2; ab[o + 15] = 1;
+        }
+        mc.instanceMatrix.needsUpdate = ma.instanceMatrix.needsUpdate = mb.instanceMatrix.needsUpdate = true;
+      }
+    });
+  }
+
+  /* --- el atajo: las hojas de la puerta, las runas que brillan y los efectos de entrar ('atajo') y de salir ('atajoSale') --- */
+  {
+    const e = ATA.ent, x = ATA.sal, mRuna = new T.MeshBasicMaterial({ color: NAR() }), mNuc = new T.MeshBasicMaterial({ color: NAR() }), gP = new T.Group(), hojas = [], seg = new T.BoxGeometry(1, .08, .05);
+    let runaK = 1, destello = 0;
+    const trazo = (g, x0, y0, x1, y1, z) => { const b = new T.Mesh(seg, mRuna); b.scale.x = Math.hypot(x1 - x0, y1 - y0) + .08; b.rotation.z = Math.atan2(y1 - y0, x1 - x0); g.add(at(b, (x0 + x1) / 2, (y0 + y1) / 2, z)); };
+    // seis runas inventadas, cada una en un cuadro de 1 × 1 (trazos: x0, y0, x1, y1)
+    const RUNAS = [[[0, -.5, 0, .5], [0, .5, .35, .2], [0, .1, .35, -.2]], [[-.4, -.4, 0, .45], [0, .45, .4, -.4], [-.4, -.4, .4, -.4]], [[-.35, .45, .35, .15], [.35, .15, -.35, -.15], [-.35, -.15, .35, -.45]], [[0, -.5, 0, .5], [0, .5, -.3, .15], [0, .5, .3, .15]], [[-.35, -.45, -.35, .45], [-.35, .45, .35, .45], [.35, .45, .35, -.1], [.35, -.1, -.05, -.1]], [[-.4, 0, 0, .45], [0, .45, .4, 0], [.4, 0, 0, -.45], [0, -.45, -.4, 0]]];
+    const runa = (g, i, cx, cy, s, z) => RUNAS[i % RUNAS.length].forEach(([a, b, c, d]) => trazo(g, cx + a * s, cy + b * s, cx + c * s, cy + d * s, z));
+    const fundeR = g => { const f = MUNDO.fusionar(g).children[0]; f.material = mRuna; return f; };
+    for (const s of [1, -1]) {
+      const h = new T.Group(), losa = new T.Group(), rg = new T.Group();
+      losa.add(at(K.box(1.07, 3.25, .3, '#7d6d70', { r: .1 }), 0, 1.68, 0), at(K.box(.9, .22, .36, '#5e4f52', { r: .2 }), 0, .45, 0), at(K.box(.9, .22, .36, '#5e4f52', { r: .2 }), 0, 2.95, 0));
+      for (let k = 0; k < 3; k++) runa(rg, s > 0 ? k : k + 3, 0, .98 + k * .72, .46, .165);
+      h.add(MUNDO.fusionar(losa), fundeR(rg)); h.position.set(s * .535, 0, -.1); h.userData.x0 = s * .535; gP.add(h); hojas.push(h);
+    }
+    { const rg = new T.Group(); for (let k = 0; k < 5; k++) runa(rg, k + 1, (k - 2) * .86, 3.86, .42, .61); gP.add(fundeR(rg)); }
+    // la luz de adentro (solo se ve con la puerta abierta) y la que se derrama en el suelo
+    const luzI = new T.Mesh(new T.PlaneGeometry(2.25, 3.3), new T.MeshBasicMaterial({ color: new T.Color(2.2, .7, .12), transparent: true, opacity: 0 })), nucI = new T.Mesh(new T.CircleGeometry(.8, 18), new T.MeshBasicMaterial({ color: new T.Color(3, 1.5, .45), transparent: true, opacity: 0 })), luzS = new T.Mesh(new T.CircleGeometry(1, 20).rotateX(-PI / 2), new T.MeshBasicMaterial({ color: NAR(), transparent: true, opacity: 0, depthWrite: false }));
+    nucI.scale.set(1, 1.6, 1); gP.add(at(luzI, 0, 1.66, -.86), at(nucI, 0, 1.35, -.84), at(luzS, 0, .2, 1.3)); luzI.visible = nucI.visible = luzS.visible = false;
+    gP.rotation.y = e.ang; gP.position.set(e.x, e.y, e.z); vivo.add(gP);
+    const ponPuerta = a => { hojas.forEach(h => { h.position.x = h.userData.x0 * (1 + 1.9 * a); }); luzI.visible = nucI.visible = luzS.visible = a > .004; luzI.material.opacity = Math.min(1, a * 1.6); nucI.material.opacity = a; luzS.material.opacity = .55 * a; luzS.scale.setScalar(1.2 + 1.3 * a); };
+    // la boca de salida: fondo oscuro, resplandor y un núcleo que late
+    const gS = new T.Group(), halo = new T.Mesh(new T.CircleGeometry(1.14, 20), new T.MeshBasicMaterial({ color: new T.Color(1.25, .36, .06) }));
+    gS.add(at(new T.Mesh(new T.CircleGeometry(1.5, 20), new T.MeshBasicMaterial({ color: '#170c09' })), 0, 1.05, -.3), at(halo, 0, 1.0, -.28), at(new T.Mesh(new T.CircleGeometry(.7, 18), mNuc), 0, .9, -.26)); gS.rotation.y = x.ang; gS.position.set(x.x, x.y, x.z); raiz.add(gS);
+    // humo y chispas de los dos efectos (escondidos hasta que hacen falta)
+    const humo = n => new T.InstancedMesh(copo, new T.MeshLambertMaterial({ color: '#dcd4d2', emissive: '#5c5560', emissiveIntensity: .9 }), n), asc = n => new T.InstancedMesh(ICO(0), new T.MeshBasicMaterial({ color: new T.Color(3.2, 1.3, .3) }), n);
+    const h1 = humo(9), c1 = asc(14), h2 = humo(4), c2 = asc(28), P1 = [], C1 = [], P2 = [], C2 = [];
+    [h1, c1, h2, c2].forEach(o => { o.visible = false; o.frustumCulled = false; o.userData.siempre = true; o.castShadow = false; vivo.add(o); });
+    for (let i = 0; i < 9; i++) P1.push({ t: .55 + i * .17, lx: ra(-.6, .6), v: ra(.8, 1.25), s: ra(.42, .72), g: ra(0, 6) });
+    for (let i = 0; i < 14; i++) C1.push({ t: .6 + ra(0, 1.2), lx: ra(-.7, .7), vx: ra(-1.1, 1.1), vy: ra(2.6, 5.4), vz: ra(1.2, 3), s: ra(.1, .17) });
+    for (let i = 0; i < 4; i++) P2.push({ t: .05 + i * .12, lx: ra(-.5, .5), s: ra(.4, .65), g: ra(0, 6) });
+    for (let i = 0; i < 28; i++) C2.push({ t: ra(0, .28), lx: ra(-.5, .5), vx: ra(-2.2, 2.2), vy: ra(1.5, 6), vz: ra(1.2, 3.4), s: ra(.11, .2) });
+    // entrar: las runas se encienden, la puerta tiembla y se abre en dos con resplandor y humo; dura 2.5 s para el juego y luego se cierra sola
+    ctx.efecto('atajo', () => {
+      h1.visible = c1.visible = true;
+      lanza(4.5, k => {
+        const a = ss(.5, 1.5, k) * (1 - ss(3.4, 4.3, k)), tb = k > .12 && k < .62 ? Math.sin(k * 80) * .014 : 0;
+        ponPuerta(a); hojas[0].position.x += tb; hojas[1].position.x += tb; runaK = 1 + 2.3 * ss(0, .4, k) * (1 - ss(3.6, 4.4, k));
+        P1.forEach((p, i) => { const u = (k - p.t) / 1.7; if (u <= 0 || u >= 1) return nada(h1, i); pon3(e, p.lx * (1 + u), .6 + (2.7 * u * u + .4 * u) * p.v, .4 + 2.3 * u * p.v); dm.rotation.set(0, p.g + k, 0); dm.scale.setScalar(p.s * (.5 + .9 * u) * Math.min(1, u * 7) * Math.min(1, (1 - u) * 3)); dm.updateMatrix(); h1.setMatrixAt(i, dm.matrix); }); h1.instanceMatrix.needsUpdate = true;
+        C1.forEach((p, i) => { const u = k - p.t; if (u <= 0 || u >= 1.1) return nada(c1, i); pon3(e, p.lx + p.vx * u, Math.max(.1, 1.1 + p.vy * u - 5.5 * u * u), .3 + p.vz * u); dm.rotation.set(u * 9, u * 7, 0); dm.scale.setScalar(p.s * (1 - u / 1.1)); dm.updateMatrix(); c1.setMatrixAt(i, dm.matrix); }); c1.instanceMatrix.needsUpdate = true;
+      }, () => { ponPuerta(0); runaK = 1; h1.visible = c1.visible = false; });
+      return 2.5;
+    });
+    // salir: un fogonazo y una ráfaga de chispas en la boca de arriba
+    ctx.efecto('atajoSale', () => {
+      h2.visible = c2.visible = true;
+      return lanza(1.5, k => {
+        destello = Math.max(0, 1 - k / .55);
+        C2.forEach((p, i) => { const u = k - p.t; if (u <= 0 || u >= 1.15) return nada(c2, i); pon3(x, p.lx + p.vx * u, Math.max(.05, .95 + p.vy * u - 6.5 * u * u), .2 + p.vz * u); dm.rotation.set(u * 9, u * 7, 0); dm.scale.setScalar(p.s * (1 - u / 1.15)); dm.updateMatrix(); c2.setMatrixAt(i, dm.matrix); }); c2.instanceMatrix.needsUpdate = true;
+        P2.forEach((p, i) => { const u = (k - p.t) / 1.3; if (u <= 0 || u >= 1) return nada(h2, i); pon3(x, p.lx * (1 + u), 1.3 + 2.6 * u, .5 + 1.3 * u); dm.rotation.set(0, p.g + k, 0); dm.scale.setScalar(p.s * (.5 + .9 * u) * Math.min(1, u * 7) * Math.min(1, (1 - u) * 3)); dm.updateMatrix(); h2.setMatrixAt(i, dm.matrix); }); h2.instanceMatrix.needsUpdate = true;
+      }, () => { destello = 0; h2.visible = c2.visible = false; });
+    });
+    vivos.push(t => { const kk = runaK * (.62 + .2 * Math.sin(t * 1.7)), q = (1 + .14 * Math.sin(t * 2.3)) * (1 + 1.6 * destello); mRuna.color.setRGB(2.6 * kk, .95 * kk, .2 * kk); mNuc.color.setRGB(2.6 * q, .95 * q, .2 * q); halo.scale.setScalar(1 + .25 * destello); });
+  }
+
+  /* --- burbujas en la lava: crecen y revientan (una sola malla). La erupción las apura --- */
+  let furia = 0, tFuria = 0;
+  {
+    const ps = LAVP.filter(p => p[1] > 1.5), BU = [];
+    for (let i = 0; i < 30 && ps.length; i++) { const p = ps[Math.floor(azar() * ps.length)], a = ra(0, 6.28), d = ra(0, p[3] * .28); BU.push({ x: p[0] + Math.cos(a) * d, y: p[1] - .05, z: p[2] + Math.sin(a) * d, r: ra(.16, .3) * (p[3] > 1.4 ? 1.25 : 1), p: ra(1.5, 3.2), f: ra(0, 1) }); }
+    for (let i = 0; i < 10; i++) { const a = ra(0, 6.28), d = ra(3.5, 5.6); BU.push({ x: VX + Math.cos(a) * d, y: 46.5, z: VZ + Math.sin(a) * d, r: ra(.22, .4), p: ra(1.4, 2.8), f: ra(0, 1) }); }
+    const im = new T.InstancedMesh(BAJA(), new T.MeshBasicMaterial({ color: new T.Color(2.9, 1.3, .3) }), BU.length); im.userData.siempre = true; im.userData.lim = 120; vivo.add(im);
+    { const b3 = new T.Box3(); BU.forEach(b => b3.expandByPoint(V3(b.x, b.y, b.z))); im.boundingSphere = b3.getBoundingSphere(new T.Sphere()); im.boundingSphere.radius += 1.5; }
+    vivos.push((t, dt) => {
+      tFuria += dt * furia * 1.4; const tt = t + tFuria;
+      for (let i = 0; i < BU.length; i++) { const b = BU[i], u = (tt / b.p + b.f) % 1, s = Math.max(.0001, b.r * (1 + .7 * furia) * (u < .78 ? Math.sin(u / .78 * PI / 2) : Math.max(0, 1 - (u - .78) / .06))); dm.position.set(b.x, b.y, b.z); dm.rotation.set(0, 0, 0); dm.scale.set(s, s * .8, s); dm.updateMatrix(); im.setMatrixAt(i, dm.matrix); }
+      im.instanceMatrix.needsUpdate = true;
+    });
+  }
+
+  /* --- piedras que ruedan ladera abajo: se deshacen antes de llegar a un camino --- */
+  {
+    const espR = g => { const k = ((213 - g) % 360 + 360) % 360 / 270; return k > 1 ? 0 : 23.9 - 14.3 * k; }, RO = [];
+    for (const [g, fuera] of [[150, 0], [262, 0], [58, 1], [118, 1], [172, 0], [236, 0], [20, 1], [84, 0]]) {
+      if (RO.length >= 3) break;
+      const [x, z] = polar(g, fuera ? espR(g) + 5.4 : 10.8), pts = baja(x, z, { cam: 4.8, max: 46, yFin: 1.2 }), n = pts.length; if (n < 10) continue;
+      const P3 = new Float32Array(n * 3), cum = new Float32Array(n);
+      pts.forEach((p, i) => { P3[i * 3] = p[0]; P3[i * 3 + 1] = alto(p[0], p[1]); P3[i * 3 + 2] = p[1]; if (i) cum[i] = cum[i - 1] + Math.hypot(p[0] - pts[i - 1][0], P3[i * 3 + 1] - P3[i * 3 - 2], p[1] - pts[i - 1][1]); });
+      RO.push({ n, P3, cum, L: cum[n - 1], r: ra(.6, .85), dur: 1.2 + cum[n - 1] / 6.5, pausa: ra(5, 9), off: ra(0, 20) });
+    }
+    if (RO.length) {
+      const im = new T.InstancedMesh(ICO(1), K.mat('#54454a', { mate: 1 }), RO.length), eje = new T.Vector3(); im.castShadow = true; im.frustumCulled = false; im.userData.siempre = true; vivo.add(im);
+      vivos.push(t => {
+        RO.forEach((o, i) => {
+          const k = ((t + o.off) % (o.dur + o.pausa)) / o.dur; if (k >= 1) return nada(im, i);
+          const d = o.L * Math.pow(k, 1.6); let j = 0; while (j < o.n - 2 && o.cum[j + 1] <= d) j++;
+          const g = (d - o.cum[j]) / (o.cum[j + 1] - o.cum[j] || 1), a = j * 3, dx = o.P3[a + 3] - o.P3[a], dz = o.P3[a + 5] - o.P3[a + 2], s = o.r * Math.min(1, k * 8) * Math.min(1, (1 - k) * 7);
+          dm.position.set(o.P3[a] + dx * g, o.P3[a + 1] + (o.P3[a + 4] - o.P3[a + 1]) * g + o.r * .8 + Math.abs(Math.sin(d * .9)) * .5 * Math.pow(k, .6), o.P3[a + 2] + dz * g);
+          eje.set(dz, 0, -dx).normalize(); dm.quaternion.setFromAxisAngle(eje, d / o.r); dm.scale.set(s, s * .82, s * .9); dm.updateMatrix(); im.setMatrixAt(i, dm.matrix);
+        });
+        im.instanceMatrix.needsUpdate = true;
+      });
+    }
+  }
+
+  /* --- murciélagos de juguete: dan vueltas sobre la quebrada y sobre el túnel (cuerpo y dos alas, todo instanciado) --- */
+  {
+    const cu = new T.Group(), c1 = '#3b2c63', BA = [];
+    cu.add(elip(.2, .2, .3, c1), at(bola(.19, c1), 0, .07, .3), at(bola(.055, '#ffffff', null, 0), .085, .12, .45), at(bola(.055, '#ffffff', null, 0), -.085, .12, .45), at(bola(.03, '#ff9db0', null, 0), 0, .04, .485));
+    for (const s of [1, -1]) { const o = M(geo('oreja', () => new T.ConeGeometry(.07, .22, 5)), c1); o.rotation.z = -s * .25; cu.add(at(o, s * .11, .28, .28)); }
+    cu.traverse(m => { m.castShadow = false; }); const fc = MUNDO.fusionar(cu).children[0];
+    const ala = s => { const g = new T.BufferGeometry(), Q = [[.08, .02, .14], [.08, 0, -.26], [.6, .1, .1], [1.12, .02, -.08], [.82, 0, -.34], [.45, 0, -.4]], pos = []; [[0, 2, 1], [2, 5, 1], [2, 4, 5], [2, 3, 4]].forEach(q => q.forEach(i => pos.push(Q[i][0] * s, Q[i][1], Q[i][2]))); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g; };
+    const mAla = new T.MeshLambertMaterial({ color: '#5a4590', side: T.DoubleSide, emissive: '#1d1535', emissiveIntensity: 1 });
+    for (const [cx, cz, R, y0, n] of [[29.5, -77.5, 5.4, 38.5, 4], [S0.x + 5, S0.z + 2.5, 4.6, 0, 3]]) for (let i = 0; i < n; i++) {
+      const r = R * ra(.75, 1.1); let y = y0; for (let a = 0; a < 6.28; a += .3) y = Math.max(y, alto(cx + Math.cos(a) * r * 1.25, cz + Math.sin(a) * r) + 5);
+      BA.push({ cx, cz, r, y: y + ra(0, 2.2), w: ra(.5, .8) * (i % 2 ? -1 : 1), f: ra(0, 6.28), s: ra(.85, 1.15), al: ra(11, 15) });
+    }
+    const esf = new T.Sphere(V3(42, 41, -74), 26), ims = [new T.InstancedMesh(fc.geometry, fc.material, BA.length), new T.InstancedMesh(ala(1), mAla, BA.length), new T.InstancedMesh(ala(-1), mAla, BA.length)];
+    ims.forEach(im => { im.castShadow = false; im.boundingSphere = esf; im.userData.siempre = true; im.userData.lim = 110; vivo.add(im); });
+    const sitio2 = (b, th, o) => { o.x = b.cx + Math.cos(th) * b.r * (1 + .25 * Math.sin(2 * th + b.f)); o.z = b.cz + Math.sin(th) * b.r; o.y = b.y + Math.sin(th * 3 + b.f) * 1.1; }, A = { x: 0, y: 0, z: 0 }, B = { x: 0, y: 0, z: 0 }, mW = new T.Matrix4(), mR = new T.Matrix4();
+    vivos.push(t => {
+      if (!ims[0].visible) return;
+      BA.forEach((b, i) => {
+        const th = t * b.w + b.f, bate = Math.sin(t * b.al + b.f), a = bate * .7 + .15; sitio2(b, th, A); sitio2(b, th + .05 * Math.sign(b.w), B);
+        dm.position.set(A.x, A.y - bate * .08, A.z); dm.rotation.set(0, Math.atan2(B.x - A.x, B.z - A.z), -Math.sign(b.w) * .3); dm.scale.setScalar(b.s); dm.updateMatrix(); ims[0].setMatrixAt(i, dm.matrix);
+        ims[1].setMatrixAt(i, mW.multiplyMatrices(dm.matrix, mR.makeRotationZ(a))); ims[2].setMatrixAt(i, mW.multiplyMatrices(dm.matrix, mR.makeRotationZ(-a)));
+      });
+      ims.forEach(im => { im.instanceMatrix.needsUpdate = true; });
+    });
+  }
+
+  /* --- la erupción: ISLA.W.estado('erupcion', true) la enciende y con false todo vuelve a la calma. Apagada no cuesta nada --- */
+  {
+    const Y0 = 46.5, ER = { on: false, k: 0, t0: -99, bk: 0 }, gE = new T.Group(); gE.visible = false; gE.userData.siempre = true; vivo.add(gE);
+    const aE = Math.atan2(SP[SP.length - 1].z - VZ, SP[SP.length - 1].x - VX) * 180 / PI + 180;   // el lado de la estrella, lejos del puente por donde se llega
+    const mBrasa = new T.MeshBasicMaterial({ color: new T.Color(3, 1.2, .28) });
+    // dos chorros de lava en el foso, uno a cada lado de la estrella
+    const mJet = ctx.flujo({ a: '#ff3a0c', b: '#ffa526', espuma: '#ffe066', vel: 11, bandas: 14, brillo: 1.9, orilla: .001, doble: 1 }), gJet = new T.CylinderGeometry(.4, 1, 1, 12, 5, true).translate(0, .5, 0);
+    const JET = [-62, 62].map((d, i) => { const [x, z] = polar(aE + d, 4.6), m = new T.Mesh(gJet, mJet), cab = new T.Mesh(ICO(1), mBrasa); m.frustumCulled = cab.frustumCulled = false; gE.add(at(m, x, Y0, z), cab); return { x, z, m, cab, h: 0, f: i * 2.1 }; });
+    // salpicaduras, bombas de lava (con su estela) y el fogonazo donde caen: todo en una malla
+    const NSP = 44, NBO = 12, NTR = 4, SPR = [], BOM = [], TAM = [1, .62, .45, .3];
+    for (let i = 0; i < NSP; i++) SPR.push({ j: i % 2, a: ra(0, 6.28), v: ra(1.2, 4.2), up: ra(3, 7.5), p: ra(1.3, 2.2), f: ra(0, 1), s: ra(.22, .46) });
+    // dónde caen: en las laderas del volcán, lejos de los caminos; se revisa la curva entera para que ninguna pase baja sobre un camino
+    const cae = j => {
+      for (let q = 0; q < 60; q++) {
+        const a = ra(0, 6.28), d = ra(13, 38), x = VX + Math.cos(a) * d, z = VZ + Math.sin(a) * d, y = alto(x, z), H = ra(12, 20); if (y < 1.5 || dCam(x, z) < 5 || ter.bio(x, z) !== 5) continue;
+        let ok = true; for (let k = .2; k < 1 && ok; k += .05) { const cx = JET[j].x + (x - JET[j].x) * k, cz = JET[j].z + (z - JET[j].z) * k, cy = Y0 + 8 + (y - Y0 - 8) * k + H * 4 * k * (1 - k); if (dCam(cx, cz) < 3.2 && cy - alto(cx, cz) < 6) ok = false; }
+        if (ok) return [x, y, z, H];
+      }
+      return null;
+    };
+    for (let i = 0; i < NBO; i++) { const pts = [cae(i % 2), cae(i % 2), cae(i % 2)].filter(Boolean); if (pts.length) BOM.push({ j: i % 2, pts, P: ra(4.2, 7), off: ra(0, 7), F: ra(2.3, 3.1), s: ra(.7, 1.05) }); }
+    const NB = NSP + (NBO + 1) * (NTR + 2), imB = new T.InstancedMesh(ICO(1), mBrasa, NB); imB.frustumCulled = false; gE.add(imB); for (let i = 0; i < NB; i++) nada(imB, i);
+    // la columna de humo y ceniza, el vapor de la barrera y la humareda donde cae cada bomba
+    const NA = 40, NV = 5, CEN = polar(aE, 2.6), ASH = [], imH = new T.InstancedMesh(copo, new T.MeshLambertMaterial({ color: '#ffffff', emissive: '#2c2628', emissiveIntensity: 1 }), NA + NV + NBO); imH.frustumCulled = false; gE.add(imH);
+    for (let i = 0; i < NA + NV + NBO; i++) { nada(imH, i); imH.setColorAt(i, col.set(i < NA ? ['#4a4347', '#5d5459', '#3b3539', '#6f6469'][i % 4] : i < NA + NV ? '#e2dad8' : '#8d8286')); }
+    for (let i = 0; i < NA; i++) ASH.push({ a: ra(0, 6.28), d: ra(0, 3.6), f: i / NA + ra(0, .02), k: ra(.8, 1.25), g: ra(0, 6) });
+    const VAP = []; for (let i = 0; i < NV; i++) VAP.push({ x: ra(-1.3, 1.3), z: ra(-.5, .5), f: i / NV, s: ra(.45, .8) });
+    // el resplandor: las paredes del cráter encendidas por dentro y bolas de fuego suave sobre los chorros
+    const gW = new T.BufferGeometry(); { const pos = [], cl = [], idx = [], na = 36, nr = 4; for (let i = 0; i <= na; i++) for (let j = 0; j <= nr; j++) { const a = i / na * PI * 2, r = 5.9 + j / nr * 5.2, x = VX + Math.cos(a) * r, z = VZ + Math.sin(a) * r, k = 1 - j / nr; pos.push(x, Math.max(alto(x, z), Y0) + .14, z); cl.push(1.5 * k, .46 * k, .08 * k); if (i && j) { const q = i * (nr + 1) + j; idx.push(q - nr - 2, q - 1, q - nr - 1, q - nr - 1, q - 1, q); } } gW.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); gW.setAttribute('color', new T.Float32BufferAttribute(cl, 3)); gW.setIndex(idx); }
+    const pared = new T.Mesh(gW, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })); pared.frustumCulled = false; gE.add(pared);
+    const NG = 6, imG = new T.InstancedMesh(BAJA(), new T.MeshBasicMaterial({ color: new T.Color(1.0, .33, .06), transparent: true, opacity: .2, blending: T.AdditiveBlending, depthWrite: false }), NG); imG.frustumCulled = false; gE.add(imG);
+    // la barrera que cierra el camino corto de la quebrada: rocas que humean, lava fresca y su letrero
+    const eB = arista(X1, QC0), iB = Math.min(6, eB.pts.length - 2), pB = eB.pts[iB], pA = eB.pts[iB - 1], pC = eB.pts[iB + 1], yawB = Math.atan2(pA.x - pC.x, pA.z - pC.z), incl = Math.atan2(pC.y - pA.y, Math.hypot(pC.x - pA.x, pC.z - pA.z));
+    const gB = new T.Group(), gR = new T.Group(), roc = new T.Group(), gri = new T.Group();
+    for (const [x, y, z, rx, ry, rz, k] of [[0, .5, 0, 1.25, 1.0, 1.0, 2], [-1.3, .4, .1, .95, .78, .9, 0], [1.35, .38, -.1, 1.0, .72, .95, 1], [.35, 1.3, -.1, .55, .5, .55, 3], [-.55, .25, .8, .5, .42, .5, 1], [.85, .22, .75, .45, .38, .45, 0], [-.3, .3, -.85, .7, .5, .6, 3]]) { const m = elip(rx, ry, rz, BAS[k], null, 0); m.rotation.set(x * 2, y * 5, z * 3); roc.add(at(m, x, y, z)); }
+    for (const [x, y, z, s] of [[-.66, .5, .42, .36], [.68, .44, .36, .34], [.05, .98, .5, .3], [-.1, .2, .95, .42], [1.0, .15, .6, .28]]) { const m = new T.Mesh(BAJA(), mBrasa); m.scale.set(s, s * .7, s); gri.add(at(m, x, y, z)); }
+    const gL = new T.BufferGeometry(); { const pos = [], uv = [], idx = [], ws = [.95, .92, .82, .62, .26]; ws.forEach((w, j) => { const z = .5 + j * .32; for (const s of [-1, 0, 1]) { pos.push(s * w, s ? .08 : .17, z); uv.push((s + 1) / 2, z * .8); } if (j) { const q = j * 3; idx.push(q - 3, q, q - 2, q - 2, q, q + 1, q - 2, q + 1, q - 1, q - 1, q + 1, q + 2); } }); gL.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); gL.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); gL.setIndex(idx); }
+    gR.add(MUNDO.fusionar(roc), MUNDO.fusionar(gri), new T.Mesh(gL, ctx.flujo({ a: '#ff4310', b: '#ffcf3a', espuma: '#5a1206', vel: 1.3, bandas: 5, brillo: 2.1, orilla: .25, doble: 1 }))); gR.rotation.order = 'YXZ'; gR.rotation.set(incl, 0, 0);
+    const car = new T.Group(), rb = K.box(.62, .62, .12, '#ffc93d', { r: .2 }); rb.rotation.z = PI / 4;
+    car.add(at(K.cyl(.09, .11, 2.5, '#5a3a3a'), 0, 1.25, 0), at(K.box(2.7, .78, .14, '#e8364a', { r: .3 }), 0, 1.85, .02), at(P.rotulo('CAMINO CERRADO', 2.45, .56, '#e8364a', '#ffffff'), 0, 1.85, .1), at(rb, 0, 2.72, .02), at(P.rotulo('!', .4, .4, '#ffc93d', '#3d3136'), 0, 2.72, .09));
+    { const lx = 1.8, lz = .45, c = Math.cos(yawB), s = Math.sin(yawB), wx = pB.x + c * lx + s * lz, wz = pB.z - s * lx + c * lz, f = MUNDO.fusionar(car); f.rotation.y = -.25; gB.add(gR, at(f, lx, alto(wx, wz) - pB.y - .1, lz)); }
+    gB.rotation.y = yawB; gB.position.set(pB.x, pB.y + .02, pB.z); gB.visible = false; gB.traverse(m => { m.frustumCulled = false; }); gE.add(gB);
+    ctx.estado('erupcion', v => {
+      v = !!v; if (v === ER.on) return; ER.on = v; if (v) { gE.visible = true; ER.t0 = ahora; }
+      mLava.uniforms.vel.value = v ? 3.3 : 1.5; mFoso.uniforms.vel.value = v ? 1.5 : .5;   // la lava corre más rápido
+      if (mHumo) { HUMO.forEach((h, i) => { if (h.o.pulso) mHumo.setColorAt(i, col.set(v ? (i % 2 ? '#e39a6c' : '#f2b88c') : (i % 2 && h.o.c2 ? h.o.c2 : h.o.c || '#ffffff'))); }); mHumo.instanceColor.needsUpdate = true; }   // el humo del cráter se tiñe de fuego
+    });
+    const bomba = (base, J, E, k, s) => {   // una bomba y su estela a lo largo de la curva; k = 0 (sale) … 1 (cae)
+      for (let q = 0; q < NTR; q++) { const kk = k - q * .035; if (kk <= 0 || kk >= 1) { nada(imB, base + q); continue; } dm.position.set(J.x + (E[0] - J.x) * kk, Y0 + 8 + (E[1] - Y0 - 8) * kk + E[3] * 4 * kk * (1 - kk), J.z + (E[2] - J.z) * kk); dm.rotation.set(kk * 9, kk * 6, 0); dm.scale.setScalar(s * TAM[q] * Math.min(1, kk * 10)); dm.updateMatrix(); imB.setMatrixAt(base + q, dm.matrix); }
+    };
+    const fogon = (i, E, v, s) => { if (v <= 0 || v >= 1.3) return nada(imB, i); const r = s * (1.2 + 2.2 * v) * (1 - v / 1.3); dm.position.set(E[0], E[1] + .2, E[2]); dm.rotation.set(0, 0, 0); dm.scale.set(r, r * .3, r); dm.updateMatrix(); imB.setMatrixAt(i, dm.matrix); };
+    const EB = [pB.x, pB.y + .4, pB.z, 26];
+    vivos.push((t, dt) => {
+      if (!ER.on && ER.k <= 0) return;
+      ER.k = clamp(ER.k + (ER.on ? dt / 1.4 : -dt / 1.8), 0, 1); const K1 = ER.k, tb = t - ER.t0;
+      if (K1 <= 0) { gE.visible = false; furia = 0; mLava.uniforms.brillo.value = 2.0; mFoso.uniforms.brillo.value = 2.3; return; }
+      furia = K1; mLava.uniforms.brillo.value = 2.0 + K1 * (.8 + .12 * Math.sin(t * 5)); mFoso.uniforms.brillo.value = 2.3 + K1;
+      JET.forEach((j, i) => { j.h = K1 * (11.5 + 3 * Math.sin(t * 1.3 + j.f) + 1.4 * Math.sin(t * 3.7 + j.f * 2)); j.m.scale.set(1.45 + .2 * Math.sin(t * 6 + i), Math.max(.01, j.h), 1.45 + .2 * Math.cos(t * 5 + i)); j.cab.position.set(j.x, Y0 + j.h * .97, j.z); j.cab.scale.setScalar(Math.max(.01, K1 * (1.15 + .2 * Math.sin(t * 9 + i)))); });
+      SPR.forEach((p, i) => { const J = JET[p.j], u = ((t / p.p + p.f) % 1) * p.p, y = Y0 + J.h * .93 + p.up * u - 6 * u * u; if (y < Y0) return nada(imB, i); dm.position.set(J.x + Math.cos(p.a) * p.v * u, y, J.z + Math.sin(p.a) * p.v * u); dm.rotation.set(0, 0, 0); dm.scale.setScalar(p.s * K1 * (1 - .5 * u / p.p)); dm.updateMatrix(); imB.setMatrixAt(i, dm.matrix); });
+      BOM.forEach((b, i) => { const tau = (t + b.off) / b.P, ci = Math.floor(tau), u = (tau - ci) * b.P, E = b.pts[ci % b.pts.length], base = NSP + i * (NTR + 2); bomba(base, JET[b.j], E, u / b.F, b.s * K1); fogon(base + NTR, E, u - b.F, b.s * K1);
+        const v = (u - b.F) / 1.9, ih = NA + NV + i; if (v <= 0 || v >= 1) nada(imH, ih); else { dm.position.set(E[0], E[1] + .6 + 3.6 * v, E[2]); dm.rotation.set(0, i + t * .3, 0); dm.scale.setScalar(K1 * (.7 + 1.5 * v) * Math.min(1, v * 6) * Math.min(1, (1 - v) * 2.5)); dm.updateMatrix(); imH.setMatrixAt(ih, dm.matrix); } });
+      // la bomba que cae en el camino corto y lo deja cerrado
+      { const base = NSP + NBO * (NTR + 2); bomba(base, JET[0], EB, ER.on ? tb / 2.4 : 2, .95); fogon(base + NTR, EB, ER.on ? tb - 2.4 : 9, 1.1); }
+      ER.bk = ER.on ? Math.max(ER.bk, ss(2.3, 2.9, tb)) : Math.min(ER.bk, K1); gB.visible = ER.bk > .003; if (gB.visible) gB.scale.setScalar(Math.max(.001, sal(ER.bk)));
+      ASH.forEach((h, i) => { const k = (t / 9.5 + h.f) % 1, s = (2.0 + 8 * k) * h.k * Math.min(1, k * 7) * Math.min(1, (1 - k) * 3) * K1; dm.position.set(CEN[0] + Math.cos(h.a) * h.d * (1 + 2 * k) + 18 * k * k + Math.sin(t * .5 + i) * .8 * k, Y0 + 9.5 + 64 * k * (1.5 - .5 * k), CEN[1] + Math.sin(h.a) * h.d * (1 + 2 * k) + 4 * k * k); dm.rotation.set(0, h.g + t * .12, 0); dm.scale.setScalar(Math.max(.001, s)); dm.updateMatrix(); imH.setMatrixAt(i, dm.matrix); });
+      VAP.forEach((p, i) => { const k = (t / 3.2 + p.f) % 1, s = p.s * (.5 + .9 * k) * Math.min(1, k * 7) * Math.min(1, (1 - k) * 2.6) * ER.bk; dm.position.set(pB.x + p.x * Math.cos(yawB) + p.z * Math.sin(yawB) + .5 * k * k, pB.y + 1.0 + 4.6 * k, pB.z - p.x * Math.sin(yawB) + p.z * Math.cos(yawB)); dm.rotation.set(0, i * 1.7 + t * .2, 0); dm.scale.setScalar(Math.max(.001, s)); dm.updateMatrix(); imH.setMatrixAt(NA + i, dm.matrix); });
+      imB.instanceMatrix.needsUpdate = imH.instanceMatrix.needsUpdate = true;
+      pared.material.opacity = K1 * (.78 + .22 * Math.sin(t * 3.1));
+      for (let i = 0; i < NG; i++) { const J = JET[i % 2], q = i >> 1, s = K1 * (2.6 + q * 1.1) * (1 + .12 * Math.sin(t * 4 + i * 2)); dm.position.set(J.x, Y0 + J.h * (.25 + q * .36), J.z); dm.rotation.set(0, 0, 0); dm.scale.setScalar(Math.max(.001, s)); dm.updateMatrix(); imG.setMatrixAt(i, dm.matrix); } imG.instanceMatrix.needsUpdate = true;
+    });
+  }
+
   /* ---------- animación de cada cuadro ---------- */
   let giro = 0;
   anim((t, dt) => {
@@ -685,6 +1009,7 @@ MUNDO.zona('volcan', ctx => {
     }
     if (mAsc) { ASCUAS.forEach((a, i) => { const k = (t / a.vida + a.f) % 1, g = a.g + k * 5; dm.position.set(a.x + Math.cos(g) * a.r * (.4 + k), a.y + a.h * k, a.z + Math.sin(g) * a.r * (.4 + k)); dm.rotation.set(k * 9, k * 7, 0); dm.scale.setScalar(.11 * Math.min(1, k * 8) * (1 - k)); dm.updateMatrix(); mAsc.setMatrixAt(i, dm.matrix); }); mAsc.instanceMatrix.needsUpdate = true; }
     if (mLlama) { LL.forEach((f, i) => { dm.position.set(f.x, f.y, f.z); dm.rotation.set(Math.sin(t * 7 + f.f) * .1, f.f, Math.cos(t * 6 + f.f) * .1); dm.scale.set(f.s * (1 + .12 * Math.sin(t * 11 + f.f)), f.s * (1 + .22 * Math.sin(t * 9 + f.f * 2)), f.s * (1 + .12 * Math.cos(t * 10 + f.f))); dm.updateMatrix(); mLlama.setMatrixAt(i, dm.matrix); }); mLlama.instanceMatrix.needsUpdate = true; }
+    for (let i = 0; i < vivos.length; i++) vivos[i](t, dt);   // lo nuevo: arañitas, puerta del túnel, burbujas, piedras, murciélagos y erupción
   });
 
   /* ---------- lugares para la cámara ---------- */
@@ -692,4 +1017,5 @@ MUNDO.zona('volcan', ctx => {
   ctx.lugar('aranas', { x: 31, z: -74, d: 42, az: -.3, el: .45, dy: 4 });
   ctx.lugar('crater', { x: VX, z: VZ, d: 30, az: 2.3, el: .5, dy: 1 });
   ctx.lugar('cima', { x: VX, z: VZ, d: 21, az: Math.atan2(SP[SP.length - 1].x - VX, SP[SP.length - 1].z - VZ) + .55, el: .36, dy: 3.4 });
+  ctx.lugar('atajo', { x: ATA.ent.x - .45, z: ATA.ent.z + .35, d: 8.5, az: ATA.ent.ang + .26, el: .28, dy: 1.6, n: 'El túnel de lava', zona: 'El Volcán' });
 });

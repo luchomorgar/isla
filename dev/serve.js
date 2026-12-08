@@ -1,7 +1,7 @@
 // Servidor de pruebas: sirve la carpeta del proyecto y guarda capturas (POST /save?name=x.png con un data URL).
 const http = require('http'), fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..'), port = +process.argv[2] || 8124;
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
 http.createServer((q, r) => {
   const u = new URL(q.url, 'http://x');
   if (q.method === 'POST' && u.pathname === '/save') {

@@ -19,12 +19,15 @@ const TABLERO = (() => {
     trufi: { c: '#ff8a3c', n: 'Trufi', d: 'Si caes aquí, el trufi te lleva gratis a la otra parada.' },
     teleferico: { c: '#19b8a6', n: 'Teleférico', d: 'Al pasar o caer aquí puedes pagar 3 monedas y cruzar la ciudad por el aire.' },
     puerta: { c: '#ffffff', n: 'Puerta', d: 'Solo pasas si tienes las estrellas que pide.' },
-    cima: { c: '#ffc93d', n: 'La cima', d: 'El primero en llegar gana la partida.' }
+    cima: { c: '#ffc93d', n: 'La cima', d: 'El primero en llegar gana la partida.' },
+    vuelo: { c: '#2748a8', n: 'Aeropuerto', d: 'Al pasar o caer aquí puedes pagar 6 monedas y volar al otro aeropuerto. Para aterrizar en La Altura hacen falta 2 estrellas.' },
+    duelo: { c: '#5f3dc4', n: 'Duelo', d: 'Retas a un rival a un minijuego de uno contra uno. Quien gana le quita 6 monedas al otro.' },
+    atajo: { c: '#9c6b30', n: 'Atajo secreto', d: 'Un túnel escondido en el volcán. Se abre pagando 5 monedas o con un Pase dorado.' }
   };
   // Trampas y premios de cada lugar (lo que hacen está en juego.js).
   const SUBS = {
-    ola: 'Ola gigante', bloqueo: 'Bloqueo', ciclope: 'El cíclope', telarana: 'Telaraña', derrumbe: 'Derrumbe', videollamada: 'Videollamada', lava: 'Lava',
-    tesoro: 'Tesoro', quincena: 'La quincena', caballo: 'El caballo de Troya', mirador: 'El mirador'
+    ola: 'Ola gigante', bloqueo: 'Bloqueo', ciclope: 'Polifemo', telarana: 'Telaraña', derrumbe: 'Derrumbe', videollamada: 'Videollamada', lava: 'Lava', trading: 'Trading',
+    tesoro: 'Tesoro', quincena: 'La quincena', caballo: 'El caballo de Troya', mirador: 'El mirador', maleta: 'La maleta perdida', ofrenda: 'La ofrenda', veta: 'Veta de plata'
   };
   const PASO = 5.8, K = 12;   // distancia entre casillas y muestras por camino
 
@@ -50,7 +53,13 @@ const TABLERO = (() => {
     else if (tipo === 'tienda') { x.lineWidth = 14; x.beginPath(); x.arc(128, 96, 36, PI, 0); x.stroke(); rb(58, 96, 140, 118, 22, W); dot(100, 126, 9, bg); dot(156, 126, 9, bg); }
     else if (tipo === 'salida') { lin([[86, 54], [86, 208]], 15, W); x.fillStyle = W; x.beginPath(); x.moveTo(98, 54); x.lineTo(198, 94); x.lineTo(98, 134); x.closePath(); x.fill(); }
     else if (tipo === 'cima') { x.fillStyle = '#8a5412'; x.beginPath(); [[56, 172], [46, 86], [94, 126], [128, 60], [162, 126], [210, 86], [200, 172]].forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](p[0], p[1])); x.closePath(); x.fill(); rb(56, 182, 144, 22, 8, '#8a5412'); }
+    else if (tipo === 'vuelo') { x.save(); x.translate(126, 132); x.rotate(PI / 4); x.fillStyle = W; x.beginPath(); x.ellipse(0, 0, 19, 96, 0, 0, PI * 2); x.fill(); x.beginPath(); x.moveTo(0, -34); x.lineTo(98, 34); x.lineTo(98, 56); x.lineTo(0, 24); x.lineTo(-98, 56); x.lineTo(-98, 34); x.closePath(); x.fill(); x.beginPath(); x.moveTo(0, 58); x.lineTo(42, 88); x.lineTo(42, 102); x.lineTo(0, 90); x.lineTo(-42, 102); x.lineTo(-42, 88); x.closePath(); x.fill(); x.restore(); }
+    else if (tipo === 'duelo') { for (const s of [1, -1]) { x.save(); x.translate(128, 126); x.rotate(s * PI / 4); rb(-9, -104, 18, 152, 8, W); rb(-36, 40, 72, 17, 8, W); rb(-8, 54, 16, 38, 6, W); dot(0, 98, 14, W); x.restore(); } }
+    else if (tipo === 'atajo') { x.lineWidth = 24; x.strokeStyle = W; x.beginPath(); x.arc(88, 96, 40, 0, PI * 2); x.stroke(); lin([[118, 126], [204, 212]], 24, W); lin([[166, 176], [190, 152]], 20, W); lin([[198, 208], [222, 184]], 20, W); }
     else if (tipo === 'premio') {
+      if (sub === 'maleta') { x.lineWidth = 16; x.strokeStyle = W; x.beginPath(); x.roundRect(96, 46, 64, 52, 14); x.stroke(); rb(42, 86, 172, 124, 22, W); rb(74, 86, 16, 124, 0, bg); rb(166, 86, 16, 124, 0, bg); return c; }
+      if (sub === 'ofrenda') { for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2; dot(128 + Math.cos(a) * 60, 130 + Math.sin(a) * 60, 34, W); } dot(128, 130, 44, W); dot(128, 130, 24, bg); return c; }
+      if (sub === 'veta') { lin([[72, 204], [184, 66]], 24, W); x.lineWidth = 30; x.strokeStyle = W; x.beginPath(); x.arc(118, 132, 98, -PI * .64, -PI * .06); x.stroke(); return c; }
       if (sub === 'quincena') { rb(40, 76, 176, 108, 18, W); dot(128, 130, 34, bg); txt('$', 56, 128, 134, W); }
       else if (sub === 'tesoro') { x.fillStyle = W; x.beginPath(); [[128, 44], [206, 112], [128, 216], [50, 112]].forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](p[0], p[1])); x.closePath(); x.fill(); lin([[50, 112], [206, 112]], 8, bg); lin([[96, 112], [128, 44], [160, 112], [128, 216], [96, 112]], 8, bg); }
       else if (sub === 'mirador') { dot(128, 132, 44, W); for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2; lin([[128 + Math.cos(a) * 64, 132 + Math.sin(a) * 64], [128 + Math.cos(a) * 92, 132 + Math.sin(a) * 92]], 14, W); } }
@@ -58,7 +67,8 @@ const TABLERO = (() => {
     }
     else if (tipo === 'trampa') {
       x.fillStyle = Y; x.strokeStyle = Y;
-      if (sub === 'ola') { x.lineWidth = 18; for (const dy of [0, 52]) { x.beginPath(); x.moveTo(40, 110 + dy); x.bezierCurveTo(70, 70 + dy, 100, 70 + dy, 128, 110 + dy); x.bezierCurveTo(156, 150 + dy, 186, 150 + dy, 216, 110 + dy); x.stroke(); } }
+      if (sub === 'trading') { lin([[38, 62], [84, 104], [114, 78], [158, 146], [184, 126], [208, 186]], 18, Y); x.fillStyle = Y; x.beginPath(); x.moveTo(232, 216); x.lineTo(172, 206); x.lineTo(222, 156); x.closePath(); x.fill(); rb(40, 150, 22, 62, 5, Y); rb(76, 172, 22, 40, 5, Y); rb(112, 190, 22, 22, 5, Y); }
+      else if (sub === 'ola') { x.lineWidth = 18; for (const dy of [0, 52]) { x.beginPath(); x.moveTo(40, 110 + dy); x.bezierCurveTo(70, 70 + dy, 100, 70 + dy, 128, 110 + dy); x.bezierCurveTo(156, 150 + dy, 186, 150 + dy, 216, 110 + dy); x.stroke(); } }
       else if (sub === 'bloqueo') { rb(36, 96, 184, 52, 10, Y); x.fillStyle = bg; for (let i = 0; i < 4; i++) { x.beginPath(); x.moveTo(52 + i * 46, 148); x.lineTo(78 + i * 46, 96); x.lineTo(98 + i * 46, 96); x.lineTo(72 + i * 46, 148); x.closePath(); x.fill(); } rb(58, 148, 16, 60, 4, Y); rb(182, 148, 16, 60, 4, Y); }
       else if (sub === 'ciclope') { x.beginPath(); x.ellipse(128, 132, 92, 58, 0, 0, PI * 2); x.fill(); dot(128, 132, 38, bg); dot(128, 132, 16, Y); lin([[60, 60], [196, 60]], 16, Y); }
       else if (sub === 'telarana') { for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + .26; lin([[128, 128], [128 + Math.cos(a) * 98, 128 + Math.sin(a) * 98]], 8, Y); } for (const R of [34, 64, 92]) { x.lineWidth = 7; x.beginPath(); for (let i = 0; i <= 6; i++) { const a = i / 6 * PI * 2 + .26; x[i ? 'lineTo' : 'moveTo'](128 + Math.cos(a) * R, 128 + Math.sin(a) * R); } x.stroke(); } }
@@ -75,7 +85,17 @@ const TABLERO = (() => {
     { n: 'odisea1', x: 56.5, z: 40.6, r: 7.4, tipo: 'madera' },
     { n: 'odisea2', x: 56.6, z: 53.2, r: 7.4, tipo: 'madera' },
     { n: 'arana', x: 30.4, z: -71.6, r: 4.2, tipo: 'tela' },
-    { n: 'crater', x: VC[0], z: VC[1], r: 7.6, r0: 2.9, tipo: 'piedra' }
+    { n: 'crater', x: VC[0], z: VC[1], r: 7.6, r0: 2.9, tipo: 'piedra' },
+    { n: 'mina1', x: -40.6, z: -47.7, r: 5.2, tipo: 'madera' },
+    { n: 'mina2', x: -47.5, z: -34.7, r: 5, tipo: 'madera' }
+  ];
+  // explanadas: partes que el terreno deja planas a una altura (pistas, plataformas, plazas). Rectángulo { x0, z0, x1, z1 } o círculo { x, z, r }; m = ancho de la orilla donde se funde con lo de alrededor
+  const LLANOS = [
+    { n: 'aeropuertoPlaya', x0: -62, z0: 84, x1: -8, z1: 108, y: 1.5, m: 4 },
+    { n: 'pistaAlto', x0: 34, z0: -16.2, x1: 76, z1: -9.6, y: 18.2, m: 2.5, bio: 3 },
+    { n: 'terminalAlto', x0: 50, z0: -23, x1: 70, z1: -16.2, y: 18.2, m: 2.5, bio: 3 },
+    { n: 'plazaQueretaro', x: 13, z: 24.8, r: 9.6, y: 2.5, m: 4 },
+    { n: 'bocamina', x: -60.5, z: -54.5, r: 4.5, y: 25.2, m: 3 }
   ];
   const enPuente = (x, z) => { for (const p of PUENTES) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r && d > (p.r0 || 0)) return p; } return null; };
 
@@ -153,6 +173,25 @@ const TABLERO = (() => {
     for (let i = 1; i <= 9; i++) { const t = i / 9, a = t0 - t * PI * 1.5, r = r0 + (9.6 - r0) * t; esp.push([VC[0] + Math.cos(a) * r, VC[1] + Math.sin(a) * r, 32 + 14.6 * t]); }
     const SP = tramo(S0, esp, null, 13, 3, 'basalto', ['azul', 'roja', 'sorpresa', 'trampa:lava', 'azul', 'tienda', 'robo', 'azul', 'trampa:lava', 'sorpresa', 'roja', 'trampa:lava', 'azul']);
     const borde = SP[12], CI = tramo(borde, [[(borde.x + VC[0]) / 2, (borde.z + VC[1]) / 2, 47.4], [VC[0], VC[1], 47.2]], null, 1, 3, 'piedra', ['cima'])[0];
+    /* ---------- etapa 3: lo nuevo se crea al final para que las casillas de antes conserven su número ---------- */
+    // Aeropuerto de la Playa: un desvío corto a la península del sur
+    const aIn = cerca(P, -12, 64), aOut = cerca(P, -33, 56);
+    const AP = tramo(aIn, [[-16, 71, 1.4], [-24, 77, 1.5], [-34, 80, 1.55], [-44, 78, 1.55], [-49, 70, 1.5], [-43, 62, 1.4]], aOut, 11, 0, 'ciudad', ['azul', 'sorpresa', 'azul', 'premio:maleta', 'vuelo', 'azul', 'duelo', 'sorpresa', 'azul', 'roja', 'azul']);
+    // Querétaro: un desvío por la pradera, entre los arcos y el centro histórico
+    const qIn = cerca(P, 9, 39), qOut = cerca(P, 26, 42);
+    const QR = tramo(qIn, [[5, 32, 2.5], [3.2, 25, 2.5], [6, 18.8, 2.5], [13, 17.2, 2.5], [20, 20.5, 2.5], [25.5, 27.5, 2.5], [28.5, 34.5, 2.4]], qOut, 10, 0, 'adoquin', ['azul', 'sorpresa', 'roja', 'premio:ofrenda', 'azul', 'tienda', 'sorpresa', 'duelo', 'azul', 'sorpresa']);
+    // El aeropuerto de El Alto: una lengua de la meseta con la pista al borde del barranco
+    const eIn = cerca(A, 22, -20);
+    const EA = tramo(eIn, [[30, -17.5, 18.2], [39, -17.5, 18.2], [47, -19, 18.2], [47, -25.5, 18.25]], te1, 7, 2, 'ciudad', ['azul', 'sorpresa', 'azul', 'vuelo', 'azul', 'duelo', 'azul']);
+    // La mina: del barrio de ladrillo a la bocamina, por dos puentes colgantes
+    const mIn = cerca(A, -23, -46), mOut = cerca(A, -31, -32);
+    const MI = tramo(mIn, [[-31, -48.5, 22.2], [-40, -47.6, 22.6], [-49, -48, 22.6], [-57, -52, 25.1], [-58.5, -44, 23.6], [-52, -37, 21.8], [-43, -32.5, 20.9]], mOut, 11, 2, 'sendero', ['azul', 'sorpresa', 'azul', 'roja', 'azul', 'premio:veta', 'trampa:derrumbe', 'sorpresa', 'duelo', 'azul', 'azul']);
+    [aIn, aOut, qIn, qOut, eIn, mIn, mOut].forEach(n => pon(n, 'azul'));
+    pon(cerca(A, -17, -47), 'azul');                 // el derrumbe se mudó a la mina
+    pon(cerca(A, 12, -49), 'trampa:trading');        // junto a la Bolsa: la casilla de trading
+    const vu1 = AP[4], vu2 = EA[3]; vu1.otro = vu2.id; vu2.otro = vu1.id;
+    pon(cerca(V, -48, -12), 'duelo'); pon(SP[7], 'duelo');
+    pon(S0, 'atajo', { otro: SP[4].id });           // el túnel de lava: del pie de la espiral a media subida
     // en el volcán cuenta qué tan arriba vas
     let k = 0; [...Q0, ...Qc, ...Ql, ...Q2, ...SP, CI].forEach(n => { n.rango = 3000 + (++k); }); Ql.forEach((n, i) => { n.rango = Qc[0].rango + i * .5; });
 
@@ -171,10 +210,11 @@ const TABLERO = (() => {
       e.L = 0; for (let i = 1; i < e.pts.length; i++) e.L += e.pts[i].distanceTo(e.pts[i - 1]);
     }
     return {
-      N, E, P, V, A, O, CR, S1, S2, Q: [...Q0, ...Qc, ...Ql, ...Q2], SP, PUENTES, VC,
+      N, E, P, V, A, O, CR, S1, S2, Q: [...Q0, ...Qc, ...Ql, ...Q2], SP, AP, QR, EA, MI, PUENTES, LLANOS, VC,
+      aeropuerto: [vu1.id, vu2.id], atajo: S0.id,
       inicio: P[0].id, cima: CI.id, entradaVolcan: S0.id, puertas: [S1[0].id, S2[0].id, Q0[0].id],
       teleferico: [te1.id, te2.id], trufi: [tr1.id, tr2.id]
     };
   }
-  return { crea, icono, TIPOS, SUBS, ZONAS, PUENTES, enPuente, PASO, VC };
+  return { crea, icono, TIPOS, SUBS, ZONAS, PUENTES, LLANOS, enPuente, PASO, VC };
 })();

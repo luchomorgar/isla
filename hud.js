@@ -4,8 +4,10 @@
    HUD.E guarda lo que comparten: turbo (sin animación, para pruebas), vel (acelerador) y teclas(e) para lo que no es de aquí. */
 const HUD = (() => {
   const $ = s => document.querySelector(s), PI = Math.PI;
-  const E = { turbo: false, vel: 1, teclas: null, son: () => { } };
-  const espera = ms => E.turbo ? Promise.resolve() : new Promise(r => setTimeout(r, ms / E.vel));
+  const E = { turbo: false, vel: 1, teclas: null, son: () => { }, pausa: false };
+  // pausa de verdad: lo que estaba esperando se queda en la fila y sigue cuando se quita la pausa
+  const enFila = [], pausa = v => { E.pausa = !!v; if (!v) enFila.splice(0).forEach(f => f()); };
+  const espera = ms => E.turbo ? Promise.resolve() : new Promise(r => setTimeout(() => { if (E.pausa) enFila.push(r); else r(); }, ms / E.vel));
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 
   /* ---------- avisos ---------- */
@@ -18,10 +20,14 @@ const HUD = (() => {
   function numero(n) { if (E.turbo) return; const a = $('#numero'); a.hidden = true; a.textContent = n; void a.offsetWidth; a.hidden = false; clearTimeout(numero.t); numero.t = setTimeout(() => { a.hidden = true; }, 950); }
   function pasos(k) { const a = $('#pasos'); a.hidden = !(k > 0) || E.turbo; a.textContent = k; }
   // título grande al entrar a una zona
-  function zona(nombre, sub) {
-    if (E.turbo) return; const a = $('#titulo'); a.hidden = true; a.querySelector('b').textContent = nombre; a.querySelector('span').textContent = sub || ''; void a.offsetWidth; a.hidden = false;
+  // con `sube`, arriba sale el letrero de "Level Up" (al pasar a una zona más alta)
+  function zona(nombre, sub, sube) {
+    if (E.turbo) return; const a = $('#titulo'); a.hidden = true; a.classList.toggle('sube', !!sube); a.querySelector('b').textContent = nombre; a.querySelector('span').textContent = sub || ''; void a.offsetWidth; a.hidden = false;
     clearTimeout(zona.t); zona.t = setTimeout(() => { a.hidden = true; }, 2600);
   }
+
+  // el evento que está cambiando la isla: { n, r (rondas que le quedan) } o null
+  function evento(o) { const a = $('#evento'); if (!a) return; if (!o || E.turbo) { a.hidden = true; return; } a.innerHTML = `<b>${o.n}</b><span>${o.r > 1 ? 'quedan ' + o.r + ' rondas' : 'última ronda'}</span>`; a.dataset.id = o.id || ''; a.hidden = false; }
 
   /* ---------- cosas que flotan sobre los muñecos ---------- */
   const flotas = []; let foco = null;
@@ -42,13 +48,14 @@ const HUD = (() => {
   let cartaFin = null, cartaT0 = 0, cartaN = 0;
   function carta(o) {
     if (E.turbo) return Promise.resolve(o.auto || 0);
+    if (E.pausa) return new Promise(res => enFila.push(() => carta(o).then(res)));
     return new Promise(res => {
       const c = $('#carta'), bot = $('#cBot'), caja = c.querySelector('.caja'); let t = 0;
       const img = $('#cImg'); img.hidden = !o.img; if (o.img) img.src = o.img;
       $('#cTit').textContent = o.titulo; $('#cTxt').innerHTML = o.texto || ''; $('#cTxt').hidden = !o.texto; bot.innerHTML = '';
       const fin = i => { clearTimeout(t); c.hidden = true; caja.onclick = null; cartaFin = null; res(i); };
       c.classList.toggle('sola', !!o.sola); const lista = (o.bot || ['Seguir']), rica = lista.some(b => typeof b === 'object');
-      bot.classList.toggle('lista', rica); caja.classList.toggle('ancha', !!o.ancha);
+      bot.classList.toggle('lista', rica); bot.classList.toggle('doble', !!o.doble); caja.classList.toggle('ancha', !!o.ancha); caja.classList.toggle('muy', !!o.doble);
       if (o.sola) { t = setTimeout(() => fin(o.auto || 0), (o.ms || 2000) / E.vel); caja.onclick = () => fin(o.auto || 0); cartaFin = null; }
       else {
         lista.forEach((s, i) => {
@@ -69,6 +76,7 @@ const HUD = (() => {
   let tiroFin = null, elegido = null;
   function tirar(objs = [], etiqueta = 'Tirar dado') {
     if (E.turbo) return Promise.resolve(null);
+    if (E.pausa) return new Promise(res => enFila.push(() => tirar(objs, etiqueta).then(res)));
     return new Promise(res => {
       const caja = $('#tiro'), lista = $('#objs'); elegido = null; lista.innerHTML = '';
       $('#bDado').firstChild.textContent = etiqueta + ' ';
@@ -101,13 +109,16 @@ const HUD = (() => {
     const dadoIco = (px, py, s, pips, ang = 0) => { x.save(); x.translate(px, py); x.rotate(ang); rb(-s / 2, -s / 2, s, s, s * .24, W); pips.forEach(p => dot(p[0] * s * .27, p[1] * s * .27, s * .09, '#2b2530')); x.restore(); };
     if (id === 'doble') { fondo('#b48bf5', '#8a55e0'); dadoIco(46, 52, 52, [[-1, -1], [0, 0], [1, 1]], -.2); dadoIco(84, 82, 52, [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], .15); }
     else if (id === 'botas') { fondo('#5fd58a', '#2fa965'); x.fillStyle = W; x.beginPath(); x.moveTo(44, 22); x.lineTo(74, 22); x.lineTo(74, 70); x.quadraticCurveTo(108, 74, 108, 96); x.lineTo(108, 106); x.lineTo(36, 106); x.lineTo(36, 60); x.closePath(); x.fill(); rb(30, 100, 84, 12, 6, '#1f7a47'); x.strokeStyle = W; x.lineWidth = 7; x.lineCap = 'round'; for (const dy of [36, 54, 72]) { x.beginPath(); x.moveTo(8, dy); x.lineTo(26, dy); x.stroke(); } }
+    else if (id === 'pase') { fondo('#ffe07a', '#f2a81d'); x.save(); x.translate(64, 64); x.rotate(-.22); rb(-46, -27, 92, 54, 10, W); dot(-46, 0, 9, '#f6b72c'); dot(46, 0, 9, '#f6b72c'); x.strokeStyle = '#f2a81d'; x.lineWidth = 4; x.setLineDash([6, 6]); x.beginPath(); x.moveTo(-16, -22); x.lineTo(-16, 22); x.stroke(); x.setLineDash([]); x.fillStyle = '#f2a81d'; x.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2 - PI / 2, q = i % 2 ? 7 : 16; x[i ? 'lineTo' : 'moveTo'](12 + Math.cos(a) * q, Math.sin(a) * q); } x.closePath(); x.fill(); x.restore(); }
+    else if (id === 'cepo') { fondo('#8fd9ff', '#3a9be0'); x.save(); x.translate(64, 70); x.lineCap = 'round'; x.lineJoin = 'round'; for (const [a, c] of [[-2.3, '#ffe36a'], [-.85, '#ffd23e'], [.55, '#ffe36a'], [2.2, '#ffd23e']]) { x.save(); x.rotate(a); x.fillStyle = c; x.beginPath(); x.moveTo(-9, -4); x.quadraticCurveTo(-13, -34, 0, -46); x.quadraticCurveTo(13, -34, 9, -4); x.closePath(); x.fill(); x.restore(); } dot(0, 0, 14, '#ffd23e'); rb(-5, -30, 10, 20, 4, '#8a5a22'); x.restore(); }
+    else if (id === 'cambio') { fondo('#ff9fbf', '#e8508a'); x.strokeStyle = W; x.fillStyle = W; x.lineWidth = 11; x.lineCap = 'round'; for (const s of [1, -1]) { x.save(); x.translate(64, 64); x.scale(s, s); x.beginPath(); x.arc(0, 0, 32, -2.6, -.5); x.stroke(); x.translate(Math.cos(-.5) * 32, Math.sin(-.5) * 32); x.rotate(1.1); x.beginPath(); x.moveTo(-15, -6); x.lineTo(15, -6); x.lineTo(0, 16); x.closePath(); x.fill(); x.restore(); } }
     else if (id === 'trucado') { fondo('#ffd45e', '#f3a51c'); dadoIco(64, 66, 76, []); x.fillStyle = '#f3a51c'; x.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2 - PI / 2, q = i % 2 ? 12 : 26; x[i ? 'lineTo' : 'moveTo'](64 + Math.cos(a) * q, 66 + Math.sin(a) * q); } x.closePath(); x.fill(); }
     else { fondo('#6bb8ff', '#2f84e6'); x.fillStyle = W; x.beginPath(); x.moveTo(64, 18); x.lineTo(104, 32); x.quadraticCurveTo(104, 88, 64, 112); x.quadraticCurveTo(24, 88, 24, 32); x.closePath(); x.fill(); x.fillStyle = '#2f84e6'; x.beginPath(); x.moveTo(64, 34); x.lineTo(90, 43); x.quadraticCurveTo(90, 80, 64, 96); x.closePath(); x.fill(); }
     return icos[id] = c.toDataURL();
   }
 
   /* ---------- mapita ---------- */
-  const MX0 = -118, MX1 = 118, MZ0 = -110, MZ1 = 84;
+  const MX0 = -118, MX1 = 118, MZ0 = -110, MZ1 = 118;
   let base = null, mW = 0, mH = 0;
   const BIO = ['#f3d58c', '#93dc6c', '#84d95f', '#e3c489', '#8195dc', '#6b5a5d', '#b9b3d0', '#d7e09a'];
   function mapaCrea(W) {
@@ -128,6 +139,7 @@ const HUD = (() => {
     W.nodos.forEach(n => { const g = ['estrella', 'tienda', 'puerta', 'cima', 'salida'].includes(n.tipo); x.fillStyle = n.tipo === 'puerta' ? '#43342c' : W.tab ? TABLERO.TIPOS[n.tipo].c : '#fff'; x.beginPath(); x.arc(X(n.x), Z(n.z), (g ? 3.3 : 2) * k, 0, PI * 2); x.fill(); if (g) { x.lineWidth = 1.2 * k; x.strokeStyle = '#fffaf0'; x.stroke(); } });
     mapaPinta([]);
   }
+  const mapaMundo = (u, v) => [MX0 + u * (MX1 - MX0), MZ0 + v * (MZ1 - MZ0)];
   function mapaPinta(js) {
     if (!base || E.turbo) return; const cv = $('#mapa'), x = cv.getContext('2d'), k = mW / 250;
     x.clearRect(0, 0, mW, mH); x.drawImage(base, 0, 0);
@@ -139,5 +151,5 @@ const HUD = (() => {
     });
   }
 
-  return { E, $, el, espera, aviso, numero, pasos, zona, flota, tick, carta, tirar, icoObj, mapaCrea, mapaPinta, set foco(f) { foco = f; }, get foco() { return foco; } };
+  return { E, $, el, espera, pausa, mapaMundo, aviso, numero, pasos, zona, evento, flota, tick, carta, tirar, icoObj, mapaCrea, mapaPinta, set foco(f) { foco = f; }, get foco() { return foco; } };
 })();

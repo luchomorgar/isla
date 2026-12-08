@@ -5,6 +5,7 @@
      'evento'  de lado a una casilla G.nodo (trampas y premios)
      'lugar'   un punto fijo G.lugar = { x, z, d, az, el, dy, giro } (paseos por la isla)
      'isla'    toda la isla desde arriba (mapa)
+     'vuelo'   vista libre para explorar: gira alrededor de un punto del suelo G.v = { x, z, dy, az, el, d } que se mueve a gusto
    Arrastrar con el ratón gira; la rueda acerca y aleja. La cámara nunca se mete bajo el terreno.
    CAMARA.crea(S, W, view) devuelve { G, tick(dt, ya), corta(), foco, P, L }. */
 const CAMARA = (() => {
@@ -20,9 +21,10 @@ const CAMARA = (() => {
       d: 11.5, el: .3, yaw: 0, zoom: 1,            // tercera persona
       az: .5, elIsla: .6, zoomIsla: 1, gira: .035,  // vista de toda la isla
       evAz: 2.25, evD: 13, evEl: .3,               // vista de evento
+      v: { x: -2, z: -16, dy: 0, az: .5, el: .6, d: 170 },   // vista libre
       mano: false, libre: true                     // mano: el jugador está arrastrando; libre: se le deja mover la cámara
     };
-    const CEN = [-2, 10, -16];
+    const CEN = [-2, 10, 4];
     let rum = 0, foco = 200, ritmo = 2.2, modoAnt = '', deriva = 0;
 
     // sube la cámara lo necesario para que el terreno no tape lo que mira
@@ -128,9 +130,12 @@ const CAMARA = (() => {
         const o = G.lugar; deriva += dt * (o.vaiven ? .22 : (o.giro ?? .035)); const az = o.vaiven ? o.az + Math.sin(deriva) * o.vaiven : o.az + deriva;
         Ld.set(o.x, Math.max(0, W.alto(o.x, o.z)) + (o.dy || 0), o.z);
         esf(Pd, az, o.el, o.d).add(Ld); libra(); obj = o.ritmo || 1.6;
+      } else if (m === 'vuelo') {
+        const o = G.v; o.x = clamp(o.x, -126, 126); o.z = clamp(o.z, -114, 124);
+        Ld.set(o.x, Math.max(0, W.alto(o.x, o.z)) + (o.dy || 0) + 1, o.z); esf(Pd, o.az, o.el, o.d).add(Ld); libra(.5); obj = 7.5;
       } else {
         if (!G.mano) G.az += dt * G.gira;
-        const tv = Math.tan(cam.fov * PI / 360), th = tv * cam.aspect, d = Math.max(122 / th, 96 / tv) * G.zoomIsla;
+        const tv = Math.tan(cam.fov * PI / 360), th = tv * cam.aspect, d = Math.max(124 / th, 124 / tv) * G.zoomIsla;
         Ld.set(CEN[0], CEN[1], CEN[2]); esf(Pd, G.az, G.elIsla, d).add(Ld); obj = 2.2;
       }
       ritmo += (obj - ritmo) * Math.min(1, dt * 1.6);
@@ -141,33 +146,39 @@ const CAMARA = (() => {
       P.lerp(Pd, k); L.lerp(Ld, k);
       const h = W.alto(P.x, P.z) + 1.3; if (P.y < h) P.y = h;
       cam.position.copy(P); cam.lookAt(L);
-      const dist = P.distanceTo(L), r = clamp(dist * 2.8, 34, 150);
+      const dist = P.distanceTo(L), r = clamp(dist * 2.8, 34, 150) * (S.niv >= 3 ? 1.6 : 1);   // en ultra las sombras llegan más lejos (su mapa es el doble de fino)
       // lo que queda pegado al lente (un poste, una rama) no se dibuja: así nada chico puede tapar media pantalla
       const cerca = clamp(dist * .22, .5, 2); if (Math.abs(cam.near - cerca) > .03) { cam.near = cerca; cam.updateProjectionMatrix(); }
       q.subVectors(L, P).setY(0).normalize();
       S.scene.fog.near = dist * .6 + 95; S.scene.fog.far = dist + 580;
       S.sombra(L.x + q.x * r * .4, L.z + q.z * r * .4, r);
-      foco = G.modo === 'lugar' && G.lugar && G.lugar.foco ? G.lugar.foco : G.modo === 'isla' ? dist : G.modo === 'sigue' ? dist * 2.1 : dist * 1.5;
+      foco = G.modo === 'lugar' && G.lugar && G.lugar.foco ? G.lugar.foco : G.modo === 'isla' || G.modo === 'vuelo' ? dist : G.modo === 'sigue' ? dist * 2.1 : dist * 1.5;
     }
     const corta = () => { ritmo = 2; tick(0, true); };
 
     /* ratón: arrastrar gira, la rueda acerca */
-    let ult = null;
+    let ult = null, boton = 0;
+    // mueve el punto de la vista libre según lo que se arrastró en pantalla (dx, dy en puntos)
+    function arrastra(dx, dy) {
+      const o = G.v, s = 2 * o.d * Math.tan(cam.fov * PI / 360) / (view.clientHeight || 800), fx = -Math.sin(o.az), fz = -Math.cos(o.az), k = 1 / Math.max(.3, Math.sin(o.el));
+      o.x += (-fz * -dx + fx * dy * k) * s; o.z += (fx * -dx + fz * dy * k) * s;
+    }
     view.addEventListener('contextmenu', e => e.preventDefault());
-    view.addEventListener('pointerdown', e => { if (!G.libre) return; ult = [e.clientX, e.clientY]; G.mano = true; try { view.setPointerCapture(e.pointerId); } catch (er) { } });
+    view.addEventListener('pointerdown', e => { if (!G.libre) return; ult = [e.clientX, e.clientY]; boton = e.shiftKey ? 2 : e.button; G.mano = true; try { view.setPointerCapture(e.pointerId); } catch (er) { } });
     view.addEventListener('pointermove', e => {
       if (!ult) return; const dx = e.clientX - ult[0], dy = e.clientY - ult[1]; ult = [e.clientX, e.clientY];
       if (G.modo === 'isla') { G.az -= dx * .005; G.elIsla = clamp(G.elIsla + dy * .004, .2, 1.35); }
       else if (G.modo === 'sigue') { G.yaw -= dx * .006; G.el = clamp(G.el + dy * .004, .05, 1.2); }
+      else if (G.modo === 'vuelo') { if (boton) arrastra(dx, dy); else { G.v.az -= dx * .005; G.v.el = clamp(G.v.el + dy * .004, .06, 1.5); } }
     });
     const suelta = () => { ult = null; G.mano = false; };
     view.addEventListener('pointerup', suelta); view.addEventListener('pointercancel', suelta);
     view.addEventListener('wheel', e => {
       e.preventDefault(); const k = Math.exp(e.deltaY * .001);
-      if (G.modo === 'isla') G.zoomIsla = clamp(G.zoomIsla * k, .35, 1.35); else G.zoom = clamp(G.zoom * k, .55, 2.8);
+      if (G.modo === 'isla') G.zoomIsla = clamp(G.zoomIsla * k, .35, 1.35); else if (G.modo === 'vuelo') G.v.d = clamp(G.v.d * k, 4, 340); else G.zoom = clamp(G.zoom * k, .55, 2.8);
     }, { passive: false });
 
-    return { G, tick, corta, P, L, despejado, elige, get acerca() { return acerca; }, get yawAuto() { return yawAuto; }, get foco() { return foco; }, get rumbo() { return rum; }, gira(d) { if (G.modo === 'isla') G.az += d; else G.yaw += d; } };
+    return { G, tick, corta, P, L, despejado, elige, get acerca() { return acerca; }, get yawAuto() { return yawAuto; }, get foco() { return foco; }, get rumbo() { return rum; }, arrastra, gira(d) { if (G.modo === 'isla') G.az += d; else if (G.modo === 'vuelo') G.v.az += d; else G.yaw += d; } };
   }
   return { crea, angdif };
 })();

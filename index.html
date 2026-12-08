@@ -4,13 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#dcf0f9">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="icono-192.png">
 <title>La Isla (nombre provisional)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=3">
-<link rel="stylesheet" href="vestidor.css?v=3">
-<link rel="stylesheet" href="minis.css?v=3">
+<link rel="stylesheet" href="estilo.css?v=4">
+<link rel="stylesheet" href="vestidor.css?v=4">
+<link rel="stylesheet" href="minis.css?v=4">
 </head>
 <body>
 <div id="view"></div>
@@ -26,6 +29,8 @@
     <div class="ops">
       <div><span class="et">Partida</span><div id="largos" class="seg" role="group" aria-label="Duración de la partida"></div></div>
       <div><span class="et">Minijuegos</span><div id="minis" class="seg" role="group" aria-label="Cada cuánto hay minijuego"></div></div>
+      <div id="opDif"><span class="et">Máquinas</span><div id="difs" class="seg" role="group" aria-label="Qué tan bien juegan las máquinas en los minijuegos"></div></div>
+      <div id="opEq" hidden><span class="et">Equipos</span><div id="equipos" class="seg" role="group" aria-label="Todos contra todos o por equipos"></div></div>
     </div>
     <p id="largoTxt"></p>
     <div class="fila">
@@ -33,22 +38,27 @@
       <button id="bCont" class="btn" type="button" hidden>Continuar partida</button>
     </div>
     <div class="fila chica">
-      <button id="bMini" class="btn" type="button">Probar el minijuego</button>
+      <button id="bMini" class="btn" type="button">Minijuegos</button>
       <button id="bComo" class="btn" type="button">¿Cómo se juega?</button>
+      <button id="bExplora" class="btn" type="button">Explorar la isla</button>
+      <button id="bRec" class="btn" type="button">Récords</button>
     </div>
   </div>
+  <button id="bFull" class="chip f" type="button" aria-pressed="false">Pantalla completa <kbd>F</kbd></button>
 </section>
 
 <div id="hud" hidden>
   <div id="jug"></div>
   <div id="ronda" class="f"></div>
+  <div id="evento" class="f" hidden></div>
   <div id="bts">
+    <button id="bRap" class="chip f" type="button" aria-pressed="false" title="Los turnos de las máquinas pasan más rápido">Máquinas rápidas</button>
     <button id="bIsla" class="chip f" type="button" aria-pressed="false">Ver isla <kbd>M</kbd></button>
     <button id="bMenu" class="chip f" type="button" aria-label="Pausa">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>
     </button>
   </div>
-  <canvas id="mapa" width="500" height="410" title="Ver toda la isla (M)"></canvas>
+  <canvas id="mapa" width="500" height="483" title="Ver toda la isla (M)"></canvas>
   <div id="aviso" class="f" hidden></div>
   <div id="numero" class="f" hidden></div>
   <div id="pasos" class="f" hidden></div>
@@ -59,7 +69,22 @@
   </div>
 </div>
 
-<div id="titulo" class="f" hidden><b></b><span></span></div>
+<div id="explora" hidden>
+  <div class="ex-cab"><b class="f">Explorar la isla</b><small id="exInfo"></small></div>
+  <nav id="exLug" aria-label="Lugares de la isla"></nav>
+  <div class="ex-bts">
+    <button id="exEtq" class="chip f" type="button" aria-pressed="false">Casillas <kbd>C</kbd></button>
+    <button id="exTour" class="chip f" type="button" aria-pressed="false">Recorrido <kbd>P</kbd></button>
+    <button id="exCal" class="chip f" type="button">Calidad</button>
+    <button id="exOc" class="chip f" type="button">Ocultar <kbd>H</kbd></button>
+    <button id="exSalir" class="chip f" type="button">Salir <kbd>Esc</kbd></button>
+  </div>
+  <div class="ex-pie">Arrastra para girar · clic derecho (o Mayús) y arrastra para moverte · rueda para acercar · doble clic para ir a un punto · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> mueven · <kbd>Q</kbd><kbd>E</kbd> giran · <kbd>Espacio</kbd> siguiente lugar</div>
+  <div class="ex-mini f">Pulsa <kbd>H</kbd> para ver los botones</div>
+  <div id="exEt" hidden></div>
+</div>
+
+<div id="titulo" class="f" hidden><i>¡Level Up!</i><b></b><span></span></div>
 <div id="salta" class="f" hidden>Clic o Espacio para saltar</div>
 
 <div id="carta" class="velo" hidden>
@@ -71,9 +96,11 @@
     <h2>Pausa</h2>
     <button class="btn pri" id="mSeguir" type="button">Seguir jugando</button>
     <button class="btn" id="mAyuda" type="button">Cómo se juega</button>
+    <button class="btn" id="mExplora" type="button">Explorar la isla</button>
     <button class="btn" id="mSon" type="button">Sonidos: sí</button>
     <button class="btn" id="mMus" type="button">Música: sí</button>
     <button class="btn" id="mCal" type="button">Calidad de imagen: automática</button>
+    <button class="btn" id="mFull" type="button">Pantalla completa: no</button>
     <button class="btn" id="mSalir" type="button">Salir al inicio</button>
     <p class="nota">La partida se guarda sola en esta computadora.</p>
   </div>
@@ -82,7 +109,8 @@
 <div id="ayuda" class="velo" hidden>
   <div class="caja ancha grande">
     <h2>Cómo se juega</h2>
-    <p class="reglas">Por turnos, cada quien tira el dado y avanza. La isla sube en cuatro zonas: la Playa, el Valle, la Altura y el Volcán. Entre zona y zona hay una puerta que pide 1, 2 y 3 estrellas. Las estrellas se compran con monedas en los postes de estrella. Hay desvíos con premios y trampas, tiendas con objetos y, cada cierto número de rondas, un minijuego que reparte monedas. Gana quien llegue primero a la cima del volcán. Si se acaban las rondas, gana quien esté más arriba.</p>
+    <p class="reglas">Por turnos, cada quien tira el dado y avanza. La isla sube en cuatro zonas: la Playa, el Valle, la Altura y el Volcán. Entre zona y zona hay una puerta que pide 1, 2 y 3 estrellas. Las estrellas se compran con monedas en los postes de estrella. Hay desvíos con premios y trampas, tiendas con objetos, duelos, dos aeropuertos y, cada cierto número de rondas, un minijuego que reparte monedas. Gana quien llegue primero a la cima del volcán (la ronda se termina para que todos tiren las mismas veces). Si se acaban las rondas, gana quien esté más arriba.</p>
+    <p class="reglas"><b>Eventos:</b> de vez en cuando la isla cambia por unas rondas: una erupción cierra un camino, un monstruo toma un puente, hay paro de transporte, feria u ofertas. <b>Recta final:</b> en las últimas 5 rondas, o en cuanto alguien entra al volcán, las casillas azules y rojas valen el doble. <b>Premios del final:</b> una estrella extra para quien ganó más minijuegos y otra para quien juntó más monedas; sirven para desempatar. <b>Por equipos:</b> Lucho y Yorka contra los demás; gana el equipo que ponga a alguien en la cima o, si se acaban las rondas, el que sume más estrellas.</p>
     <div class="cols">
       <div><h3>Casillas</h3><ul id="lista"></ul></div>
       <div><h3>Objetos</h3><ul id="listaObj"></ul>
@@ -90,7 +118,8 @@
         <ul class="teclas">
           <li><kbd>Espacio</kbd> tirar el dado o aceptar</li>
           <li><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> elegir una opción o un objeto</li>
-          <li><kbd>M</kbd> ver toda la isla · <kbd>Esc</kbd> pausa</li>
+          <li><kbd>M</kbd> ver toda la isla · <kbd>Esc</kbd> pausa · <kbd>F</kbd> pantalla completa</li>
+          <li>Con mando: <kbd>A</kbd> aceptar o tirar · cruceta para elegir · <kbd>B</kbd> atrás · <kbd>Y</kbd> ver la isla · <kbd>Start</kbd> pausa · palanca derecha para mirar</li>
           <li>Arrastra con el ratón para mirar alrededor; la rueda acerca y aleja.</li>
         </ul>
       </div>
@@ -110,26 +139,37 @@
 </section>
 
 <script src="three.min.js"></script>
-<script src="kit.js?v=3"></script>
-<script src="figuras.js?v=3"></script>
-<script src="vestidor.js?v=3"></script>
-<script src="tablero.js?v=3"></script>
-<script src="terreno.js?v=3"></script>
-<script src="props.js?v=3"></script>
-<script src="mundo.js?v=3"></script>
-<script src="zona-playa.js?v=3"></script>
-<script src="zona-odisea.js?v=3"></script>
-<script src="zona-pradera.js?v=3"></script>
-<script src="zona-valle.js?v=3"></script>
-<script src="zona-altura.js?v=3"></script>
-<script src="zona-volcan.js?v=3"></script>
-<script src="escena.js?v=3"></script>
-<script src="minis.js?v=3"></script>
-<script src="mini-cima.js?v=3"></script>
-<script src="sonido.js?v=3"></script>
-<script src="camara.js?v=3"></script>
-<script src="hud.js?v=3"></script>
-<script src="juego.js?v=3"></script>
-<script src="partida.js?v=3"></script>
+<script src="kit.js?v=4"></script>
+<script src="figuras.js?v=4"></script>
+<script src="vestidor.js?v=4"></script>
+<script src="tablero.js?v=4"></script>
+<script src="terreno.js?v=4"></script>
+<script src="props.js?v=4"></script>
+<script src="mundo.js?v=4"></script>
+<script src="zona-playa.js?v=4"></script>
+<script src="zona-odisea.js?v=4"></script>
+<script src="zona-pradera.js?v=4"></script>
+<script src="zona-valle.js?v=4"></script>
+<script src="zona-altura.js?v=4"></script>
+<script src="zona-volcan.js?v=4"></script>
+<script src="zona-aeropuerto.js?v=4"></script>
+<script src="zona-horizonte.js?v=4"></script>
+<script src="escena.js?v=4"></script>
+<script src="minis.js?v=4"></script>
+<script src="mini-cima.js?v=4"></script>
+<script src="mini-piso.js?v=4"></script>
+<script src="mini-tanques.js?v=4"></script>
+<script src="mini-lluvia.js?v=4"></script>
+<script src="sonido.js?v=4"></script>
+<script src="camara.js?v=4"></script>
+<script src="hud.js?v=4"></script>
+<script src="juego.js?v=4"></script>
+<script src="explora.js?v=4"></script>
+<script src="partida.js?v=4"></script>
+<script src="mando.js?v=4"></script>
+<script>
+// instalable como programa y jugable sin internet (solo en la página publicada; en las pruebas no se guarda copia)
+if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+</script>
 </body>
 </html>

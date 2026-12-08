@@ -241,7 +241,7 @@ MUNDO.zona('odisea', ctx => {
       ojo.scale.set(1, .08 + .92 * parp, 1); ojo.rotation.y = Math.sin(t * .6) * .35; ojo.position.x = Math.sin(t * .6) * .5;
     });
     // letrero y ovejas del cíclope
-    const q = lado(nCic, 3.2, 1); pon(P.letrero('¡CÍCLOPE!', '#b57a41', '#fff2c4'), q.x, q.z, .6, { ry: q.ang });
+    const q = lado(nCic, 3.2, 1); pon(P.letrero('¡POLIFEMO!', '#b57a41', '#fff2c4'), q.x, q.z, .6, { ry: q.ang });
     siembra(3, [84.5, 92.5, 40, 51], .9, () => { const o = oveja(); o.rotation.y = rr(0, 6.28); return o; }, { y0: 1.4, pend: .3, si: (x, z) => dCam(x, z) > 2.9 && dCam(x, z) < 6 });
   }
   ctx.efecto('ciclope', () => lanza('ciclope', 3.3, (k, t) => {
@@ -415,6 +415,198 @@ void main(){
     const pj = G(at(B3(.19, .16, .46, '#ffffff'), 0, 0, 0), at(rot(B3(.56, .035, .2, '#ffffff'), 0, 0, .34), .5, .16, .04), at(rot(B3(.56, .035, .2, '#ffffff'), 0, 0, -.34), -.5, .16, .04), at(rot(B3(.42, .03, .14, '#aab4c2'), 0, .25, -.12), 1.28, .28, -.06), at(rot(B3(.42, .03, .14, '#aab4c2'), 0, -.25, .12), -1.28, .28, -.06), at(rot(M(new T.ConeGeometry(.06, .2, 4), '#ff9f2e'), PI / 2), 0, 0, .52), at(B3(.12, .03, .16, '#ffffff'), 0, .02, -.5)); const f = funde(pj).children[0], NG = 6, im = new T.InstancedMesh(f.geometry, f.material, NG), o = new T.Object3D(); im.castShadow = false; im.frustumCulled = false; vivo.add(im);
     const v = Array.from({ length: NG }, (_, i) => ({ cx: [78, 78, 74, 90, 71, 96][i], cz: [39, 41, 58, 36, 27, 50][i], r: rr(6, 13), y: rr(12, 18), w: rr(.22, .4) * (i % 2 ? 1 : -1), f: rr(0, 6) }));
     anim(t => { v.forEach((q, i) => { const a = q.f + t * q.w; o.position.set(q.cx + Math.cos(a) * q.r, q.y + Math.sin(t * .8 + q.f) * .8, q.cz + Math.sin(a) * q.r); o.rotation.set(0, -a + (q.w > 0 ? 0 : PI), (q.w > 0 ? -1 : 1) * .3, 'YXZ'); o.scale.setScalar(1.25); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.instanceMatrix.needsUpdate = true; });
+  }
+
+  /* ---------- peces que saltan alrededor de la isla (una malla para todos y otra para sus salpicaduras) ---------- */
+  let s1 = 90917; const az2 = () => (s1 = s1 * 16807 % 2147483647) / 2147483647, ra = (a, c) => a + (c - a) * az2();   // azar propio de lo nuevo
+  const ANILLO = new T.TorusGeometry(1, .14, 5, 20).rotateX(PI / 2);
+  {
+    const pz = funde(G(at(B(.2, .25, .55, '#ffffff'), 0, 0, 0), at(rot(B(.04, .22, .16, '#ffffff'), -.55, 0, 0), 0, .1, -.62), at(rot(B(.04, .22, .16, '#ffffff'), .55, 0, 0), 0, -.1, -.62), at(rot(B(.03, .16, .22, '#ffffff'), -.4, 0, 0), 0, .27, .02))).children[0];
+    const PZ = [], cols = ['#ff8a3d', '#ffc93d', '#2f9be0', '#ff6f91', '#7fd36b'];
+    for (let q = 0; q < 200 && PZ.length < 5; q++) {
+      const a = ra(0, PI * 2), r = ra(21, 27), x = 77 + Math.cos(a) * r, z = 40 + Math.sin(a) * r, h = a + PI / 2, hx = Math.sin(h), hz = Math.cos(h);
+      if (alto(x, z) > -.8 || alto(x + hx * 2, z + hz * 2) > -.6 || alto(x - hx * 2, z - hz * 2) > -.6) continue;
+      if ([[56.5, 40.6, 10], [56.6, 53.2, 10], [94.5, 53.5, 7.5], [76.5, 18.2, 6.5]].some(([cx, cz, d]) => Math.hypot(x - cx, z - cz) < d) || PZ.some(p => Math.hypot(p.x - x, p.z - z) < 9)) continue;
+      PZ.push({ x, z, h, hx, hz, P: ra(4.5, 7.5), off: ra(0, 8), L: ra(2.6, 3.4), H: ra(1.1, 1.7) });
+    }
+    const im = new T.InstancedMesh(pz.geometry, pz.material, PZ.length), sp = new T.InstancedMesh(ANILLO, K.mat('#ffffff'), PZ.length * 2), o = new T.Object3D(); o.rotation.order = 'YXZ';
+    PZ.forEach((p, i) => im.setColorAt(i, new T.Color(cols[i % cols.length])));
+    [im, sp].forEach(m => { m.castShadow = false; m.frustumCulled = false; m.userData.siempre = true; vivo.add(m); });
+    const pone = (m, i, x, y, z, s, sy) => { o.position.set(x, y, z); o.rotation.set(0, 0, 0); o.scale.set(s, sy, s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); };
+    anim(t => {
+      PZ.forEach((p, i) => {
+        const u = ((t + p.off) % p.P) / 1.05, d = (Math.min(u, 1) - .5) * p.L;
+        if (u < 1) { o.position.set(p.x + p.hx * d, -.35 + p.H * 4 * u * (1 - u), p.z + p.hz * d); o.rotation.set(-Math.atan(p.H * 4 * (1 - 2 * u) / p.L), p.h, Math.sin(u * 9) * .15); o.scale.setScalar(1.1); }
+        else { o.position.set(p.x, -5, p.z); o.scale.setScalar(.001); }
+        o.updateMatrix(); im.setMatrixAt(i, o.matrix);
+        // salpicadura al salir y al caer
+        for (const [k, u0, sx] of [[0, 0, -1], [1, 1, 1]]) { const v = (u - u0) / .6; if (v < 0 || v > 1) pone(sp, i * 2 + k, p.x, -5, p.z, .001, .001); else pone(sp, i * 2 + k, p.x + p.hx * p.L * .5 * sx, .04, p.z + p.hz * p.L * .5 * sx, .35 + v * 1.1, .6 * (1 - v)); }
+      });
+      im.instanceMatrix.needsUpdate = sp.instanceMatrix.needsUpdate = true;
+    });
+  }
+
+  /* ---------- cabras que pastan en las lomas (el cuerpo quieto; las cabezas, instanciadas, suben y bajan) ---------- */
+  {
+    const BL = '#f6f1e7', CR = '#e9dfcc', CU = '#b89a6a', CB = [];
+    // primero en las lomas de pasto; si no hay sitio, en las peñas de la orilla (como cabras de monte)
+    for (let q = 0; q < 1600 && CB.length < 3; q++) {
+      const x = ra(62, 86), z = ra(24, 57), y = alto(x, z), orilla = q >= 800, pe = Math.max(Math.abs(alto(x + .9, z) - alto(x - .9, z)), Math.abs(alto(x, z + .9) - alto(x, z - .9)));
+      if (orilla ? (y < .45 || y > 1.4 || pe > .8) : (ctx.ter.bio(x, z) !== 7 || y < 1.2 || pe > .45)) continue;
+      if (dCam(x, z) < 3.4 || ctx.choca(x, z, orilla ? .35 : .6) || CB.some(c => Math.hypot(c.x - x, c.z - z) < 6)) continue;
+      CB.push({ x, z, ry: ra(0, PI * 2), P: ra(6, 9), off: ra(0, 9), f: ra(0, 6) }); ctx.ocupa(x, z, 1);
+    }
+    const cuerpo = () => { const g = G(at(B(.4, .38, .62, BL), 0, .82, 0), at(b(.13, BL), 0, 1.0, -.62), at(rot(B(.17, .3, .17, BL), .5, 0, 0), 0, 1.06, .5)); for (const sx of [1, -1]) for (const sz of [1, -1]) g.add(at(caja(.12, .56, .12, CR), sx * .22, .3, sz * .38), at(caja(.14, .1, .14, '#5a4a42'), sx * .22, .05, sz * .38)); return g; };
+    const cab = new T.Group(); cab.add(at(B(.23, .25, .33, BL), 0, .06, .2), at(B(.16, .15, .19, CR), 0, -.04, .46), at(b(.05, '#e48aa0'), 0, .0, .64), at(B(.06, .14, .06, '#d8cdb8'), 0, -.22, .4));
+    for (const sx of [1, -1]) cab.add(at(b(.055, NEGRO), sx * .17, .14, .34), at(rot(B(.2, .06, .09, CR), 0, 0, -sx * .4), sx * .28, .12, .12), at(rot(K.cone(.07, .44, CU), -.75, 0, 0), sx * .1, .34, .06));
+    const piezas = funde(cab).children, o = new T.Object3D(); o.rotation.order = 'YXZ';
+    CB.forEach(c => { const g = cuerpo(); g.rotation.y = c.ry; pon(g, c.x, c.z, 0, { y: alto(c.x, c.z) - .03 }); });
+    const ims = piezas.map(m => { const im = new T.InstancedMesh(m.geometry, m.material, Math.max(1, CB.length)); im.count = CB.length; im.castShadow = false; im.frustumCulled = false; im.userData.siempre = true; vivo.add(im); return im; });
+    anim(t => {
+      CB.forEach((c, i) => {
+        const u = ((t + c.off) % c.P) / c.P, baja = ss(.05, .22, u) * (1 - ss(.62, .8, u)), cs = Math.cos(c.ry), sn = Math.sin(c.ry);
+        o.position.set(c.x + sn * .62, alto(c.x, c.z) - .03 + 1.2, c.z + cs * .62); o.rotation.set(.15 + baja * (.95 + .06 * Math.sin(t * 9 + c.f)), c.ry + (1 - baja) * .35 * Math.sin(t * .5 + c.f), 0); o.updateMatrix();
+        ims.forEach(im => im.setMatrixAt(i, o.matrix));
+      });
+      ims.forEach(im => { im.instanceMatrix.needsUpdate = true; });
+    });
+  }
+
+  /* ---------- el puente tomado: ISLA.W.estado('puenteCaido', true) saca del mar un monstruo que abraza el primer puente
+     y pone una barrera en la entrada del desvío; con false todo se hunde y desaparece. Apagado no cuesta nada ---------- */
+  {
+    const PU = TABLERO.PUENTES.find(p => p.n === 'odisea1'), ps = [];
+    for (const e of Object.values(ctx.tab.E)) e.pts.forEach((p, i) => { if (e.aire[i] && Math.hypot(p.x - PU.x, p.z - PU.z) < PU.r) ps.push(p); });
+    let A0 = ps[0], A1 = ps[0], Lp = 1;
+    for (const p of ps) for (const q of ps) { const d = Math.hypot(p.x - q.x, p.z - q.z); if (d > Lp) { Lp = d; A0 = p; A1 = q; } }
+    if (A0.x > A1.x) { const q = A0; A0 = A1; A1 = q; }
+    const tx = (A1.x - A0.x) / Lp, tz = (A1.z - A0.z) / Lp, nx = -tz, nz = tx;   // t: de la playa a la isla; n: hacia el sur
+    const sDe = (x, z) => (x - A0.x) * tx + (z - A0.z) * tz, en = (s, h) => [A0.x + tx * s + nx * h, A0.z + tz * s + nz * h];
+    const yEn = s => { let m = ps[0], md = 1e9; for (const p of ps) { const d = Math.abs(sDe(p.x, p.z) - s); if (d < md) { md = d; m = p; } } return m.y; };
+    // lo abraza en el hueco más largo entre las casillas del puente, para no pasar nunca encima de una
+    const sC = N.filter(n => TABLERO.enPuente(n.x, n.z) === PU).map(n => sDe(n.x, n.z)).sort((p, q) => p - q);
+    let sW = Lp * .62, hueco = 0; for (let i = 1; i < sC.length; i++) if (sC[i] - sC[i - 1] > hueco) { hueco = sC[i] - sC[i - 1]; sW = (sC[i] + sC[i - 1]) / 2; }
+    const yc = yEn(sW) + .2, gM = new T.Group(); gM.visible = false; gM.userData.siempre = true; vivo.add(gM);
+    // los tentáculos: dos le dan la vuelta al puente y tres se asoman alrededor, enroscados
+    const TEN = [
+      { ab: 1, s: sW - .8, sg: -1, R: 2.15, r0: .72, f: 0 }, { ab: 1, s: sW + .8, sg: 1, R: 2.15, r0: .72, f: 2.1 },
+      { s: sW - 5.0, h: -4.8, L: 7.8, r0: .58, f: 1.0 }, { s: sW + 4.2, h: -4.9, L: 8.4, r0: .62, f: 3.3 }, { s: sW - 4.0, h: 4.2, L: 7.0, r0: .52, f: 4.6 }
+    ];
+    TEN.forEach(sp => { const [x, z] = en(sp.s, sp.ab ? sp.sg * sp.R : sp.h); sp.bx = x; sp.bz = z; });
+    const NS = 30, NR = 10, nT = TEN.length, VR = (NS + 1) * NR, CS = [], SN = [];
+    for (let j = 0; j < NR; j++) { CS.push(Math.cos(j / NR * PI * 2)); SN.push(Math.sin(j / NR * PI * 2)); }
+    const gT = new T.BufferGeometry(), pos = new Float32Array(nT * VR * 3), nor = new Float32Array(nT * VR * 3), cl = new Float32Array(nT * VR * 3), idx = [];
+    const cPiel = new T.Color('#8a5ce6'), cLomo = new T.Color('#6d48c8'), cPanza = new T.Color('#ffd0e0');
+    for (let k = 0; k < nT; k++) for (let i = 0; i <= NS; i++) for (let j = 0; j < NR; j++) {
+      (CS[j] > .5 ? cPanza : CS[j] < -.55 ? cLomo : cPiel).toArray(cl, (k * VR + i * NR + j) * 3);
+      if (i < NS) { const a = k * VR + i * NR + j, a2 = k * VR + i * NR + (j + 1) % NR; idx.push(a, a2, a + NR, a2, a2 + NR, a + NR); }
+    }
+    gT.setAttribute('position', new T.BufferAttribute(pos, 3)); gT.setAttribute('normal', new T.BufferAttribute(nor, 3)); gT.setAttribute('color', new T.BufferAttribute(cl, 3)); gT.setIndex(idx);
+    { const [cx, cz] = en(sW, -1.5); gT.boundingSphere = new T.Sphere(new T.Vector3(cx, 2.5, cz), 13); }
+    const mT = K.mat('#ffffff').clone(); mT.vertexColors = true;
+    const tent = new T.Mesh(gT, mT); tent.castShadow = true; tent.receiveShadow = true; gM.add(tent);
+    // las ventosas: dos filas por el lado de adentro de cada tentáculo
+    const VI = []; for (let k = 0; k < nT; k++) for (let i = 7; i < NS - 2; i += 2) VI.push([k, i, (i >> 1) % 2 ? .62 : -.62]);
+    const imV = new T.InstancedMesh(esf2, K.mat('#ff8fb4'), VI.length); imV.castShadow = false; imV.frustumCulled = false; gM.add(imV);
+    // espuma: un aro quieto donde cada tentáculo (y la cabeza) rompe el agua y otro que se abre; y gotas que saltan
+    const SRC = TEN.map(sp => [sp.bx, sp.bz, sp.r0 * 1.7]);
+    const imA = new T.InstancedMesh(ANILLO, K.mat('#ffffff'), (nT + 1) * 2), NG = 40, GO = [], imG = new T.InstancedMesh(esf3, K.mat('#e6f7ff'), NG);
+    [imA, imG].forEach(m => { m.castShadow = false; m.frustumCulled = false; gM.add(m); });
+    // la cabeza que se asoma del agua, del lado norte, mirando el puente y a quien llega por la playa
+    const [hx, hz] = en(sW - .2, -7.1), hRy = Math.atan2(nx * .77 - tx * .64, nz * .77 - tz * .64), head = new T.Group(), cara = new T.Group(), ojos = new T.Group();
+    cara.add(at(B(2.5, 2.25, 2.3, '#8a5ce6'), 0, 0, 0));
+    for (const [a, e, r] of [[.55, .95, .42], [-.75, .72, .34], [2.3, .55, .52], [-2.2, .9, .4], [3.1, .35, .46], [1.5, 1.2, .32], [-1.4, .3, .36]]) {
+      const x = Math.sin(a) * Math.cos(e) * 2.48, y = Math.sin(e) * 2.23, z = Math.cos(a) * Math.cos(e) * 2.28, m = B(r, r * .3, r, '#b394f5');
+      m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(x / 6.25, y / 5.06, z / 5.29).normalize()); cara.add(at(m, x, y, z));
+    }
+    for (const sx of [1, -1]) cara.add(at(rot(K.box(1.0, .28, .32, '#4f2f9c', { r: .12 }), .15, 0, sx * .38), sx * .8, 1.72, 1.6), at(rot(B(1.0, .16, .55, '#ff7aa8'), 0, sx * .35, sx * .45), sx * 2.45, .45, -.2));
+    for (const sx of [1, -1]) ojos.add(at(B(.6, .66, .42, '#ffffff'), sx * .8, 0, 0), at(B(.36, .38, .12, '#ffd23e'), sx * .82, -.05, .36), at(B(.19, .22, .08, NEGRO), sx * .84, -.07, .46), at(b(.07, '#ffffff'), sx * .7, .1, .52));
+    head.add(funde(cara), at(funde(ojos), 0, 1.05, 1.92)); head.rotation.y = hRy; head.scale.setScalar(1.12); head.traverse(m => { m.castShadow = false; }); gM.add(head);
+    const ojo = head.children[1];
+    SRC.push([hx, hz, 2.75]);
+    for (let i = 0; i < NG; i++) GO.push({ k: i % SRC.length, a: ra(0, PI * 2), v: ra(.8, 2.2), vy: ra(2.5, 4.6), P: ra(1.3, 2.3), off: ra(0, 3), s: ra(.1, .19) });
+    // la barrera de la entrada: junto al lazo de la playa, a unos pasos de la casilla donde sale el desvío
+    const nIn = N.find(n => Math.hypot(n.x - 36, n.z - 48) < 3 && n.next.some(i => N[i].x > 40)), eIn = nIn && ctx.tab.E[nIn.id + '>' + nIn.next.find(i => N[i].x > 40)];
+    let barr = null, mLuz = null;
+    if (eIn) {
+      let pB = eIn.pts[0], dd = 0; for (let i = 1; i < eIn.pts.length; i++) { dd += Math.hypot(eIn.pts[i].x - eIn.pts[i - 1].x, eIn.pts[i].z - eIn.pts[i - 1].z); pB = eIn.pts[i]; if (dd >= 4.0) break; }
+      const g = new T.Group(), ROJ = '#e8364a', NAR = '#ff8a2e';
+      for (const sx of [1, -1]) for (const sz of [1, -1]) g.add(at(rot(caja(.13, 1.32, .13, '#fffaf0'), sz * .28, 0, sx * .08), sx * 1.32, .62, sz * .19));
+      for (const y of [1.08, .64]) for (let i = 0; i < 6; i++) g.add(at(caja(.5, .3, .1, (i + (y > 1 ? 0 : 1)) % 2 ? '#ffffff' : ROJ), -1.25 + i * .5, y, .05));
+      g.add(at(K.cyl(.07, .09, 1.0, '#8a7460'), 0, 1.6, -.14), at(K.box(2.75, .64, .14, ROJ, { r: .25 }), 0, 1.98, 0), at(P.rotulo('PUENTE CERRADO', 2.5, .52, ROJ, '#ffffff'), 0, 1.98, .08));
+      for (const sx of [1, -1]) g.add(at(caja(.62, .08, .62, NAR), sx * 1.95, .04, .5), at(K.cone(.27, .82, NAR), sx * 1.95, .45, .5), at(K.cyl(.19, .22, .12, '#ffffff'), sx * 1.95, .46, .5));
+      mLuz = K.mat('#ffd240', GL); g.add(at(M(esf2, '#ffd240', GL), -1.32, 1.36, .19), at(M(esf2, '#ffd240', GL), 1.32, 1.36, .19)); g.children.slice(-2).forEach(m => m.scale.setScalar(.15));
+      barr = funde(g); barr.rotation.y = Math.atan2(nIn.x - pB.x, nIn.z - pB.z); barr.position.set(pB.x, pB.y - .02, pB.z); barr.visible = false; vivo.add(barr);
+    }
+    // el estado: sube despacio (1.8 s) y se hunde un poco más rápido
+    const EST = { on: false, k: 0 };
+    ctx.estado('puenteCaido', v => { EST.on = !!v; if (EST.on && EST.k <= 0) { gM.visible = true; head.position.y = -6; if (barr) { barr.visible = true; barr.scale.setScalar(.001); } } });
+    const C3 = new Float32Array((NS + 1) * 3), D3 = new Float32Array((NS + 1) * 3), RA = new Float32Array(NS + 1), E1 = new Float32Array(nT * (NS + 1) * 3), E2 = new Float32Array(nT * (NS + 1) * 3), Y1 = new T.Vector3(0, 1, 0), vv = new T.Vector3(), o = new T.Object3D();
+    const vis = (u, g) => Math.max(0, Math.min(1, (g * 1.3 - u) / .3));
+    const linea = (sp, t, g) => {
+      if (sp.ab) {   // sube por un lado, pasa por encima del puente y se mete por debajo del otro lado
+        const R = sp.R * (1 + .035 * Math.sin(t * 2.1 + sp.f)), L1 = yc + 1.4, BM = 4.45, q1 = L1 / (L1 + R * BM);
+        for (let i = 0; i <= NS; i++) {
+          const u = i / NS, w3 = i * 3; let h, y, ds = 0, dh, dy;
+          if (u <= q1) { const w = u / q1; y = -1.4 + L1 * w; h = sp.sg * (R + Math.sin(PI * w) * (.3 + .22 * Math.sin(t * 1.6 + sp.f + y * .7))); dh = -sp.sg; dy = 0; }
+          else { const be = (u - q1) / (1 - q1) * BM, r2 = R * (1 + .06 * Math.sin(be * 3 - t * 2.8 + sp.f)); h = sp.sg * r2 * Math.cos(be); y = yc + r2 * Math.sin(be); ds = .38 * sp.sg * Math.sin(be * .5); dh = -sp.sg * Math.cos(be); dy = -Math.sin(be); }
+          const s = sp.s + ds; C3[w3] = A0.x + tx * s + nx * h; C3[w3 + 1] = y; C3[w3 + 2] = A0.z + tz * s + nz * h; D3[w3] = nx * dh; D3[w3 + 1] = dy; D3[w3 + 2] = nz * dh;
+          RA[i] = sp.r0 * (1 - .8 * Math.pow(u, 1.1)) * vis(u, g);
+        }
+      } else {       // sube del agua, se inclina hacia el puente y se enrosca en la punta, meciéndose
+        const sg = Math.sign(sp.h), sw = .3 * Math.sin(t * .5 + sp.f), cr = 5.4 * (.85 + .15 * Math.sin(t * 1.1 + sp.f)), du = 1 / NS;
+        let gx = -sg * nx + tx * sw, gz = -sg * nz + tz * sw; const gl = Math.hypot(gx, gz); gx /= gl; gz /= gl;
+        let th = PI / 2 + .25 + .12 * Math.sin(t * .9 + sp.f), x = sp.bx, y = -1.4, z = sp.bz;
+        for (let i = 0; i <= NS; i++) {
+          const u = i / NS, w3 = i * 3, sn = Math.sin(th), cs = Math.cos(th);
+          C3[w3] = x; C3[w3 + 1] = y; C3[w3 + 2] = z; D3[w3] = sn * gx; D3[w3 + 1] = -cs; D3[w3 + 2] = sn * gz;
+          RA[i] = sp.r0 * (1 - .82 * Math.pow(u, .95)) * vis(u, g);
+          const st = sp.L * du; x += cs * gx * st; y += sn * st; z += cs * gz * st;
+          th -= (cr * (.22 + 2.5 * u * u * u) + .9 * Math.sin(t * 1.6 + sp.f - u * 3) * u) * du;
+        }
+      }
+      RA[NS] = 0;
+    };
+    anim((t, dt) => {
+      if (!EST.on && EST.k <= 0) return;
+      EST.k = Math.max(0, Math.min(1, EST.k + (EST.on ? dt / 1.8 : -dt / 1.3)));
+      if (EST.k <= 0) { gM.visible = false; if (barr) barr.visible = false; return; }
+      const g = ss(0, 1, EST.k);
+      TEN.forEach((sp, k) => {
+        linea(sp, t, g);
+        for (let i = 0; i <= NS; i++) {
+          const w3 = i * 3, a = Math.max(0, i - 1) * 3, c = Math.min(NS, i + 1) * 3;
+          let Tx = C3[c] - C3[a], Ty = C3[c + 1] - C3[a + 1], Tz = C3[c + 2] - C3[a + 2], l = Math.hypot(Tx, Ty, Tz) || 1; Tx /= l; Ty /= l; Tz /= l;
+          let ex = D3[w3], ey = D3[w3 + 1], ez = D3[w3 + 2]; const dd = ex * Tx + ey * Ty + ez * Tz; ex -= Tx * dd; ey -= Ty * dd; ez -= Tz * dd; l = Math.hypot(ex, ey, ez) || 1; ex /= l; ey /= l; ez /= l;
+          const fx = Ty * ez - Tz * ey, fy = Tz * ex - Tx * ez, fz = Tx * ey - Ty * ex, e3 = (k * (NS + 1) + i) * 3, r = RA[i];
+          E1[e3] = ex; E1[e3 + 1] = ey; E1[e3 + 2] = ez; E2[e3] = fx; E2[e3 + 1] = fy; E2[e3 + 2] = fz;
+          for (let j = 0; j < NR; j++) { const dx = ex * CS[j] + fx * SN[j], dy = ey * CS[j] + fy * SN[j], dz = ez * CS[j] + fz * SN[j], v = (k * VR + i * NR + j) * 3; pos[v] = C3[w3] + dx * r; pos[v + 1] = C3[w3 + 1] + dy * r; pos[v + 2] = C3[w3 + 2] + dz * r; nor[v] = dx; nor[v + 1] = dy; nor[v + 2] = dz; }
+        }
+        // las ventosas de este tentáculo
+        VI.forEach(([kk, i, ph], n) => {
+          if (kk !== k) return; const e3 = (k * (NS + 1) + i) * 3, r = RA[i], cs = Math.cos(ph), sn = Math.sin(ph);
+          vv.set(E1[e3] * cs + E2[e3] * sn, E1[e3 + 1] * cs + E2[e3 + 1] * sn, E1[e3 + 2] * cs + E2[e3 + 2] * sn);
+          o.position.set(C3[i * 3] + vv.x * r * .93, C3[i * 3 + 1] + vv.y * r * .93, C3[i * 3 + 2] + vv.z * r * .93); o.quaternion.setFromUnitVectors(Y1, vv); o.scale.set(r * .36, r * .2, r * .36); o.updateMatrix(); imV.setMatrixAt(n, o.matrix);
+        });
+      });
+      gT.attributes.position.needsUpdate = gT.attributes.normal.needsUpdate = true; imV.instanceMatrix.needsUpdate = true;
+      o.quaternion.identity();
+      // espuma y gotas
+      SRC.forEach(([x, z, r], i) => {
+        const ab = i === nT ? .45 : .85; o.position.set(x, .05, z); o.scale.set(r * g * (1 + .06 * Math.sin(t * 3 + i)), .8, r * g * (1 + .06 * Math.sin(t * 3 + i))); o.updateMatrix(); imA.setMatrixAt(i * 2, o.matrix);
+        const u = (t * .7 + i * .37) % 1; o.scale.set(r * g * (1 + ab * u), (1 - u), r * g * (1 + ab * u)); o.updateMatrix(); imA.setMatrixAt(i * 2 + 1, o.matrix);
+      });
+      GO.forEach((p, i) => {
+        const [x, z, r] = SRC[p.k], tt = (t + p.off) % p.P, y = .1 + p.vy * tt - 7 * tt * tt;
+        if (y < 0 || g < .5) { o.position.set(x, -5, z); o.scale.setScalar(.001); } else { const d = r * .8 + p.v * tt; o.position.set(x + Math.cos(p.a) * d, y, z + Math.sin(p.a) * d); o.scale.setScalar(p.s); }
+        o.updateMatrix(); imG.setMatrixAt(i, o.matrix);
+      });
+      imA.instanceMatrix.needsUpdate = imG.instanceMatrix.needsUpdate = true;
+      // la cabeza sube y baja, mira a los lados y parpadea
+      head.position.set(hx, .15 - 4.2 * (1 - g) + .14 * Math.sin(t * 1.3), hz); head.rotation.set(Math.sin(t * .8) * .04, hRy + Math.sin(t * .45) * .14, Math.sin(t * .9) * .05);
+      const pp = (t % 3.7) / 3.7; ojo.scale.y = pp > .94 ? Math.max(.1, Math.abs(pp - .97) / .03) : 1;
+      if (barr) { const q = Math.min(1, EST.k * 2.2), s = 1.7; barr.scale.setScalar(Math.max(.001, EST.on ? 1 + (s + 1) * Math.pow(q - 1, 3) + s * Math.pow(q - 1, 2) : g)); mLuz.emissiveIntensity = (t * 2.2) % 1 < .5 ? 2.2 : .2; }
+    });
   }
 
   /* ---------- puntos de cámara ---------- */
