@@ -554,6 +554,166 @@ MUNDO.zona('pradera', ctx => {
       for (const [x, z] of [[26.9, 21.0], [27.4, 22.6], [27.2, 24.2]]) if (!ctx.choca(x, z, .4)) { maceta(x, z, 1.1); for (let k = 0; k < 8; k++) { const fx = x + rr(-.9, .9), fz = z + rr(-.7, .7); flor(fx, fz, alto(fx, fz) + .08, rr(.9, 1.2)); } }
     }
 
+    /* ---------- Gorditas de la Cruz: el puesto de gorditas al pie de la torre del templo, frente a la casona y mirando al camino ----------
+       En la regla del puesto, x va a lo largo del mostrador (+x hacia el templo, al norte) y z hacia el camino (al este).
+       La señora palmea la masa detrás del mostrador y de vez en cuando pone una gordita en el comal; dos clientes comen. */
+    {
+      const GX = .1, GZ = 26.75, RY = PI / 2, gp = gira(GX, GZ, RY), gy = alto(GX, GZ);
+      const ya = (lx, lz) => { const [x, z] = gp(lx, lz); return alto(x, z); };
+      const PU = new T.Group();   // todo lo quieto del puesto se funde aquí primero: así queda en pocas mallas grandes y no en muchas chiquitas
+      const pone = (o, lx, lz, y, ry = 0) => { const [x, z] = gp(lx, lz); o.position.set(x, y, z); o.rotation.y = RY + ry; PU.add(o); return o; };
+      const MASA = '#f3d79c', DORA = '#dcaa62', TOST = '#c9883f', ROSA = '#e83e8c', AMAR = '#ffd23e', TURQ = '#19b8a6', AZUL = '#2f6fd6', LOZA = '#fffaf0', ACERO = '#dfe3e8', BRASA = '#ff7a2e';
+      const H = .92, LW = 2.3, LD = .7, TOP = H + .06;
+      // gordita: masa gruesa, dorada por encima y con unas manchitas tostadas del comal
+      const gordita = (s = 1) => { const q = G(at(cil(.088 * s, .092 * s, .05 * s, DORA, 12), 0, 0, 0), at(B3(.084 * s, .02 * s, .084 * s, MASA), 0, .025 * s, 0)); for (const [dx, dz, r] of [[.028, .018, .034], [-.03, -.022, .028]]) q.add(at(rot(B3(r * s, .005 * s, r * .7 * s, TOST), 0, dx * 20, 0), dx * s, .043 * s, dz * s)); return q; };
+
+      /* el mostrador: de madera pintada de rosa, con una franja de azulejo azul y blanco al frente y cubierta de acero */
+      const mo = new T.Group();
+      mo.add(at(K.box(LW, H + .3, LD, ROSA, { r: .05 }), 0, (H - .3) / 2, 0), at(caja(LW + .08, .06, LD + .1, ACERO), 0, H + .03, .02), at(caja(LW + .02, .05, .04, AMAR), 0, H - .03, LD / 2 + .02));
+      for (let i = 0; i < 12; i++) for (let j = 0; j < 2; j++) mo.add(at(caja(.17, .17, .02, (i + j) % 2 ? AZUL : LOZA), -LW / 2 + .12 + i * .19, .5 + j * .19, LD / 2 + .01));
+      mo.add(at(caja(LW - .1, .04, .03, AMAR), 0, .36, LD / 2 + .015), at(caja(LW - .1, .04, .03, AMAR), 0, .82, LD / 2 + .015));
+      // el comal sobre su anafre, con las brasas asomando, y las gorditas cociéndose
+      const CXl = .66;
+      mo.add(at(cil(.47, .43, .11, '#3a3a40', 16), CXl, TOP + .055, -.02), at(cil(.45, .45, .04, BRASA, 16, GLO), CXl, TOP + .13, -.02), at(cil(.46, .46, .035, '#26262b', 22), CXl, TOP + .165, -.02));
+      [[0, 0], [.25, .06], [-.22, .1], [.05, .25], [.12, -.24], [-.15, -.2]].forEach(([dx, dz]) => mo.add(at(gordita(), CXl + dx, TOP + .205, -.02 + dz)));
+      // las cazuelitas de barro con los guisos: chicharrón en salsa, rajas con crema, papa con chorizo y frijoles
+      const guisos = [['#8e3b1f', '#5e2412'], [CREMA, '#3f8f3a'], ['#d9682e', '#f2c45a'], ['#4a2c1e', '#6b4330']];
+      [[-.3, -.14], [-.72, -.14], [-.3, .17], [-.72, .17]].forEach(([x, z], i) => {
+        const [c1, c2] = guisos[i]; mo.add(at(cil(.17, .12, .13, BARRO, 14), x, TOP + .065, z), at(rot(K.torus(.165, .02, '#b4552a'), PI / 2, 0, 0), x, TOP + .13, z), at(cil(.155, .155, .02, c1, 14), x, TOP + .12, z));
+        for (let k = 0; k < 5; k++) { const a = k * 1.3 + i, r = .03 + (k % 3) * .035; mo.add(at(i === 1 ? rot(caja(.08, .015, .02, c2), 0, a, 0) : B3(.022, .012, .022, c2), x + Math.cos(a) * r, TOP + .135, z + Math.sin(a) * r)); }
+      });
+      mo.add(at(rot(caja(.03, .02, .3, '#c9965a'), .5, .4, 0), -.3, TOP + .2, -.2));   // la cuchara de palo en el chicharrón
+      // salsas en molcajete (roja y verde), un tortillero con su servilleta bordada y la pila de platos
+      for (const [x, c] of [[-.05, '#c0392b'], [.11, '#4f9c3a']]) { mo.add(at(cil(.075, .058, .07, '#55555c', 10), x, TOP + .05, .24), at(cil(.066, .066, .015, c, 10), x, TOP + .085, .24)); for (let k = 0; k < 3; k++) { const a = k * TAU / 3; mo.add(at(cil(.016, .011, .04, '#55555c', 5), x + Math.cos(a) * .045, TOP + .01, .24 + Math.sin(a) * .045)); } }
+      mo.add(at(cil(.13, .1, .1, '#c9965a', 12), -1.0, TOP + .05, -.15), at(B3(.13, .05, .13, LOZA), -1.0, TOP + .11, -.15), at(rot(caja(.2, .012, .03, ROSA), 0, .5, 0), -1.0, TOP + .15, -.15), at(rot(caja(.2, .012, .03, TURQ), 0, -.4, 0), -1.0, TOP + .155, -.15));
+      for (let k = 0; k < 5; k++) mo.add(at(cil(.12, .1, .018, k % 2 ? LOZA : '#f3f0e8', 14), -1.01, TOP + .012 + k * .02, .17));
+      mo.add(at(cil(.125, .125, .006, AZUL, 14), -1.01, TOP + .1, .17));
+      pone(mo, 0, 0, gy - .02);
+
+      /* el toldo: lona de rayas de colores sobre cuatro palos, con su olán de picos al frente */
+      const to = new T.Group(), RAYAS = [ROSA, AMAR, TURQ, BRASA, '#39b97a', '#a66bf0'], TW = 2.7, TD = 1.75, nR = RAYAS.length, wR = TW / nR, inc = Math.atan2(.22, TD);
+      for (const [x, z, h] of [[-1.27, .52, 2.1], [1.27, .52, 2.1], [-1.27, -1.0, 2.29], [1.27, -1.0, 2.29]]) to.add(at(cil(.035, .04, h + .3, '#d9dde3', 6), x, (h - .3) / 2, z));
+      const lona = new T.Group(); lona.position.set(0, 2.2, -.25); lona.rotation.x = inc;
+      const olan = (w, c) => { const s = new T.Shape(), r = w / 6; s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, -.04); for (let k = 0; k < 3; k++) s.absarc(w / 2 - r * (2 * k + 1), -.04, r, 0, PI, true); s.closePath(); return ext(s, .02, c); };
+      RAYAS.forEach((c, i) => { const x = -TW / 2 + wR * (i + .5); lona.add(at(caja(wR + .005, .035, TD, c), x, 0, 0), at(olan(wR, RAYAS[(i + 3) % nR]), x, -.01, TD / 2)); });
+      lona.add(at(caja(TW + .04, .05, .05, '#d9dde3'), 0, -.03, TD / 2 - .02), at(caja(TW + .04, .05, .05, '#d9dde3'), 0, -.03, -TD / 2 + .02));
+      to.add(lona);
+      // el letrero va arriba del frente del toldo, en su marco amarillo
+      to.add(at(K.box(1.98, .41, .06, AMAR, { r: .2 }), 0, 2.27, .5), at(cil(.025, .025, .3, '#d9dde3', 5), -.7, 2.08, .48), at(cil(.025, .025, .3, '#d9dde3', 5), .7, 2.08, .48));   // el letrero no pasa de 2.5 de alto
+      pone(to, 0, 0, gy - .02);
+
+      /* la mesita de las aguas frescas, del lado del templo: un vitrolero de horchata y otro de jamaica */
+      const me = new T.Group();
+      me.add(at(K.box(.62, .06, .5, '#b77a45', { r: .2 }), 0, .7, 0)); for (const [x, z] of [[-.25, -.19], [.25, -.19], [-.25, .19], [.25, .19]]) me.add(at(cil(.025, .025, .9, '#8a5a32', 5), x, .3, z));
+      for (const [x, c] of [[-.15, '#f5efe0'], [.15, '#b3123c']]) me.add(at(cil(.12, .11, .34, c, 12), x, .9, 0), at(cil(.125, .125, .03, LOZA, 12), x, 1.07, 0), at(cil(.06, .06, .05, '#d9dde3', 10), x, 1.11, 0), at(b(.03, '#d9dde3'), x, 1.15, 0));
+      me.add(at(cil(.04, .035, .09, '#3fa9f5', 8), 0, .78, .14), at(cil(.04, .035, .09, '#ff8fb1', 8), .08, .78, .18));
+      pone(me, 1.62, -.12, ya(1.62, -.12) - .02);
+
+      /* los bancos de plástico: rojo, azul y amarillo; dos más apilados del lado sur */
+      const banco = c => { const q = G(at(cil(.2, .19, .05, c, 14), 0, .375, 0), at(rot(K.torus(.15, .016, c), PI / 2, 0, 0), 0, .14, 0)); for (let k = 0; k < 4; k++) { const a = k * PI / 2 + PI / 4, l = cil(.026, .032, .4, c, 6); l.position.set(Math.cos(a) * .14, .19, Math.sin(a) * .14); l.rotation.set(-Math.sin(a) * .14, 0, Math.cos(a) * .14); q.add(l); } return q; };
+      const BANCOS = [[1.0, .98, '#3f8fe0'], [.35, .92, '#e8443a'], [-.3, .98, AMAR]];
+      for (const [x, z, c] of BANCOS) pone(banco(c), x, z, ya(x, z) - .02, rr(0, 1));
+      pone(banco('#39b97a'), -1.55, .3, ya(-1.55, .3) - .02); pone(banco('#3f8fe0'), -1.55, .3, ya(-1.55, .3) + .06);
+
+      /* la señora de las gorditas: blusa naranja, mandil blanco con olán rosa y dos trenzas con listón */
+      const brazosQ = [];   // las partes que se mueven: [objeto, función de cada cuadro]
+      {
+        const s = .94, lx = .08, lz = -.62, y0 = ya(lx, lz) - .02, PIEL = '#c98d62', ROPA = BRASA;
+        const p = ctx.peaton({ piel: PIEL, pelo: '#2b2118', ropa: ROPA, pant: '#3b5b8c', largo: false, s });
+        for (const a of p.brazos) p.remove(a);
+        const ex = new T.Group(); ex.add(at(K.box(.5, .56, .05, LOZA, { r: .2 }), 0, .92, .21), at(caja(.5, .06, .055, ROSA), 0, .66, .215), at(caja(.5, .03, .03, ROSA), 0, 1.22, .22));
+        for (const sx of [1, -1]) ex.add(at(rot(K.cap(.065, .36, '#2b2118'), .15, 0, sx * .1), sx * .13, 1.32, -.27), at(b(.06, ROSA), sx * .15, 1.08, -.3));
+        ex.add(at(b(.075, '#e83e8c'), .26, 1.86, -.02));   // una flor en el pelo
+        p.add(ex); pone(p, lx, lz, y0);
+        // los dos brazos en una sola pieza que gira en los hombros: palmean la masa y la llevan al comal
+        const br = new T.Group(), S0 = [.39, 0, 0], hand = sx => [sx * .055, -.2, .4];
+        for (const sx of [1, -1]) { const a = [sx * S0[0], 0, 0], h = hand(sx), m = [(a[0] + h[0]) / 2, (a[1] + h[1]) / 2 - .03, (a[2] + h[2]) / 2]; br.add(P.barra(a, m, .085, ROPA), P.barra(m, h, .07, PIEL), at(b(.08, PIEL), ...h)); }
+        br.add(at(cil(.1, .1, .03, MASA, 12), 0, -.2, .41));
+        const arms = uno(br); arms.castShadow = false;
+        const piv = new T.Group(); piv.add(arms); piv.scale.setScalar(s);
+        const [wx, wz] = gp(lx, lz); piv.position.set(wx, y0 + 1.26 * s, wz); piv.rotation.order = 'YXZ'; vivo.add(piv);
+        // cada 6.5 s: palmea, voltea al comal (a su izquierda), deja la gordita y regresa
+        brazosQ.push(t => {
+          const c = t % 6.5, va = ss(4.4, 5.0, c) * ss(6.3, 5.7, c), pal = 1 - va;
+          piv.rotation.set(.38 * va + .05 * Math.sin(t * 15) * pal, RY + .78 * va, .13 * Math.sin(t * 15) * pal);
+          arms.position.y = .018 * Math.abs(Math.sin(t * 15)) * pal;
+        });
+      }
+      // la gordita del comal que se infla y se voltea sola
+      {
+        const gg = uno(gordita(1.05)); gg.castShadow = false; const [x, z] = gp(CXl + .02, -.02 + .02), y = gy - .02 + TOP + .2;
+        const q = new T.Group(); q.add(gg); q.position.set(x, y, z); vivo.add(q);
+        brazosQ.push(t => { const c = (t + 1.2) % 3.4, u = ss(0, .5, c); q.position.y = y + .16 * Math.sin(Math.min(1, c / .5) * PI); q.rotation.x = PI * u + PI * Math.floor((t + 1.2) / 3.4); });
+      }
+
+      /* los clientes: una señora sentada en el banco rojo y un señor de pie, cada quien con su gordita */
+      const come = (lx, lz, y0, s, op, sentado, fase) => {
+        const p = ctx.peaton(Object.assign({ s, largo: false }, op)), [A0, A1] = p.brazos, piel = op.piel;
+        if (sentado) for (const L of p.piernas) L.rotation.x = -1.12;
+        // brazo izquierdo: sostiene su plato con otra gordita
+        A0.rotation.set(-1.0, 0, -.12); A0.add(at(rot(G(at(cil(.15, .12, .02, LOZA, 14), 0, 0, 0), at(gordita(.9), 0, .03, 0)), 1.0, 0, 0), 0, -.5, .04));
+        p.remove(A1); pone(p, lx, lz, y0, PI);
+        // brazo derecho: lleva la gordita a la boca, da unas mordidas y la baja
+        const arm = new T.Group(); arm.add(at(cil(.085, .078, .3, op.ropa, 6), 0, -.15, 0), at(cil(.075, .07, .17, piel, 6), 0, -.38, 0), at(b(.09, piel), 0, -.48, 0), at(rot(gordita(.95), PI / 2, 0, 0), 0, -.55, .06));
+        const m = uno(arm); m.castShadow = false; const piv = new T.Group(); piv.add(m); piv.scale.setScalar(s);
+        const [sx, sz] = gp(lx + .39 * s, lz), yy = y0 + 1.26 * s; piv.position.set(sx, yy, sz); piv.rotation.order = 'YXZ'; vivo.add(piv);
+        brazosQ.push(t => {
+          const c = (t + fase) % 5.2, sube = ss(0, .6, c) * ss(2.6, 2.0, c), bocado = c > .6 && c < 2.0 ? .12 * Math.abs(Math.sin((c - .6) * 7)) : 0;
+          piv.rotation.set(-.55 - 1.95 * sube + bocado, RY + PI, .5 * sube);
+        });
+        return p;
+      };
+      come(.35, .92, ya(.35, .92) + .4 + .03 - .66 * .95, .95, { ropa: '#39b97a', pant: '#3b5b8c', pelo: '#4a2f1d', piel: '#e3ad80' }, true, 0);
+      come(-1.02, .98, ya(-1.02, .98) - .02, 1, { ropa: '#2f7fd6', pant: '#e9dcc0', pelo: '#15151a', piel: '#9a6544', gorro: '#d9463e' }, false, 2.3);
+
+      /* el vapor que sale del comal y de las cazuelas: bolitas blancas que suben y se desvanecen (una sola malla) */
+      {
+        const NV = 9, src = [], o3 = new T.Object3D();
+        for (let i = 0; i < NV; i++) { const [lx, lz] = i < 5 ? [CXl + Math.cos(i * 1.3) * .2, -.02 + Math.sin(i * 1.3) * .2] : [[-.3, -.14], [-.72, -.14], [-.3, .17], [-.72, .17]][i - 5]; const [x, z] = gp(lx, lz); src.push([x, gy - .02 + TOP + (i < 5 ? .22 : .16), z, i * .41]); }
+        const vap = new T.InstancedMesh(new T.SphereGeometry(1, 8, 6), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .2, depthWrite: false }), NV);
+        vap.castShadow = vap.receiveShadow = false; vap.frustumCulled = false; vivo.add(vap);
+        brazosQ.push(t => { for (let i = 0; i < NV; i++) { const [x, y, z, f] = src[i], u = ((t * .42 + f) % 1), s = (.025 + .06 * u) * Math.sin(u * PI); o3.position.set(x + Math.sin(t * 1.3 + i) * .06 * u, y + u * .5, z);   /* sube poco, para no pasar por la cara de la cocinera */ o3.scale.setScalar(s + .001); o3.updateMatrix(); vap.setMatrixAt(i, o3.matrix); } vap.instanceMatrix.needsUpdate = true; });
+      }
+      anim(t => { for (const f of brazosQ) f(t); });
+
+      /* los letreros: el nombre del puesto, la pizarra del menú y el de las aguas, en una sola textura y una sola malla */
+      {
+        const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256; const x = cv.getContext('2d'), F = s => `600 ${s}px Fredoka, "Arial Rounded MT Bold", sans-serif`;
+        const caber = (txt, w, s) => { x.font = F(s); while (x.measureText(txt).width > w && s > 10) { s -= 2; x.font = F(s); } return s; };
+        // nombre: rosa con orilla de picos amarillos y letras blancas
+        x.fillStyle = AMAR; x.fillRect(0, 0, 512, 128); x.fillStyle = ROSA; x.beginPath(); x.roundRect(10, 10, 492, 108, 18); x.fill();
+        x.fillStyle = AMAR; for (let i = 0; i < 25; i++) { x.beginPath(); x.arc(14 + i * 20.2, 10, 6, 0, TAU); x.fill(); x.beginPath(); x.arc(14 + i * 20.2, 118, 6, 0, TAU); x.fill(); }
+        x.textAlign = 'center'; x.textBaseline = 'middle'; caber('Gorditas de la Cruz', 440, 64);
+        x.fillStyle = 'rgba(90,20,50,.45)'; x.fillText('Gorditas de la Cruz', 259, 69); x.fillStyle = '#ffffff'; x.fillText('Gorditas de la Cruz', 256, 65);
+        // pizarra del menú (verde oscuro con letras de gis)
+        x.fillStyle = '#8a5a32'; x.fillRect(0, 128, 192, 128); x.fillStyle = '#2f4a3a'; x.fillRect(8, 136, 176, 112);
+        x.fillStyle = '#fff6df'; caber('Hoy hay', 150, 24); x.fillText('Hoy hay', 96, 152);
+        x.font = F(18); ['chicharrón', 'rajas', 'papa', 'frijol'].forEach((t, i) => { x.fillStyle = ['#ffb0c8', '#b8f0a0', '#ffd98a', '#fff6df'][i]; x.fillText('· ' + t + ' ·', 96, 178 + i * 19); });
+        // aguas frescas (turquesa)
+        x.fillStyle = '#ffffff'; x.fillRect(192, 128, 320, 128); x.fillStyle = TURQ; x.beginPath(); x.roundRect(200, 136, 304, 112, 16); x.fill();
+        x.fillStyle = '#ffffff'; caber('Aguas frescas', 270, 44); x.fillText('Aguas frescas', 352, 193);
+        const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 4;
+        // cada letrero es un rectángulo con su pedazo de la textura; los tres van juntos en una malla
+        const pos = [], nor = [], uv = [], idx = [], v = new T.Vector3(), nm = new T.Matrix3();
+        const plano = (w, h, u0, v0, u1, v1, mtx) => { const g = new T.PlaneGeometry(w, h), a = g.attributes.uv, o = pos.length / 3; for (let i = 0; i < a.count; i++) a.setXY(i, u0 + (u1 - u0) * a.getX(i), v0 + (v1 - v0) * a.getY(i)); g.applyMatrix4(mtx); for (let i = 0; i < g.attributes.position.count; i++) { pos.push(...v.fromBufferAttribute(g.attributes.position, i).toArray()); nor.push(...v.fromBufferAttribute(g.attributes.normal, i).toArray()); uv.push(a.getX(i), a.getY(i)); } for (let i = 0; i < g.index.count; i++) idx.push(o + g.index.getX(i)); };
+        const mundoDe = (lx, ly, lz, ry = 0, rx = 0) => { const [x2, z2] = gp(lx, lz); return new T.Matrix4().compose(new T.Vector3(x2, ly, z2), new T.Quaternion().setFromEuler(new T.Euler(rx, RY + ry, 0, 'YXZ')), new T.Vector3(1, 1, 1)); };
+        plano(1.71, .38, 0, .5, 1, 1, mundoDe(0, gy - .02 + 2.27, .535));
+        // la pizarra de pie, del lado sur, mirando a quien llega por el camino
+        const pz = [-1.72, .78], py = ya(...pz) - .02, giro = -.75;
+        { const g2 = new T.Group(); g2.add(at(rot(K.box(.66, .56, .04, '#8a5a32', { r: .2 }), -.16, 0, 0), 0, .62, 0), at(rot(cil(.022, .022, .95, '#8a5a32', 5), -.16, 0, 0), -.3, .45, .03), at(rot(cil(.022, .022, .95, '#8a5a32', 5), -.16, 0, 0), .3, .45, .03), at(rot(cil(.022, .022, .9, '#8a5a32', 5), .35, 0, 0), 0, .43, -.18)); pone(g2, pz[0], pz[1], py, giro); }
+        plano(.6, .4, 0, 0, .375, .5, mundoDe(pz[0], py + .62, pz[1], giro, -.16).multiply(new T.Matrix4().makeTranslation(0, 0, .025)));
+        // el de las aguas, colgado al frente de la mesita
+        plano(.6, .24, .375, 0, 1, .5, mundoDe(1.62, ya(1.62, -.12) - .02 + .56, -.12 + .275));
+        const gl = new T.BufferGeometry(); gl.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); gl.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); gl.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); gl.setIndex(idx);
+        const ml = new T.Mesh(gl, new T.MeshStandardMaterial({ map: tx, roughness: .6 })); ml.receiveShadow = true; ml.castShadow = false; est.add(ml);
+        // el cartoncito de las aguas, que cuelga de la mesita
+        { const g3 = new T.Group(); g3.add(at(caja(.64, .28, .02, '#ffffff'), 0, .56, .25)); pone(g3, 1.62, -.12, ya(1.62, -.12) - .02); }
+      }
+      est.add(funde(PU));
+      ctx.ocupa(GX - .15, GZ - .65, 1.15); ctx.ocupa(GX - .15, GZ + .65, 1.15); ctx.ocupa(GX - .12, GZ - 1.62, .5); ctx.ocupa(GX + .78, GZ + 1.72, .45);
+      ctx.lugar('gorditas', { x: GX + .4, z: GZ + .2, d: 8, az: 1.42, el: .3, dy: .15, n: 'Gorditas de la Cruz', zona: 'La Pradera' });
+    }
+
     /* ---------- el mercado de artesanías, bajo un arco del acueducto, junto a la casilla de la tienda ---------- */
     {
       const [mx, mz] = enArco(5.5 * PASO, .05), my = alto(mx, mz), g = new T.Group(), MAD3 = '#b77a45';

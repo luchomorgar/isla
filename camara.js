@@ -164,19 +164,30 @@ const CAMARA = (() => {
       o.x += (-fz * -dx + fx * dy * k) * s; o.z += (fx * -dx + fz * dy * k) * s;
     }
     view.addEventListener('contextmenu', e => e.preventDefault());
-    view.addEventListener('pointerdown', e => { if (!G.libre) return; ult = [e.clientX, e.clientY]; boton = e.shiftKey ? 2 : e.button; G.mano = true; try { view.setPointerCapture(e.pointerId); } catch (er) { } });
+    // acercar o alejar (k > 1 aleja): la rueda del ratón y el pellizco con dos dedos
+    const zum = k => { if (G.modo === 'isla') G.zoomIsla = clamp(G.zoomIsla * k, .35, 1.35); else if (G.modo === 'vuelo') G.v.d = clamp(G.v.d * k, 4, 340); else G.zoom = clamp(G.zoom * k, .55, 2.8); };
+    // en el celular: un dedo gira; dos dedos pellizcan para acercar y, en la vista libre, mueven la vista
+    const dedos = new Map(); let pin = null;
+    const mide2 = () => { const [a, b] = [...dedos.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2 }; };
+    view.addEventListener('pointerdown', e => {
+      if (!G.libre) return; dedos.set(e.pointerId, [e.clientX, e.clientY]); G.mano = true; try { view.setPointerCapture(e.pointerId); } catch (er) { }
+      if (dedos.size === 2) { ult = null; pin = mide2(); } else if (dedos.size === 1) { ult = [e.clientX, e.clientY]; boton = e.shiftKey ? 2 : e.button; pin = null; }
+    });
     view.addEventListener('pointermove', e => {
+      if (dedos.has(e.pointerId)) dedos.set(e.pointerId, [e.clientX, e.clientY]);
+      if (pin && dedos.size >= 2) { const m = mide2(); zum(pin.d / m.d); if (G.modo === 'vuelo') arrastra(m.mx - pin.mx, m.my - pin.my); pin = m; return; }
       if (!ult) return; const dx = e.clientX - ult[0], dy = e.clientY - ult[1]; ult = [e.clientX, e.clientY];
       if (G.modo === 'isla') { G.az -= dx * .005; G.elIsla = clamp(G.elIsla + dy * .004, .2, 1.35); }
       else if (G.modo === 'sigue') { G.yaw -= dx * .006; G.el = clamp(G.el + dy * .004, .05, 1.2); }
       else if (G.modo === 'vuelo') { if (boton) arrastra(dx, dy); else { G.v.az -= dx * .005; G.v.el = clamp(G.v.el + dy * .004, .06, 1.5); } }
     });
-    const suelta = () => { ult = null; G.mano = false; };
+    const suelta = e => {
+      dedos.delete(e.pointerId);
+      if (dedos.size === 1) { pin = null; ult = [...dedos.values()][0].slice(); boton = 0; }   // queda un dedo: sigue girando sin saltos
+      else if (!dedos.size) { ult = null; pin = null; G.mano = false; }
+    };
     view.addEventListener('pointerup', suelta); view.addEventListener('pointercancel', suelta);
-    view.addEventListener('wheel', e => {
-      e.preventDefault(); const k = Math.exp(e.deltaY * .001);
-      if (G.modo === 'isla') G.zoomIsla = clamp(G.zoomIsla * k, .35, 1.35); else if (G.modo === 'vuelo') G.v.d = clamp(G.v.d * k, 4, 340); else G.zoom = clamp(G.zoom * k, .55, 2.8);
-    }, { passive: false });
+    view.addEventListener('wheel', e => { e.preventDefault(); zum(Math.exp(e.deltaY * .001)); }, { passive: false });
 
     return { G, tick, corta, P, L, despejado, elige, get acerca() { return acerca; }, get yawAuto() { return yawAuto; }, get foco() { return foco; }, get rumbo() { return rum; }, arrastra, gira(d) { if (G.modo === 'isla') G.az += d; else if (G.modo === 'vuelo') G.v.az += d; else G.yaw += d; } };
   }

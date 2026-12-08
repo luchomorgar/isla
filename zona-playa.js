@@ -201,8 +201,34 @@ MUNDO.zona('playa', ctx => {
     const fx = -70.4, fz = 97.6; roca(fx, fz, 3.1, 3.4, 2.9, { y: -1.4, sube: .4, r: 3.2, gr: 1 }); roca(fx + .5, fz - .4, 2.2, 3.4, 2.1, { y: 2.4, sube: .5, r: 0, gr: 1 }); roca(fx + .2, fz + .3, 1.35, 3.0, 1.3, { y: 5.4, sube: .5, r: 0, gr: 1, musgo: 8.8 });
     roca(fx - 3.3, fz + 1.7, 1.8, 3.0, 1.7, { y: -1.2, sube: .45, r: 0, gr: 1 }); roca(fx - 3.0, fz + 1.4, 1.05, 2.3, 1.0, { y: 2.3, sube: .5, r: 0, gr: 1 });
     roca(-66.4, 101.4, 1.8, 2.4, 1.7, { y: -1.2, sube: .4, r: 2 }); roca(-74, 100.6, 1.3, 1.6, 1.4, { y: -1, sube: .4, r: 1.5 }); roca(-90.5, 88, 2.3, 2.9, 2.1, { y: -1.2, sube: .4, r: 2.5, gr: 1 }); roca(-90, 87.6, 1.3, 2.0, 1.2, { y: 1.6, sube: .5, r: 0 }); roca(-93.5, 79, 1.5, 1.6, 1.5, { y: -1, sube: .4, r: 1.5 });
-    // arriba del arco: una palmita y matas
-    const [tx, tz] = aW(.3, 0); pon(palma(3.4, .35), tx, tz, 0, { y: 13.75 }); pon(arbusto(.9), tx + .3, tz + 1.6, 0, { y: 13.5 }); pon(arbusto(.7, C.leaf), tx - .4, tz - 1.7, 0, { y: 13.4 });
+    // arriba del arco: matas y pelícanos posados (la palmera se quitó: el arco es de piedra).
+    // Se gastan los mismos 22 números al azar que gastaba la palmera, para que todo lo demás de la playa quede donde estaba.
+    for (let i = 0; i < 22; i++) rnd();
+    const [tx, tz] = aW(.3, 0); pon(arbusto(.9), tx + .3, tz + 1.6, 0, { y: 13.5 }); pon(arbusto(.7, C.leaf), tx - .4, tz - 1.7, 0, { y: 13.4 });
+    {
+      // la altura de la roca justo debajo de cada pelícano (un rayo contra el arco)
+      rocasG.updateMatrixWorld(true); m.material.side = T.DoubleSide; const ray = new T.Raycaster(), abajo = V(0, -1, 0);
+      const cima = (x, z) => { ray.set(V(x, 30, z), abajo); const h = ray.intersectObject(m, false); return h.length ? h[0].point.y : null; };
+      // pelícano pardo de juguete: cuerpo gris, cuello blanco, coronilla amarilla y pico largo con su bolsa. pose 0 descansa, 1 seca las alas, 2 mira al mar
+      const pelicano = pose => {
+        const GR = '#a39586', OS = '#6f6259', B = '#fffaf0', g = new T.Group(), pico = pose === 2 ? .25 : 1.05, hy = pose === 2 ? 1.28 : 1.18, hz = pose === 2 ? .42 : .34;
+        g.add(at(elip(.36, .33, .58, GR), 0, .62, 0), at(rot(elip(.2, .1, .3, OS, null, 0), .35, 0, 0), 0, .55, -.62));
+        if (pose === 1) for (const s of [1, -1]) g.add(at(rot(elip(.85, .07, .34, OS), 0, s * .15, s * -.42), s * .78, 1.0, -.08), at(rot(elip(.34, .05, .18, '#4d433d', null, 0), 0, s * .15, s * -.42), s * 1.4, 1.27, -.12));
+        else for (const s of [1, -1]) g.add(at(rot(elip(.12, .3, .56, OS), .15, 0, 0), s * .3, .7, -.05));
+        g.add(at(rot(elip(.14, .32, .14, B, null, 0), -.35, 0, 0), 0, .98, .3), at(bola(.18, B), 0, hy, hz), at(elip(.13, .07, .14, '#ffd76a', null, 0), 0, hy + .14, hz - .02));
+        for (const s of [1, -1]) g.add(at(bola(.035, '#2a2a30', null, 0), s * .12, hy + .03, hz + .12));
+        // el pico (inclinado hacia abajo cuando descansa) y la bolsa colgando debajo
+        const L = .42, dy = -sin(pico), dz = cos(pico), cy = hy - .05 + dy * L * .85, cz = hz + .1 + dz * L * .85;
+        g.add(at(rot(elip(.065, .05, L, '#e9a65a', null, 0), pico, 0, 0), 0, cy, cz), at(rot(elip(.07, .09, L * .6, '#b5734b', null, 0), pico, 0, 0), 0, cy - dy * L * .25 - .08 * dz, cz - dz * L * .25 + .08 * dy));
+        for (const s of [1, -1]) g.add(at(cil(.035, .035, .3, '#4a4a50', 4), s * .14, .18, .05), at(elip(.11, .03, .15, '#4a4a50', null, 0), s * .14, .03, .14));
+        return g;
+      };
+      // [u a lo largo del arco, w de lado, pose, hacia dónde mira, tamaño]; los dos arbustos quedan en u ≈ -1.4 y u ≈ 1.9
+      [[-3.1, .2, 0, PI / 2 + .3, 1.15], [.25, -.35, 1, PI / 2 - .15, 1.2], [3.8, .2, 2, PI / 2 + .8, 1.05], [-4.7, -.3, 0, -PI / 2 + .5, .95]].forEach(([u, w, pose, ry, s]) => {
+        const [x, z] = aW(u, w), y = cima(x, z); if (y == null) return;
+        const p = pelicano(pose); p.scale.setScalar(s); pon(p, x, z, 0, { y: y - .08, ry });
+      });
+    }
     // mirador de madera con catalejo
     const mx = -71.5, mz = 67.6, mir = new T.Group(); mir.add(at(cil(2.7, 2.7, .3, C.madera, 12), 0, .15, 0), at(cil(2.9, 2.9, .12, C.madera2, 12), 0, .02, 0));
     for (let i = 0; i < 7; i++) { const a = PI * .15 + i / 6 * PI * 1.1; mir.add(at(cil(.08, .1, 1.0, '#fffaf0', 5), cos(a) * 2.5, .8, sin(a) * 2.5)); if (i) { const b = PI * .15 + (i - 1) / 6 * PI * 1.1; mir.add(barra([cos(b) * 2.5, 1.25, sin(b) * 2.5], [cos(a) * 2.5, 1.25, sin(a) * 2.5], .05, '#fffaf0')); } }
@@ -294,6 +320,7 @@ MUNDO.zona('playa', ctx => {
     alta(g, -23.5, 51.4, 5, { ry: .5 }); pon(cubeta('#f0564f'), -18.6, 53.6, .4); pon(cubeta('#3b9cf2'), -19.6, 48.2, .4, { ry: 2 }); pon(castillo(.8), -18.2, 50.6, .8); pon(pelota('#19b8a6'), -27.2, 47.2, .4);
   }
   // fogata con troncos para sentarse y tres casetas
+  let CASETA;
   {
     const x = 26.6, z = 50.4, y = alto(x, z), g = new T.Group();
     for (let i = 0; i < 9; i++) { const a = i / 9 * PI * 2; g.add(at(elip(.3, .22, .26, i % 2 ? '#cfc6bd' : '#b8aea6', null, 0), cos(a) * .95, .12, sin(a) * .95)); }
@@ -303,7 +330,7 @@ MUNDO.zona('playa', ctx => {
     const fu = funde(G(at(cono(.42, 1.1, NAR, 7, LUZ), 0, .55, 0), at(cono(.2, .6, NAR, 5, LUZ), .22, .3, .1), at(cono(.18, .5, NAR, 5, LUZ), -.2, .25, -.14))); vivo.add(fu);
     vida.push(t => { const k = 1 + .16 * sin(t * 9) + .09 * sin(t * 15.3); fu.scale.set(1 + .06 * sin(t * 11), k, 1); fu.position.set(x + .03 * sin(t * 7), y + .25, z); fu.rotation.y = t * 1.3; });
     pon(G(at(elip(.3, .08, .4, '#ff8a3c'), 0, .5, 0), at(caja(.1, .06, .8, C.madera2), 0, .5, .55)), x + 2.2, z - 1.8, 0, { ry: .6 });
-    [[24.2, 57], [27.6, 56.3], [30.6, 54.2]].forEach(([cx, cz], i) => alta(cabana(['#3b9cf2', '#ff7a59', '#19b8a6'][i]), cx, cz, 2, { ry: -.9 - i * .35 + PI }));
+    [[24.2, 57], [27.6, 56.3], [30.6, 54.2]].forEach(([cx, cz], i) => { const c = alta(cabana(['#3b9cf2', '#ff7a59', '#19b8a6'][i]), cx, cz, 2, { ry: -.9 - i * .35 + PI }); if (i === 1) CASETA = c; });   // a la de en medio le toca su placa (al final)
   }
 
   /* ====================== el muelle, la torre del salvavidas y la zona de nado ====================== */
@@ -366,17 +393,38 @@ MUNDO.zona('playa', ctx => {
     pon(bote('#19b8a6'), 37.6, 70.6, 1.6, { ry: .9, y: Math.max(alto(37.6, 70.6), 0) - .12 }); pon(P.caja(.8), 43.2, 64.4, .6); pon(P.caja(.6), 43.9, 63.7, .4, { ry: .5 }); pon(P.barril('#3b9cf2'), 44.4, 66.2, .6); pon(redPesca(), 37.2, 65.4, 1.8, { ry: .5 });
   }
 
-  /* ====================== tienda de surf, el ladrón, la plaza de la estrella y avisos de ola ====================== */
+  /* ====================== la Farmacia Simi (donde antes estaba la tienda de surf), el ladrón, la plaza de la estrella y avisos de ola ====================== */
   const ladoMar = (n, d) => { const a = lado(n, d, 1), b = lado(n, d, -1); return a.y < b.y ? a : b; }, ladoTierra = (n, d) => { const a = lado(n, d, 1), b = lado(n, d, -1); return a.z < b.z ? a : b; };
+  let FARM;   // la farmacia: su letrero, la botarga y la bocina se le ponen al final (ver «la Farmacia Simi: letreros y el doctor que baila»)
   {
-    const L = ladoTierra(nTienda, 7.6), g = new T.Group(), c = '#f06595', paja = '#e8c36a';
-    g.add(at(caja(5.9, 2.2, 4.1, '#cfc6bd'), 0, -.8, -.3), at(K.box(5.2, 2.7, 3.4, '#fff3dc', { r: .06 }), 0, 1.65, -.3), at(caja(5.0, .8, 1.6, '#fff3dc'), 0, 3.3, -.3), at(caja(3.2, 1.25, .1, '#3d4658'), -.6, 1.95, 1.41), at(K.box(3.5, .16, .8, C.madera, { r: .3 }), -.6, 1.25, 1.7), at(caja(.9, 1.85, .1, '#19b8a6'), 1.85, 1.22, 1.41));
-    for (let i = 0; i < 7; i++) g.add(at(rot(caja(.52, .1, 1.7, i % 2 ? c : '#fffaf0'), .34, 0, 0), -2.16 + i * .52, 2.95, 2.0));
-    for (const s of [1, -1]) g.add(at(rot(caja(5.9, .24, 2.5, paja), s * .52, 0, 0), 0, 3.52, -.3 + s * 1.02)); g.add(at(caja(6.0, .26, .4, '#d4a94c'), 0, 4.14, -.3));
-    g.add(at(cil(.07, .07, 1.1, C.madera2, 4), -1.6, 4.5, .1), at(cil(.07, .07, 1.1, C.madera2, 4), 1.6, 4.5, .1), at(elip(2.7, .78, .12, '#19b8a6', null, 2), 0, 5.2, .2), at(P.rotulo('SURF', 2.7, .86, '#19b8a6', '#ffffff'), 0, 5.2, .34));
-    [['#ffc93d', '#ffffff'], ['#3b9cf2', '#ffc93d'], ['#f0564f', '#ffffff']].forEach(([a, b], i) => g.add(at(rot(G(rot(tabla(a, b), 0, PI / 2, 0)), 0, 0, -.14), -3.25, .1, .5 - i * .8)));
-    g.add(at(bola(.2, C.nut, null, 0), -1.6, 1.52, 1.7), at(cil(.14, .1, .3, '#ffc93d', 5), -.3, 1.48, 1.72), at(toro(.34, .12, '#ff7a59'), .7, 1.42, 1.72).rotateX(PI / 2), at(toro(.34, .12, '#19b8a6'), .7, 1.62, 1.72).rotateX(PI / 2));
+    // edificio blanco con franjas azules y detalles rojos; mira a la casilla de la tienda. Ocupa lo mismo que la tienda de surf de antes
+    const L = ladoTierra(nTienda, 7.6), g = new T.Group(), AZ = '#1f5fbf', RJ = '#e5383b', BL = '#ffffff', FZ = 1.4;   // FZ: la fachada
+    g.add(at(caja(5.9, 2.2, 4.1, '#cfc6bd'), 0, -.8, -.3), at(K.box(5.2, 2.75, 3.4, BL, { r: .06 }), 0, 1.66, -.3), at(caja(5.28, .34, 3.48, AZ), 0, .47, -.3));
+    g.add(at(K.box(5.5, .95, 3.7, AZ, { r: .12 }), 0, 3.35, -.3), at(caja(5.32, .1, 3.52, RJ), 0, 2.86, -.3), at(caja(5.1, .16, 3.3, '#e6ecf3'), 0, 3.86, -.3), at(caja(5.56, .08, 3.76, BL), 0, 3.0, -.3));
+    for (const s of [1, -1]) g.add(at(caja(.24, 2.5, .24, AZ), s * 2.56, 1.6, FZ - .02));   // esquinas azules
+    // la vitrina: repisas con cajas de medicinas, frascos y una cápsula gigante, detrás de un vidrio
+    const VX = -.85;
+    g.add(at(caja(2.95, 1.7, .12, AZ), VX, 1.72, FZ + .02), at(caja(2.65, 1.4, .06, '#eaf4ff'), VX, 1.72, FZ + .07), at(caja(3.1, .14, .42, BL), VX, .82, FZ + .2));
+    for (const y of [1.3, 1.78]) g.add(at(caja(2.55, .05, .26, BL), VX, y, FZ + .2));
+    const MED = ['#ffffff', '#ffd23e', '#7fd9f2', '#ff8fb1', '#8fe070', '#ffffff', '#f0564f', '#c9a6ff'];
+    for (let i = 0; i < 9; i++) { const x = VX - 1.1 + i * .275, c = MED[i % MED.length]; g.add(at(caja(.2, .28, .14, c), x, 1.47, FZ + .2)); if (i % 3 === 1) g.add(at(caja(.21, .06, .15, i % 2 ? RJ : AZ), x, 1.5, FZ + .21)); }
+    for (let i = 0; i < 5; i++) g.add(at(cil(.07, .07, .26, i % 2 ? '#d9822b' : '#ffffff', 7), VX + .2 + i * .24, 1.94, FZ + .2), at(cil(.075, .075, .06, i % 2 ? BL : AZ, 7), VX + .2 + i * .24, 2.1, FZ + .2));
+    g.add(at(rot(G(at(K.cap(.15, .36, RJ), 0, .2, 0), at(K.cap(.15, .36, BL), 0, -.2, 0)), 0, 0, 1.2), VX - .75, 2.0, FZ + .2), at(rot(caja(.26, .08, .08, '#8fe070'), 0, 0, .3), VX - .25, 1.86, FZ + .22));
+    g.add(at(caja(2.62, 1.38, .03, '#cfefff', { op: .28 }), VX, 1.72, FZ + .38), at(rot(caja(.12, 1.2, .035, BL, { op: .45 }), 0, 0, .5), VX - .6, 1.75, FZ + .39), at(rot(caja(.06, .9, .035, BL, { op: .45 }), 0, 0, .5), VX - .35, 1.7, FZ + .39));
+    for (const s of [1, -1]) g.add(at(caja(.1, 1.6, .42, AZ), VX + s * 1.38, 1.72, FZ + .2));
+    // toldo azul y blanco sobre la vitrina, con su orilla roja
+    for (let i = 0; i < 6; i++) g.add(at(rot(caja(.52, .08, 1.0, i % 2 ? BL : AZ), .42, 0, 0), VX - 1.3 + i * .52, 2.74, FZ + .45));
+    for (let i = 0; i < 11; i++) g.add(at(rot(cil(.14, .14, .04, i % 2 ? BL : RJ, 8), PI / 2, 0, 0), VX - 1.43 + i * .286, 2.5, FZ + .9));
+    // la puerta de vidrio con su cruz, el tirador rojo y el escalón
+    const DX = 1.62;
+    g.add(at(caja(1.12, 2.08, .1, AZ), DX, 1.33, FZ + .02), at(caja(.88, 1.86, .06, '#bfe3f7'), DX, 1.3, FZ + .07), at(caja(.05, 1.86, .07, AZ), DX, 1.3, FZ + .08), at(rot(cil(.04, .04, .5, RJ, 6), 0, 0, 0), DX - .12, 1.3, FZ + .14), at(rot(cil(.04, .04, .5, RJ, 6), 0, 0, 0), DX + .12, 1.3, FZ + .14));
+    g.add(at(caja(.36, .12, .02, '#22b357'), DX, 1.9, FZ + .11), at(caja(.12, .36, .02, '#22b357'), DX, 1.9, FZ + .11), at(caja(1.5, .14, .62, '#d9d4cc'), DX, .23, FZ + .3));
+    // la cruz de farmacia en el techo: verde con orilla blanca (su luz late; ver el final)
+    const cruzMat = new T.MeshStandardMaterial({ color: '#2fd06a', roughness: .5, emissive: new T.Color('#1fbf5a'), emissiveIntensity: .7 });
+    const cruz = G(at(caja(1.18, .46, .26, BL), 0, 0, 0), at(caja(.46, 1.18, .26, BL), 0, 0, 0), at(new T.Mesh(geo('cruzH', () => new T.BoxGeometry(1.0, .3, .34)), cruzMat), 0, 0, 0), at(new T.Mesh(geo('cruzV', () => new T.BoxGeometry(.3, 1.0, .34)), cruzMat), 0, 0, 0));
+    g.add(at(cil(.07, .09, .7, '#3d4658', 5), 1.95, 4.2, -.9), at(cruz, 1.95, 4.95, -.9));
     alta(g, L.x, L.z, 3.6, { ry: L.ang, y: Math.max(alto(L.x, L.z), alto(L.x, L.z + 2)) });
+    FARM = { g, x: L.x, z: L.z, ang: L.ang, y: Math.max(alto(L.x, L.z), alto(L.x, L.z + 2)), cruzMat };
     // estante de tablas
     const ex = L.x + 6.2, ez = L.z + 1.2, est = G(at(caja(3.6, .1, .1, C.madera2), 0, 1.2, 0), at(cil(.08, .1, 1.5, C.madera2, 5), -1.8, .75, 0), at(cil(.08, .1, 1.5, C.madera2, 5), 1.8, .75, 0)); SOL.slice(0, 5).forEach((a, i) => est.add(at(rot(tabla(a, '#ffffff'), -.12, 0, 0), -1.4 + i * .7, .05, .18)));
     alta(est, ex, ez, 2, { ry: L.ang - .25 });
@@ -810,11 +858,255 @@ MUNDO.zona('playa', ctx => {
     ctx.efecto('ola', n => { st = { n, a: haciaMar(n), t0: ahora }; return DUR; });
   }
 
+  /* ====================== ronda 4: cactus de La Paz, el Hongo de Balandra, snorkel junto a El Arco, la Farmacia Simi y una placa ======================
+     Todo lo nuevo va aquí, al final: lo que ya estaba repartido al azar se queda exactamente donde estaba. */
+  // junta geometrías [geo, matriz, color] en una sola con color por vértice (si la geometría ya trae color, se multiplica)
+  const juntaC = lista => {
+    const pos = [], nor = [], col = [], idx = [], v = V(), nm = new T.Matrix3(), c = new T.Color(); let b = 0;
+    for (const [g, mt, hex] of lista) {
+      const p = g.attributes.position, n = g.attributes.normal, ca = g.attributes.color; c.set(hex || '#ffffff'); if (mt) nm.getNormalMatrix(mt);
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i); if (mt) v.applyMatrix4(mt); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(n, i); if (mt) v.applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z);
+        if (ca) col.push(c.r * ca.getX(i), c.g * ca.getY(i), c.b * ca.getZ(i)); else col.push(c.r, c.g, c.b);
+      }
+      if (g.index) for (let i = 0; i < g.index.count; i++) idx.push(b + g.index.getX(i)); else for (let i = 0; i < p.count; i++) idx.push(b + i);
+      b += p.count;
+    }
+    const o = new T.BufferGeometry(); o.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); o.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); o.setAttribute('color', new T.Float32BufferAttribute(col, 3)); o.setIndex(idx); return o;
+  };
+  // el mismo plástico de siempre, pero con el color en los vértices (se funde con lo demás de su cuadro)
+  const MVC = new T.MeshStandardMaterial({ color: '#ffffff', roughness: .58, envMapIntensity: .32, vertexColors: true });
+  const pieza = lista => { const m = new T.Mesh(juntaC(lista), MVC); m.receiveShadow = true; return m; };
+  const conColor = (g, hex) => { const c = new T.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new T.BufferAttribute(a, 3)); return g; };
+  // varilla redonda entre dos puntos (brazos, tallos)
+  const vara = (p, q, r, c, s = 8) => { const a = V(...p), b = V(...q), L = a.distanceTo(b), m = M(new T.CylinderGeometry(r, r, L, s), c); m.position.copy(a).add(b).multiplyScalar(.5); m.quaternion.setFromUnitVectors(V(0, 1, 0), b.sub(a).normalize()); return m; };
+  // agua clarita: un disco transparente de orilla suave que deja ver lo que nada justo debajo (el mar del juego es opaco)
+  const aguaClara = (x, z, R, c = '#d8fff6', a0 = .5) => {
+    const pos = [0, 0, 0], col = [], cc = new T.Color(c), idx = [], N = 28; col.push(cc.r, cc.g, cc.b, a0);
+    for (const [k, al] of [[.55, a0 * .85], [1, 0]]) for (let i = 0; i < N; i++) { const an = i / N * PI * 2, r = R * k * (1 + .08 * sin(an * 3 + x) + .05 * sin(an * 5 + z)); pos.push(cos(an) * r, 0, sin(an) * r); col.push(cc.r, cc.g, cc.b, al); }
+    for (let i = 0; i < N; i++) { const j = (i + 1) % N; idx.push(0, 1 + j, 1 + i, 1 + i, 1 + j, 1 + N + i, 1 + j, 1 + N + j, 1 + N + i); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 4)); g.setIndex(idx);
+    const m = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false })); m.position.set(x, .045, z); m.renderOrder = 1; m.name = 'playa-agua'; m.userData.zona = 'playa'; raiz.add(m); return m;
+  };
+
+  /* ---------- cactus como los de La Paz (Baja California Sur): cardones, biznagas y pitayas en grupos ---------- */
+  {
+    // costillas: el radio sube y baja nr veces por vuelta, y el surco va más oscuro que el lomo
+    const costillas = (g, nr, amp, cA, cB) => {
+      const p = g.attributes.position, n = p.count, cl = new Float32Array(n * 3), a = new T.Color(cA), b = new T.Color(cB), c = new T.Color();
+      for (let i = 0; i < n; i++) { const x = p.getX(i), z = p.getZ(i), k = cos(nr * Math.atan2(z, x)); p.setXYZ(i, x * (1 + amp * k), p.getY(i), z * (1 + amp * k)); c.copy(b).lerp(a, .5 + .5 * k); cl[i * 3] = c.r; cl[i * 3 + 1] = c.g; cl[i * 3 + 2] = c.b; }
+      g.setAttribute('color', new T.BufferAttribute(cl, 3)); g.computeVertexNormals(); return g;
+    };
+    const CARD = ['#8cc874', '#4c8c55'], BIZ = ['#a6d47a', '#5f9c52'], PIT = ['#7fbf78', '#467f52'];
+    // columna con costillas y su punta redonda (de 0 a h)
+    const colGeo = (r, h, cs = CARD) => geo(['col', r, h, cs[0]].join(), () => juntaC([[costillas(new T.CylinderGeometry(r * .93, r, h, 32, 2, true).translate(0, h / 2, 0), 8, .1, ...cs)], [costillas(new T.SphereGeometry(r * .93, 32, 5, 0, PI * 2, 0, PI / 2).scale(1, .8, 1).translate(0, h, 0), 8, .1, ...cs)]]));
+    // codo: un cuarto de dona que sale de lado y sube
+    const codoGeo = (R, r, c) => geo(['codo', R, r, c].join(), () => conColor(new T.TorusGeometry(R, r, 10, 6, PI / 2).rotateZ(-PI / 2).translate(0, R, 0), c));
+    const florG = new T.ConeGeometry(.09, .16, 5).translate(0, .08, 0);
+    // cardón: tronco alto y brazos que suben; los que florean llevan flores blancas en las puntas
+    function cardon(h, r, brazos, flor) {
+      const L = [[colGeo(r, h)]], tip = (mt, y) => { if (!flor) return; for (let k = 0; k < 4; k++) { const a = k / 4 * PI * 2 + .4; L.push([esfG[0], mt.clone().multiply(mat4(cos(a) * r * .35, y + .06, sin(a) * r * .35, 0, 0, 0, .11)), k % 2 ? '#fff6dc' : '#ffffff']); } L.push([esfG[0], mt.clone().multiply(mat4(0, y + .12, 0, 0, 0, 0, .07)), '#ffd23e']); };
+      tip(new T.Matrix4(), h + r * .8);
+      for (const [a, fy, R, la, rb] of brazos) {
+        const base = mat4(0, 0, 0, 0, a).multiply(mat4(r * .55, h * fy, 0)), arr = base.clone().multiply(mat4(R, R, 0));
+        L.push([codoGeo(R, rb, '#6aaa63'), base], [colGeo(rb, la), arr]); if (flor) tip(arr, la + rb * .8);
+      }
+      return pieza(L);
+    }
+    // biznaga: barril redondo con costillas y su corona de flores
+    function biznaga(r, cf) {
+      const L = [[geo('biz' + r, () => { const g = new T.SphereGeometry(r, 32, 9), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) < -r * .4) p.setY(i, -r * .4); g.translate(0, r * .4, 0).scale(1, 1.12, 1); return costillas(g, 8, .09, ...BIZ); })]];
+      const top = r * 1.4 * 1.12 * .97;
+      for (let k = 0; k < 6; k++) { const a = k / 6 * PI * 2; L.push([florG, mat4(cos(a) * r * .3, top - .03, sin(a) * r * .3, sin(a) * .5, 0, -cos(a) * .5, r * 1.4 + .3), k % 2 ? cf : '#ffd23e']); }
+      return pieza(L);
+    }
+    // pitaya (pitahaya agria): ramas delgadas que se abren desde el suelo, con sus frutas rojas y alguna flor
+    function pitaya(n) {
+      const L = [];
+      for (let i = 0; i < n; i++) {
+        const a = i / n * PI * 2 + rr(-.3, .3), tl = rr(.3, .75), len = f1(rr(1.1, 1.9)), rb = .16, mt = mat4(cos(a) * .15, 0, sin(a) * .15, 0, -a, -tl);
+        L.push([colGeo(rb, len, PIT), mt]);
+        if (i % 2 === 0) { const q = mt.clone().multiply(mat4(0, len + .1, 0)); L.push([esfG[1], q.clone().multiply(mat4(.12, 0, 0, 0, 0, 0, .14)), '#e0344d'], [esfG[0], q.clone().multiply(mat4(.12, .13, 0, 0, 0, 0, .05)), '#8fe070']); }
+        else if (i % 3 === 1) L.push([florG, mt.clone().multiply(mat4(0, len + .05, 0, 0, 0, 0, 1.6)), '#ff8fb1']);
+      }
+      return pieza(L);
+    }
+    // ¿hay agua cerca? (los cactus van en lo seco, no en la arena junto al mar)
+    const mojado = (x, z, R) => { for (let k = 0; k < 10; k++) { const a = k / 10 * PI * 2; if (alto(x + cos(a) * R, z + sin(a) * R) < .45) return true; } return false; };
+    const sitio = (cx, cz, R, r, tall) => {
+      for (let k = 0; k < 50; k++) {
+        const a = rr(0, 6.28), d = Math.sqrt(rnd()) * R, x = cx + cos(a) * d, z = cz + sin(a) * d, y = alto(x, z);
+        if (y < 1.0 || ctx.ter.pend(x, z) > .45 || !libre(x, z, r) || dCam(x, z) < (tall ? 5.6 : 3.4) || dCas(x, z) < (tall ? 6.5 : 4.2) || mojado(x, z, 4.5)) continue;
+        return [x, z, y];
+      }
+      return null;
+    };
+    const brazos = (n, h, r) => Array.from({ length: n }, (_, i) => [i / n * PI * 2 + rr(-.4, .4), rr(.32, .55), f1(rr(.38, .55)), f1(h * rr(.32, .5)), f1(r * rr(.62, .78))]);
+    const HACER = {
+      G: () => { const h = f1(rr(4.4, 5.6)), r = f1(rr(.44, .52)); return cardon(h, r, brazos(rnd() < .5 ? 3 : 4, h, r), rnd() < .5); },
+      M: () => { const h = f1(rr(2.8, 3.7)), r = f1(rr(.36, .42)); return cardon(h, r, brazos(rnd() < .5 ? 1 : 2, h, r), rnd() < .35); },
+      S: () => { const h = f1(rr(1.1, 1.9)); return cardon(h, f1(rr(.26, .32)), [], false); },
+      B: () => biznaga(f1(rr(.32, .62)), pick(['#ff6b5e', '#ff9a3c', '#ff6fae'])),
+      P: () => pitaya(5 + Math.floor(rnd() * 3))
+    };
+    const RADIO = { G: 1.3, M: 1.0, S: .6, B: .7, P: 1.2 };
+    // primero los cactus (los grandes primero, que son los que más espacio piden) y luego unas piedras rojizas entre ellos
+    const grupo = (cx, cz, R, lista, rocas = 2) => {
+      for (const t of lista) { const s = sitio(cx, cz, R, RADIO[t], t === 'G' || t === 'M'); if (s) pon(HACER[t](), s[0], s[1], RADIO[t], { ry: rr(0, 6.28), y: s[2] - .06 }); }
+      for (let i = 0; i < rocas; i++) { const s = sitio(cx, cz, R * .9, 1.4, false); if (!s) continue; const k = rr(.8, 1.4); roca(s[0], s[1], k * rr(1.1, 1.5), k * rr(.7, 1.0), k, { pal: rnd() < .6 ? 'roja' : 'arena', gr: k > 1.15 ? 1 : 0, y: s[2] - .1 }); }
+    };
+    // detrás de las cabañas (la parte seca, donde empieza el monte), junto a la taquería, la punta de El Arco, junto al barco y en la loma del faro
+    grupo(-83.5, 37.8, 4.2, ['P', 'G', 'S', 'B', 'B'], 3);
+    grupo(-71.5, 38.3, 4.0, ['G', 'M', 'B', 'S']);
+    grupo(-45.2, 40.6, 3.8, ['G', 'P', 'B', 'S', 'B'], 2);
+    grupo(-85.2, 60.6, 2.8, ['M', 'B', 'S'], 1);
+    grupo(-63.6, 61.4, 3.8, ['G', 'P', 'M', 'B', 'S', 'B'], 2);
+    grupo(44.8, 63.6, 3.6, ['P', 'M', 'B', 'B'], 2);
+    grupo(33.4, 66.2, 3.0, ['S', 'B', 'B'], 1);
+    PAL.roja = ['#dc8d63', '#c16b47', '#a5553c', '#6d3b2f', '#a4d672'].map(col);   // (la usan las rocas de arriba al fundirse, igual que el Hongo)
+  }
+
+  /* ---------- el Hongo de Balandra, en el agua bajita de la caleta junto a El Arco ---------- */
+  const HX = -64.3, HZ = 75.4;
+  {
+    // base de piedras que apenas asoman, el tallo con su cintura y el sombrero ancho, un poco ladeado
+    roca(HX + .5, HZ + .4, 1.6, .8, 1.35, { pal: 'roja', y: -.8, sube: .5, r: 2.4, gr: 1, ry: .4 });
+    roca(HX - 1.4, HZ - .5, 1.0, .6, .9, { pal: 'roja', y: -.6, sube: .5, r: 0, ry: 1.1 }); roca(HX + 1.7, HZ - .9, .7, .5, .6, { pal: 'roja', y: -.45, sube: .5, r: 0 });
+    roca(HX, HZ, .82, 1.2, .74, { pal: 'roja', y: -.4, sube: .5, r: 0, gr: 1, ry: .2 });
+    roca(HX + .08, HZ - .04, .5, 1.05, .46, { pal: 'roja', y: .95, sube: .5, r: 0, gr: 1, ry: 2.1 });
+    const s1 = roca(HX + .25, HZ - .1, 2.55, .9, 2.15, { pal: 'roja', y: 2.62, sube: .2, r: 0, gr: 1, ry: .7 }); s1.rotation.x = -.06; s1.rotation.z = .09;
+    roca(HX + .5, HZ + .15, 1.45, .55, 1.25, { pal: 'roja', y: 3.3, sube: .3, r: 0, gr: 1, ry: 2.6 });
+    // espuma alrededor del pie y el agua clarita y turquesa de la caleta
+    fijo(at(rot(toro(1.75, .12, '#ffffff'), PI / 2, 0, 0), HX + .3, .02, HZ + .2)); fijo(at(rot(toro(1.0, .09, '#ffffff'), PI / 2, 0, 0), HX - 1.4, .02, HZ - .5));
+    aguaClara(HX, HZ, 6.5, '#4fd8cc', .5);
+    // el letrero de la playa, en la arena de la caleta
+    const cands = [[-60.4, 69.6], [-61.0, 70.2], [-59.8, 69.3], [-58.8, 71.0], [-62.4, 69.6]], [lx, lz] = cands.find(([x, z]) => libre(x, z, 1.1)) || cands[0];
+    const g = G(at(cil(.09, .11, 1.9, C.madera2, 6), -1.25, .95, 0), at(cil(.09, .11, 1.9, C.madera2, 6), 1.25, .95, 0), at(K.box(3.0, .92, .16, C.madera, { r: .25 }), 0, 1.75, 0), at(dosTextos('Playa Balandra', 2.75, .72, '#fff3dc', '#a5553c', .16, { k: .66 }), 0, 1.75, 0));
+    g.add(at(rot(caja(.5, .08, .08, C.madera2), 0, 0, .5), -1.5, 2.35, 0), at(bola(.12, '#ff9a3c', null, 0), 1.25, 1.97, 0), at(bola(.12, '#ff9a3c', null, 0), -1.25, 1.97, 0));
+    pon(g, lx, lz, 1.2, { ry: 1.2, y: alto(lx, lz) - .05 });   // de frente a las casillas del desvío del aeropuerto, desde donde se ve la caleta
+    // dos kayaks en la orilla de la caleta
+    [[-67.2, 71.6, 2.2, '#ffd23e'], [-68.7, 70.9, 2.5, '#ff7a59']].forEach(([x, z, ry, c]) => { if (!libre(x, z, .8)) return; pon(G(at(elip(.42, .2, 1.45, c, null, 2), 0, .18, 0), at(elip(.26, .08, .45, '#2a2a30', null, 0), 0, .32, .1), at(rot(caja(.06, .06, 2.2, '#3d4658'), 0, .5, 0), .3, .36, 0), at(rot(caja(.18, .03, .4, c), 0, .5, 0), .85, .36, .9)), x, z, .9, { ry, y: Math.max(alto(x, z), 0) }); });
+  }
+
+  /* ---------- snorkel junto a El Arco: dos que nadan boca abajo y uno que asoma con su visor, boya de buceo y peces de colores ---------- */
+  const SX = -68.6, SZ = 86.4;
+  {
+    const sn = new T.Group(); sn.position.set(SX, 0, SZ); vivo.add(sn);
+    aguaClara(SX, SZ, 5.4, '#7debe2', .4);
+    // la figurita que flota boca abajo (cabeza hacia +z): lo que asoma es la espalda, el pelo, la correa del visor y el tubo
+    const PIELES = ['#f2c9a0', '#c98d62', '#e3ad80'];
+    const nadador = (piel, pelo, traje, tubo) => {
+      const espuma = rot(toro(.62, .035, '#ffffff'), PI / 2, 0, 0); espuma.scale.set(1, 1.85, 1);   // un óvalo de espuma alrededor
+      return G(at(elip(.36, .2, .52, traje), 0, -.05, 0), at(elip(.3, .16, .3, traje), 0, -.1, -.5), at(elip(.11, .1, .42, piel, null, 0), .14, -.16, -.95), at(elip(.11, .1, .42, piel, null, 0), -.14, -.16, -.95),
+        at(elip(.09, .08, .36, piel, null, 0), .4, -.1, .3), at(elip(.09, .08, .36, piel, null, 0), -.4, -.1, .3), at(bola(.25, piel), 0, -.03, .74), at(elip(.26, .15, .24, pelo), 0, .06, .7),
+        at(rot(toro(.25, .035, '#2a2a30'), PI / 2, 0, 0), 0, .0, .76), at(elip(.21, .09, .1, tubo, null, 0), 0, -.12, .95), at(cil(.04, .04, .62, tubo, 6), .22, .27, .72), at(cil(.055, .055, .1, '#2a2a30', 6), .22, .6, .72), at(espuma, 0, .01, -.12));
+    };
+    const n1 = funde(nadador(PIELES[0], '#4a2f1d', '#f0564f', '#ffd23e')), n2 = funde(nadador(PIELES[1], '#15151a', '#3b9cf2', '#ff8a3c'));
+    sn.add(n1, n2);
+    // la que asoma de pie (pedalea en el agua) con el visor puesto, el tubo y la mano en alto
+    const pie = new T.Group(), pl = PIELES[2];
+    pie.add(at(elip(.34, .45, .26, '#19b8a6'), 0, -.28, 0), at(bola(.27, pl), 0, .42, 0), at(elip(.29, .2, .29, '#7a4a22'), 0, .56, -.05), at(K.box(.56, .28, .3, '#7a4a22', { r: .3 }), 0, .3, -.2));
+    pie.add(at(K.box(.48, .25, .09, '#ffd23e', { r: .4 }), 0, .46, .21), at(K.box(.38, .17, .06, '#2b5f9e', { r: .4, gloss: 1 }), 0, .46, .26), at(rot(toro(.27, .03, '#2a2a30'), PI / 2, 0, 0), 0, .47, 0));
+    pie.add(at(cil(.035, .035, .55, '#ff8fb1', 6), -.26, .66, .06), at(cil(.05, .05, .09, '#2a2a30', 6), -.26, .96, .06), vara([-.26, .4, .1], [-.05, .27, .25], .03, '#ff8fb1', 5));
+    pie.add(vara([.3, .06, 0], [.58, .55, .08], .085, pl), at(bola(.11, pl), .62, .64, .09), at(rot(toro(.48, .05, '#ffffff'), PI / 2, 0, 0), 0, .0, 0));
+    const pe = funde(pie); pe.position.set(.5, 0, 2.7); pe.rotation.y = 2.5; sn.add(pe);
+    // aletas que patalean: una malla repetida (cuatro aletas, una sola llamada de dibujo)
+    const aG = juntaC([[new T.BoxGeometry(.3, .035, .62).translate(0, 0, -.38)], [new T.BoxGeometry(.18, .12, .24).translate(0, .02, -.08), null, '#dddddd']]);
+    const al = new T.InstancedMesh(aG, new T.MeshStandardMaterial({ color: '#ffffff', roughness: .5, envMapIntensity: .32, vertexColors: true }), 4), cl = new T.Color();
+    ['#ffd23e', '#ffd23e', '#ff8fb1', '#ff8fb1'].forEach((c, i) => al.setColorAt(i, cl.set(c))); al.frustumCulled = false; sn.add(al);
+    // peces de colores que nadan en círculos bajo el agua clarita: otra malla repetida
+    const pG = juntaC([[esfG[1], m4s(0, 0, 0, .13, .1, .26)], [triGeo([0, 0, -.2], [0, .16, -.42], [0, -.16, -.42])], [triGeo([0, .08, -.05], [0, .2, -.12], [0, .08, .12])], [esfG[0], m4s(.08, .03, .15, .03, .03, .03), '#222222'], [esfG[0], m4s(-.08, .03, .15, .03, .03, .03), '#222222']]);
+    const NP = 9, pec = new T.InstancedMesh(pG, new T.MeshStandardMaterial({ color: '#ffffff', roughness: .45, envMapIntensity: .32, vertexColors: true, side: T.DoubleSide }), NP);
+    const PC = ['#ffb020', '#ff6b5e', '#3dc1c9', '#ffd23e', '#b06be0', '#ff8fb1', '#ffb020', '#2f7fd6', '#ffd23e'], PR = [];
+    for (let i = 0; i < NP; i++) { pec.setColorAt(i, cl.set(PC[i])); PR.push([rr(1.2, 3.6), rr(.25, .5) * (i % 3 ? 1 : -1), rr(0, 6.28), rr(.8, 1.3)]); }
+    pec.frustumCulled = false; sn.add(pec);
+    // cómo nadan los dos de boca abajo: óvalos lentos, cada uno por su lado
+    const NA = [[n1, -2.3, .8, 1.25, .85, .14, 0], [n2, 1.9, -1.4, 1.0, 1.35, -.12, 2.6]], o = new T.Object3D(), mA = new T.Matrix4(), mK = new T.Matrix4(), mR = new T.Matrix4();
+    vida.push(t => {
+      NA.forEach(([n, cx, cz, rx, rz, w, f], i) => {
+        const a = f + t * w, x = cx + cos(a) * rx, z = cz + sin(a) * rz, dx = -sin(a) * rx * w, dz = cos(a) * rz * w;
+        n.position.set(x, .02 * sin(t * 1.3 + i * 2), z); n.rotation.set(.03 * sin(t * 1.1 + i), Math.atan2(dx, dz), .05 * sin(t * .9 + i)); n.updateMatrix();
+        for (let s = 0; s < 2; s++) { mA.makeTranslation(s ? -.14 : .14, -.12, -1.2); mK.makeRotationX(.1 + .42 * sin(t * 5.5 + s * PI + i)); mR.multiplyMatrices(n.matrix, mA).multiply(mK); al.setMatrixAt(i * 2 + s, mR); }
+      });
+      al.instanceMatrix.needsUpdate = true;
+      pe.position.y = .05 * sin(t * 1.4); pe.rotation.z = .04 * sin(t * 1.1);
+      for (let i = 0; i < NP; i++) { const [r, w, f, s] = PR[i], a = f + t * w; o.position.set(cos(a) * r, .012, sin(a) * r * .8); o.rotation.set(0, Math.atan2(-sin(a) * w, cos(a) * w * .8) + .25 * sin(t * 6 + i), 0); o.scale.setScalar(s); o.updateMatrix(); pec.setMatrixAt(i, o.matrix); }
+      pec.instanceMatrix.needsUpdate = true;
+    });
+    // la boya con la bandera de buceo (roja con su franja blanca)
+    const by = G(at(cil(.42, .48, .4, '#ff7a3c', 10), 0, .05, 0), at(cil(.44, .44, .1, '#ffffff', 10), 0, .2, 0), at(cil(.04, .04, 1.5, '#3d4658', 5), 0, .95, 0), at(caja(.74, .5, .03, '#e5383b'), .4, 1.42, 0), at(rot(caja(.9, .1, .045, '#ffffff'), 0, 0, -.6), .4, 1.42, 0), at(bola(.07, '#ffd23e', null, 0), 0, 1.72, 0));
+    pon(by, SX - 3.4, SZ - 2.3, 0, { y: 0, ry: 2.1 });
+  }
+
+  /* ---------- la Farmacia Simi: letrero, el doctor que baila en la puerta, su bocina y la cruz que late ---------- */
+  if (FARM) {
+    const { g, x: fx, z: fz, ang } = FARM, AZ = '#1f5fbf', RJ = '#e5383b';
+    // letrero grande en el techo (azul con letras blancas, marco rojo), de dos caras
+    g.add(at(cil(.08, .1, 1.0, '#3d4658', 5), -2.0, 4.35, .3), at(cil(.08, .1, 1.0, '#3d4658', 5), .95, 4.35, .3), at(K.box(4.15, 1.3, .26, RJ, { r: .3 }), -.52, 4.86, .3), at(dosTextos('Farmacia Simi', 3.85, 1.0, AZ, '#ffffff', .26, { borde: '#0d2f6e', k: .64 }), -.52, 4.86, .3));
+    vida.push(t => { FARM.cruzMat.emissiveIntensity = .45 + .55 * Math.pow(.5 + .5 * sin(t * 3.2), 2); });
+    // dónde baila: a la derecha de la puerta, entre la farmacia y el estante de tablas
+    const cands = [[3.35, 2.55], [3.2, 2.2], [3.0, 2.9], [2.95, 2.55]].map(([lx, lz]) => aMundo(fx, fz, ang, lx, lz)), [bx, bz] = cands.find(([x, z]) => libre(x, z, .75) && dCas(x, z) > 4.6) || cands[0], byy = alto(bx, bz);
+    ocupa(bx, bz, .8);
+    const raizB = new T.Group(); raizB.position.set(bx, byy, bz); raizB.rotation.y = ang + .15; vivo.add(raizB);
+    const BATA = '#fbfbf8', CEL = '#9fd3f2', PANT = '#2c3b66', PIEL = '#f6c9a8', CANA = '#f4f4f0', HY = 1.6;
+    // el doctor de botarga: viejito gordito, canoso, con bigote blanco, bata, camisa celeste, corbata y estetoscopio
+    const cuerpo = new T.Group(), torso = new T.Group(); torso.position.y = .62; cuerpo.add(torso); raizB.add(cuerpo);
+    const tr = G(at(cil(.56, .63, .5, BATA, 14), 0, .2, 0), at(elip(.63, .62, .53, BATA, null, 2), 0, .72, 0), at(elip(.52, .26, .4, BATA), 0, 1.2, -.05),
+      at(elip(.3, .5, .2, CEL), 0, .8, .4), at(rot(caja(.11, .5, .06, BATA), 0, 0, .3), .2, .8, .56), at(rot(caja(.11, .5, .06, BATA), 0, 0, -.3), -.2, .8, .56), at(caja(.1, .44, .05, '#23408e'), 0, .84, .6), at(caja(.14, .1, .07, '#23408e'), 0, 1.09, .57),
+      at(caja(.22, .2, .04, '#eef2f6'), -.32, .98, .41), at(cil(.025, .025, .14, '#3b9cf2', 5), -.36, 1.08, .42), at(cil(.025, .025, .14, '#e5383b', 5), -.28, 1.08, .42),
+      at(rot(toro(.24, .028, '#4a5061', PI), 0, 0, PI), 0, 1.17, .47), at(rot(cil(.075, .075, .04, '#c9cfd6', 10), PI / 2, 0, 0), .2, .95, .55), at(bola(.06, '#c9cfd6', null, 0), 0, .4, .6), at(bola(.06, '#c9cfd6', null, 0), 0, .62, .62),
+      // la cabeza grande de botarga
+      at(bola(.46, PIEL, null, 2), 0, HY, .02), at(elip(.48, .3, .47, CANA), 0, HY + .17, -.07), at(rot(elip(.27, .1, .22, CANA), 0, 0, .2), -.12, HY + .41, .1), at(elip(.16, .21, .19, CANA), .42, HY - .02, -.1), at(elip(.16, .21, .19, CANA), -.42, HY - .02, -.1),
+      at(bola(.1, PIEL), .47, HY - .02, 0), at(bola(.1, PIEL), -.47, HY - .02, 0),
+      at(elip(.055, .085, .04, '#2a2228', null, 0), .15, HY + .08, .43), at(elip(.055, .085, .04, '#2a2228', null, 0), -.15, HY + .08, .43), at(bola(.022, '#ffffff', null, 0), .17, HY + .11, .465), at(bola(.022, '#ffffff', null, 0), -.13, HY + .11, .465),
+      // cejas blancas en arco (cara alegre) y la nariz redonda
+      at(rot(toro(.1, .034, CANA, PI * .64), 0, 0, PI * .18), .155, HY + .13, .4), at(rot(toro(.1, .034, CANA, PI * .64), 0, 0, PI * .18), -.155, HY + .13, .4),
+      at(bola(.12, '#f3a98a'), 0, HY - .01, .47), at(elip(.11, .075, .05, '#ff9aa8', null, 0), .28, HY - .08, .37), at(elip(.11, .075, .05, '#ff9aa8', null, 0), -.28, HY - .08, .37),
+      // el bigotote blanco, ancho y esponjado, con las puntas hacia arriba
+      at(elip(.17, .1, .12, CANA), 0, HY - .13, .45), at(rot(elip(.22, .11, .12, CANA), 0, -.3, .22), .17, HY - .15, .42), at(rot(elip(.22, .11, .12, CANA), 0, .3, -.22), -.17, HY - .15, .42), at(bola(.075, CANA), .36, HY - .07, .32), at(bola(.075, CANA), -.36, HY - .07, .32),
+      // la sonrisa grande: boca abierta, dientes y lengua
+      at(M(geo('boca', () => new T.CylinderGeometry(.17, .17, .08, 14, 1, false, -PI / 2, PI).rotateX(PI / 2)), '#7a1f2e'), 0, HY - .215, .4), at(caja(.26, .05, .02, '#ffffff'), 0, HY - .235, .445), at(elip(.085, .045, .02, '#ff7a8a', null, 0), 0, HY - .34, .44));
+    const tm = funde(tr); tm.traverse(m => { if (m.isMesh) m.castShadow = true; }); torso.add(tm);
+    const brazo = s => { const p = new T.Group(); p.add(funde(G(at(cil(.15, .13, .56, BATA, 10), 0, -.27, 0), at(cil(.13, .13, .08, CEL, 10), 0, -.56, 0), at(bola(.15, PIEL), 0, -.69, 0)))); p.position.set(s * .63, 1.2, 0); torso.add(p); return p; };
+    const pierna = s => { const p = new T.Group(); p.add(funde(G(at(cil(.16, .15, .52, PANT, 10), 0, -.27, 0), at(K.box(.32, .17, .48, '#26262c', { r: .4 }), 0, -.53, .08)))); p.position.set(s * .22, .62, 0); cuerpo.add(p); return p; };
+    const BR = [brazo(1), brazo(-1)], PI2 = [pierna(1), pierna(-1)];
+    // la bocina con su música (tres notas que suben, en una sola malla repetida)
+    // (va pegada a la pared de la farmacia: el círculo que aparta la farmacia es redondo y aquí sí cabe, entre la pared y el estante de tablas)
+    const bl = aMundo(fx, fz, ang, 3.5, .55), bo =G(at(K.box(.62, .95, .5, '#2a2a30', { r: .2 }), 0, .48, 0), at(rot(cil(.2, .2, .04, '#5a6270', 14), PI / 2, 0, 0), 0, .38, .26), at(rot(cil(.09, .09, .04, '#5a6270', 10), PI / 2, 0, 0), 0, .74, .26), at(rot(toro(.21, .025, '#3dc1c9'), 0, 0, 0), 0, .38, .27), at(caja(.4, .06, .1, '#5a6270'), 0, 1.0, 0));
+    pon(bo, bl[0], bl[1], .5, { ry: ang - .5 });
+    const nG = juntaC([[esfG[1], m4s(0, 0, 0, .13, .1, .08)], [new T.CylinderGeometry(.025, .025, .42, 5).translate(.11, .21, 0)], [new T.BoxGeometry(.2, .07, .04).translate(.2, .38, 0)]]);
+    const notas = new T.InstancedMesh(nG, new T.MeshStandardMaterial({ color: '#ffffff', roughness: .4, envMapIntensity: .32, vertexColors: true }), 3);
+    ['#1f5fbf', '#e5383b', '#22b357'].forEach((c, i) => notas.setColorAt(i, new T.Color(c))); notas.frustumCulled = false; raizB.add(notas);
+    const nl = V(bl[0] - bx, alto(bl[0], bl[1]) - byy, bl[1] - bz).applyAxisAngle(V(0, 1, 0), -(ang + .15)), on = new T.Object3D();
+    // el baile: tres pasos que se van turnando cada cuatro segundos (brazos arriba, el remo y la cadera)
+    const paso = (t, k) => { const c = ((t / 4) % 3 + 3) % 3; let w = Math.max(0, 1 - Math.abs(((c - k + 4.5) % 3) - 1.5)); return ss(0, .35, w); };
+    vida.push(t => {
+      const ph = t * PI * 2.1, u = sin(ph), w0 = paso(t, 0), w1 = paso(t, 1), w2 = paso(t, 2), W = w0 + w1 + w2 || 1;
+      cuerpo.position.y = .09 * Math.abs(sin(ph)); cuerpo.rotation.y = (.32 * sin(ph / 2) * w1 + .12 * u * w0) / W;
+      torso.rotation.z = (.1 * u * w0 + .05 * u * w1 + .2 * u * w2) / W; torso.rotation.x = .06 * Math.abs(u);
+      BR.forEach((b, i) => {
+        const s = i ? -1 : 1, alt = sin(ph + (i ? PI : 0));
+        b.rotation.z = (s * (2.55 + .3 * u) * w0 + s * .45 * w1 + s * (.75 + .15 * u) * w2) / W;
+        b.rotation.x = (0 * w0 + (-1.5 - .9 * alt) * w1 + .45 * w2) / W;
+      });
+      PI2.forEach((l, i) => { l.rotation.x = -.42 * Math.max(0, sin(ph + (i ? PI : 0))); l.rotation.z = (i ? -1 : 1) * .05 * Math.abs(u); });
+      for (let i = 0; i < 3; i++) { const k = (t * .42 + i / 3) % 1; on.position.set(nl.x + sin(k * 5 + i * 2) * .3, nl.y + 1.05 + k * 1.7, nl.z); on.rotation.set(0, -.15, .35 * sin(t * 3 + i)); on.scale.setScalar(Math.max(.001, sin(k * PI) * 1.1)); on.updateMatrix(); notas.setMatrixAt(i, on.matrix); }
+      notas.instanceMatrix.needsUpdate = true;
+    });
+    FARM.bx = bx; FARM.bz = bz;
+  }
+
+  /* ---------- una placa de cuarto de hotel en la puerta de la caseta naranja ---------- */
+  if (CASETA) CASETA.add(at(G(at(K.box(.56, .26, .05, C.oro, { r: .3 }), 0, 0, 0), at(texto('1159', .46, .19, '#f3d27a', '#4a3020', { k: .84 }), 0, 0, .03)), 0, 1.66, CD / 2 + .125));
+
   fundeRocas();
 
   /* ====================== lugares para la cámara ====================== */
   ctx.lugar('playa', { x: -4, z: 55, d: 92, az: .22, el: .5 });
   ctx.lugar('salida', { x: 5, z: 61, d: 26, az: 1.05, el: .3 });
-  ctx.lugar('arco', { x: -78, z: 80, d: 44, az: 1.25, el: .14 });
+  ctx.lugar('arco', { x: -78, z: 82, d: 40, az: -.45, el: .2, dy: 3 });   // desde el mar: el hueco del arco, los pelícanos y los lobos marinos (desde el este ya lo tapa el aeropuerto)
   ctx.lugar('faro', { x: FX, z: FZ - 2, d: 36, az: -2.3, el: .3 });
+  if (FARM) ctx.lugar('farmacia', { x: (FARM.x + FARM.bx) / 2, z: (FARM.z + FARM.bz) / 2, d: 13, az: FARM.ang + .45, el: .24, dy: 1.7, n: 'La Farmacia Simi', zona: 'La Playa' });
+  ctx.lugar('balandra', { x: HX + 1.7, z: HZ - 1.2, d: 19, az: 1.65, el: .22, dy: 1.8, n: 'Playa Balandra', zona: 'La Playa' });
+  ctx.lugar('snorkel', { x: SX, z: SZ, d: 12, az: 2.3, el: .42, dy: .3, n: 'Snorkel en El Arco', zona: 'La Playa' });
 });

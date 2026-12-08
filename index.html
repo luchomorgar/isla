@@ -7,13 +7,17 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="icono-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="La Isla">
 <title>La Isla (nombre provisional)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=4">
-<link rel="stylesheet" href="vestidor.css?v=4">
-<link rel="stylesheet" href="minis.css?v=4">
+<link rel="stylesheet" href="estilo.css?v=5">
+<link rel="stylesheet" href="vestidor.css?v=5">
+<link rel="stylesheet" href="minis.css?v=5">
 </head>
 <body>
 <div id="view"></div>
@@ -79,13 +83,13 @@
     <button id="exOc" class="chip f" type="button">Ocultar <kbd>H</kbd></button>
     <button id="exSalir" class="chip f" type="button">Salir <kbd>Esc</kbd></button>
   </div>
-  <div class="ex-pie">Arrastra para girar · clic derecho (o Mayús) y arrastra para moverte · rueda para acercar · doble clic para ir a un punto · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> mueven · <kbd>Q</kbd><kbd>E</kbd> giran · <kbd>Espacio</kbd> siguiente lugar</div>
-  <div class="ex-mini f">Pulsa <kbd>H</kbd> para ver los botones</div>
+  <div class="ex-pie"><span class="solo-raton">Arrastra para girar · clic derecho (o Mayús) y arrastra para moverte · rueda para acercar · doble clic para ir a un punto · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> mueven · <kbd>Q</kbd><kbd>E</kbd> giran · <kbd>Espacio</kbd> siguiente lugar</span><span class="solo-tactil">Un dedo gira · dos dedos acercan, alejan y mueven · toca dos veces para ir a un punto · o elige un lugar de la lista</span></div>
+  <div class="ex-mini f"><span class="solo-raton">Pulsa <kbd>H</kbd> para ver los botones</span><span class="solo-tactil">Toca aquí para ver los botones</span></div>
   <div id="exEt" hidden></div>
 </div>
 
 <div id="titulo" class="f" hidden><i>¡Level Up!</i><b></b><span></span></div>
-<div id="salta" class="f" hidden>Clic o Espacio para saltar</div>
+<div id="salta" class="f" hidden><span class="solo-raton">Clic o Espacio para saltar</span><span class="solo-tactil">Toca para saltar</span></div>
 
 <div id="carta" class="velo" hidden>
   <div class="caja"><img id="cImg" alt=""><h2 id="cTit"></h2><div id="cTxt"></div><div id="cBot"></div></div>
@@ -116,11 +120,12 @@
       <div><h3>Objetos</h3><ul id="listaObj"></ul>
         <h3>Controles</h3>
         <ul class="teclas">
-          <li><kbd>Espacio</kbd> tirar el dado o aceptar</li>
-          <li><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> elegir una opción o un objeto</li>
-          <li><kbd>M</kbd> ver toda la isla · <kbd>Esc</kbd> pausa · <kbd>F</kbd> pantalla completa</li>
+          <li class="solo-tactil">En el celular: toca los botones de la pantalla para tirar el dado y elegir · un dedo gira la cámara · dos dedos acercan o alejan</li>
+          <li class="solo-raton"><kbd>Espacio</kbd> tirar el dado o aceptar</li>
+          <li class="solo-raton"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> elegir una opción o un objeto</li>
+          <li class="solo-raton"><kbd>M</kbd> ver toda la isla · <kbd>Esc</kbd> pausa · <kbd>F</kbd> pantalla completa</li>
           <li>Con mando: <kbd>A</kbd> aceptar o tirar · cruceta para elegir · <kbd>B</kbd> atrás · <kbd>Y</kbd> ver la isla · <kbd>Start</kbd> pausa · palanca derecha para mirar</li>
-          <li>Arrastra con el ratón para mirar alrededor; la rueda acerca y aleja.</li>
+          <li class="solo-raton">Arrastra con el ratón para mirar alrededor; la rueda acerca y aleja.</li>
         </ul>
       </div>
     </div>
@@ -139,34 +144,40 @@
 </section>
 
 <script src="three.min.js"></script>
-<script src="kit.js?v=4"></script>
-<script src="figuras.js?v=4"></script>
-<script src="vestidor.js?v=4"></script>
-<script src="tablero.js?v=4"></script>
-<script src="terreno.js?v=4"></script>
-<script src="props.js?v=4"></script>
-<script src="mundo.js?v=4"></script>
-<script src="zona-playa.js?v=4"></script>
-<script src="zona-odisea.js?v=4"></script>
-<script src="zona-pradera.js?v=4"></script>
-<script src="zona-valle.js?v=4"></script>
-<script src="zona-altura.js?v=4"></script>
-<script src="zona-volcan.js?v=4"></script>
-<script src="zona-aeropuerto.js?v=4"></script>
-<script src="zona-horizonte.js?v=4"></script>
-<script src="escena.js?v=4"></script>
-<script src="minis.js?v=4"></script>
-<script src="mini-cima.js?v=4"></script>
-<script src="mini-piso.js?v=4"></script>
-<script src="mini-tanques.js?v=4"></script>
-<script src="mini-lluvia.js?v=4"></script>
-<script src="sonido.js?v=4"></script>
-<script src="camara.js?v=4"></script>
-<script src="hud.js?v=4"></script>
-<script src="juego.js?v=4"></script>
-<script src="explora.js?v=4"></script>
-<script src="partida.js?v=4"></script>
-<script src="mando.js?v=4"></script>
+<script src="kit.js?v=5"></script>
+<script src="figuras.js?v=5"></script>
+<script src="vestidor.js?v=5"></script>
+<script src="tablero.js?v=5"></script>
+<script src="terreno.js?v=5"></script>
+<script src="props.js?v=5"></script>
+<script src="mundo.js?v=5"></script>
+<script src="zona-playa.js?v=5"></script>
+<script src="zona-odisea.js?v=5"></script>
+<script src="zona-pradera.js?v=5"></script>
+<script src="zona-valle.js?v=5"></script>
+<script src="zona-altura.js?v=5"></script>
+<script src="zona-volcan.js?v=5"></script>
+<script src="zona-aeropuerto.js?v=5"></script>
+<script src="zona-horizonte.js?v=5"></script>
+<script src="mascota.js?v=5"></script>
+<script src="escena.js?v=5"></script>
+<script src="minis.js?v=5"></script>
+<script src="mini-cima.js?v=5"></script>
+<script src="mini-piso.js?v=5"></script>
+<script src="mini-tanques.js?v=5"></script>
+<script src="mini-lluvia.js?v=5"></script>
+<script src="mini-bolsa.js?v=5"></script>
+<script src="mini-chile.js?v=5"></script>
+<script src="mini-salta.js?v=5"></script>
+<script src="mini-pinta.js?v=5"></script>
+<script src="mini-karaoke.js?v=5"></script>
+<script src="sonido.js?v=5"></script>
+<script src="camara.js?v=5"></script>
+<script src="hud.js?v=5"></script>
+<script src="juego.js?v=5"></script>
+<script src="explora.js?v=5"></script>
+<script src="partida.js?v=5"></script>
+<script src="mando.js?v=5"></script>
 <script>
 // instalable como programa y jugable sin internet (solo en la página publicada; en las pruebas no se guarda copia)
 if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });

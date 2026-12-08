@@ -668,6 +668,8 @@
   if (!CAL.includes(conf.calidad)) conf.calidad = 'auto';
   function pintaMenu() { $('#mSon').textContent = 'Sonidos: ' + (conf.mudo ? 'no' : 'sí'); $('#mMus').textContent = 'Música: ' + (conf.musica ? 'sí' : 'no'); $('#mCal').textContent = 'Calidad de imagen: ' + CALN[conf.calidad]; $('#mFull').textContent = 'Pantalla completa: ' + (document.fullscreenElement ? 'sí' : 'no'); }
   // pantalla completa (F): para la tele o para jugar sin la barra del navegador
+  // En el iPhone no existe la pantalla completa para páginas (se logra agregándolo a la pantalla de inicio); si ya está así, el botón sobra.
+  if (!(document.fullscreenEnabled || document.webkitFullscreenEnabled) || (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone) document.body.classList.add('sinFull');
   const pantalla = () => { try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); } catch (e) { } };
   $('#bFull').onclick = $('#mFull').onclick = () => { son('toc'); pantalla(); };
   document.addEventListener('fullscreenchange', () => { const v = !!document.fullscreenElement; $('#bFull').setAttribute('aria-pressed', v); $('#bFull').firstChild.textContent = v ? 'Salir de pantalla completa ' : 'Pantalla completa '; pintaMenu(); });

@@ -197,6 +197,26 @@ kbd { font: 700 .68em/1 Nunito, sans-serif; display: inline-block; min-width: 1.
 }
 @media (prefers-reduced-motion: reduce) { #bDado, #confeti i { animation: none; } }
 
+/* ----- celular acostado: lo que es de teclado no se muestra y el marcador ocupa menos ----- */
+.solo-tactil { display: none; }
+@media (pointer: coarse) {
+  .chip kbd, #bDado kbd, .obj kbd, .btn kbd, #bFull kbd, .op kbd { display: none; }
+  .sinFull #bFull, .sinFull #mFull { display: none; }
+  .solo-raton { display: none; }
+  .solo-tactil { display: inline; }
+  li.solo-tactil { display: list-item; }
+  #explora .ex-mini { pointer-events: auto !important; animation: none; opacity: .92; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #jug { gap: .3em; font-size: .82em; }
+  .pj { padding: .2em .65em .2em .2em; }
+  .pj .ret { width: 2.5em; height: 2.5em; }
+  #bts { font-size: .85em; }
+  #ronda { font-size: .88em; }
+  #bDado { font-size: 1.2em; min-height: 3.1em; }
+  #mapa { width: 8.4em; height: 6.9em; }
+}
+
 /* ----- explorar la isla (opción de desarrollador) ----- */
 #hud.solo-mapa > :not(#mapa) { display: none !important; }
 #explora { position: absolute; inset: 0; pointer-events: none; z-index: 3; }

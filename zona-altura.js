@@ -17,6 +17,8 @@ MUNDO.zona('altura', ctx => {
   const barra = (p, q, r, c) => { const a = new T.Vector3(...p), b = new T.Vector3(...q), m = M(new T.CylinderGeometry(r, r, a.distanceTo(b), 5), c); m.position.copy(a).add(b).multiplyScalar(.5); m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), b.sub(a).normalize()); return m; };
   const BL = '#fffaf0', PIED = '#f3e3c6', LOSA = '#d9d2c6', ORO = C.oro, GRIS = '#cfd4dc', OSC = '#3d4658', TEAL = '#19b8a6', CORAL = '#ff7a59', AMA = '#ffd43b', VID = '#2b6ea6', VID2 = '#2fb5a6', VID3 = '#27455f';
   const GL = { sharp: 1, gloss: 1 }, BRI = { gloss: 1 };
+  // colores de las marcas que pidió el dueño: Level Up (negro, blanco, azul eléctrico y lima) y el BCP (azul intenso y naranja)
+  const NEG = '#16161d', IND = '#4f46e5', LIMA = '#d6f25a', AZB = '#0b3fa8', NAR = '#ff7a00';
   // luces (faroles, balizas): son marcas; al final se dibujan todas juntas en una sola malla instanciada
   const foco = (r, c, f = 2.2, tipo = 0) => { const o = new T.Object3D(); o.userData.foco = { r, c, f, tipo }; return o; }, LUZ = { im: null, bal: [], est: [], pinta: null };
   const A = tab.A, NA = A.length, ed = i => tab.E[A[i].id + '>' + A[(i + 1) % NA].id];
@@ -130,10 +132,10 @@ MUNDO.zona('altura', ctx => {
   const pantalla = (w, h) => G(at(box(w + .4, h + .4, .22, VID3), 0, 0, -.13), new T.Mesh(new T.PlaneGeometry(w, h), mGraf));
   // los rótulos comparten una sola textura: [ancho, alto, fondo, letra, { f: dibujo propio, filas: 2 = el doble de alto }]
   const hojaCV = (x, px, py, pw, ph) => {
-    x.fillStyle = '#ffffff'; x.fillRect(px, py, pw, ph); x.fillStyle = '#1f6fd6'; x.fillRect(px, py, pw, ph * .1);
+    x.fillStyle = '#ffffff'; x.fillRect(px, py, pw, ph); x.fillStyle = IND; x.fillRect(px, py, pw, ph * .1);
     x.fillStyle = '#e3ad80'; x.beginPath(); x.arc(px + pw * .28, py + ph * .29, pw * .13, 0, TAU); x.fill(); x.fillStyle = '#19b8a6'; x.beginPath(); x.ellipse(px + pw * .28, py + ph * .47, pw * .19, ph * .08, 0, PI, 0); x.fill();
     x.fillStyle = '#3d4658'; x.fillRect(px + pw * .54, py + ph * .21, pw * .36, ph * .045); x.fillStyle = '#aeb7c6'; for (let i = 0; i < 2; i++) x.fillRect(px + pw * .54, py + ph * (.31 + i * .08), pw * (.34 - i * .1), ph * .03);
-    for (let i = 0; i < 4; i++) { x.fillStyle = ['#ffd43b', '#19b8a6', '#ff7a59', '#1f6fd6'][i]; x.beginPath(); x.arc(px + pw * .15, py + ph * (.6 + i * .09), pw * .04, 0, TAU); x.fill(); x.fillStyle = '#aeb7c6'; x.fillRect(px + pw * .25, py + ph * (.585 + i * .09), pw * (.62 - (i % 2) * .16), ph * .03); }
+    for (let i = 0; i < 4; i++) { x.fillStyle = [LIMA, '#19b8a6', '#ff7a59', IND][i]; x.beginPath(); x.arc(px + pw * .15, py + ph * (.6 + i * .09), pw * .04, 0, TAU); x.fill(); x.fillStyle = '#aeb7c6'; x.fillRect(px + pw * .25, py + ph * (.585 + i * .09), pw * (.62 - (i % 2) * .16), ph * .03); }
   };
   const pizarron = (x, px, py, pw, ph) => {
     x.fillStyle = '#2f5d50'; x.fillRect(px, py, pw, ph); x.strokeStyle = '#f4f1e6'; x.lineCap = x.lineJoin = 'round'; x.lineWidth = 5;
@@ -144,10 +146,10 @@ MUNDO.zona('altura', ctx => {
     x.fillStyle = '#ff8fb1'; x.fillRect(px + pw * .06, py + ph * .84, pw * .12, ph * .05); x.fillStyle = '#9fe0ff'; x.fillRect(px + pw * .21, py + ph * .84, pw * .12, ph * .05);
   };
   const ROT = {
-    'BANCO': [3.4, .62, '#8a6a1f', '#fff3d6'], 'BOLSA': [2.6, .62, VID3, '#ffd43b'], 'TELEFÉRICO': [2.3, .56, TEAL, BL], 'LA ALTURA': [2.5, .56, TEAL, BL],
-    'Mina de plata': [3.2, .64, '#6b4a32', '#fff3d6'], 'Café · Nevado de café': [3.9, .58, '#7a4f2e', BL], 'Chocolates': [2.5, .56, '#5b2e1f', '#ffd9a8'], 'Karaoke': [2.3, .6, '#7950f2', '#ffffff'],
-    'Level Up': [3.0, .74, '#1f6fd6', '#ffffff'], 'Tu CV': [1.3, .56, BL, '#1f6fd6'], 'Becas': [1.5, .5, '#12b886', '#ffffff'], 'Lasaña y tiramisú': [3.0, .52, '#c0392b', '#fff3d6'], 'Librería': [2.1, .52, '#2f6f5e', '#fff3d6'],
-    '¿Por qué?': [.92, .5, '#f2d14e', '#3a2a1c'], 'Baileys': [.95, .32, '#ff8fb1', '#ffffff'], 'Pádel': [1.5, .5, '#1f6fd6', '#ffffff'],
+    'TELEFÉRICO': [2.3, .56, TEAL, BL], 'LA ALTURA': [2.5, .56, TEAL, BL],
+    'Café · Nevado de café': [3.9, .58, '#7a4f2e', BL], 'Chocolates': [2.5, .56, '#5b2e1f', '#ffd9a8'], 'Karaoke': [2.3, .6, '#7950f2', '#ffffff'],
+    'Tu CV': [1.3, .56, BL, IND], 'Becas': [1.5, .5, LIMA, NEG], 'Lasaña y tiramisú': [3.0, .52, '#c0392b', '#fff3d6'], 'Librería': [2.1, .52, '#2f6f5e', '#fff3d6'],
+    'Baileys': [.95, .32, '#ff8fb1', '#ffffff'], 'Pádel': [1.5, .5, '#1f6fd6', '#ffffff'],
     'Bienvenidos a La Altura\n4.000 msnm': [4.8, 1.2, TEAL, BL, { filas: 2 }], 'hoja': [1.2, 1.6, '#ffffff', '', { filas: 2, f: hojaCV }], 'PARO': [2.9, 1.0, '#fffaf0', '#e03131', { filas: 2 }], 'pizarron': [2.6, 1.3, '#2f5d50', '', { filas: 2, f: pizarron }]
   };
   const txRot = (() => {
@@ -188,10 +190,12 @@ MUNDO.zona('altura', ctx => {
       ['#aeb7c6', '#f0564f', '#aeb7c6'].forEach((f, i) => { x.fillStyle = f; x.beginPath(); x.arc(px + w / 2 + (i - 1) * 30, py + 174, 10, 0, TAU); x.fill(); });
     };
     video(PAN.video, 0); video(PAN.video2, 1);
-    // karaoke: barras de letra (la de arriba se va llenando) y unas notas
+    // karaoke: el tema que suena (un clásico del grupo Camila: solo el título, nada de letra), sus notas y las barras de la letra (la de arriba se va llenando)
     { const [px, py, w, h] = PAN.kara, g = x.createLinearGradient(0, py, 0, py + h); g.addColorStop(0, '#3a1d6e'); g.addColorStop(1, '#8a2f8f'); x.fillStyle = g; x.fillRect(px, py, w, h);
-      [[.72, 56], [.56, 84], [.8, 112], [.46, 136]].forEach(([k, y], i) => { caja(px + (w - w * k) / 2, py + y, w * k, 15, 7, i ? 'rgba(255,255,255,' + (.85 - i * .17) + ')' : '#ffffff'); if (!i) caja(px + (w - w * k) / 2, py + y, w * k * .62, 15, 7, '#ffd43b'); });
-      for (const [nx, ny, cc] of [[38, 30, '#ffd43b'], [128, 22, '#5dfcff'], [214, 32, '#ff8fb1']]) { x.fillStyle = x.strokeStyle = cc; x.lineWidth = 4; x.beginPath(); x.ellipse(px + nx, py + ny + 10, 8, 6, -.4, 0, TAU); x.fill(); x.beginPath(); x.moveTo(px + nx + 7, py + ny + 9); x.lineTo(px + nx + 7, py + ny - 12); x.lineTo(px + nx + 17, py + ny - 7); x.stroke(); } }
+      x.save(); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#ffd43b'; x.font = '700 32px ' + FUENTE; x.fillText('Camila', px + w / 2, py + 21, w - 84);
+      x.fillStyle = '#ffffff'; x.font = '600 24px ' + FUENTE; x.fillText('Todo cambió', px + w / 2, py + 48, w - 40); x.restore();
+      [[.78, 78], [.6, 101], [.7, 124]].forEach(([k, y], i) => { caja(px + (w - w * k) / 2, py + y, w * k, 13, 6, i ? 'rgba(255,255,255,' + (.8 - i * .2) + ')' : '#ffffff'); if (!i) caja(px + (w - w * k) / 2, py + y, w * k * .58, 13, 6, '#ffd43b'); });
+      for (const [nx, ny, cc] of [[34, 20, '#5dfcff'], [208, 18, '#ff8fb1']]) { x.fillStyle = x.strokeStyle = cc; x.lineWidth = 4; x.beginPath(); x.ellipse(px + nx, py + ny + 10, 8, 6, -.4, 0, TAU); x.fill(); x.beginPath(); x.moveTo(px + nx + 7, py + ny + 9); x.lineTo(px + nx + 7, py + ny - 12); x.lineTo(px + nx + 17, py + ny - 7); x.stroke(); } }
     // velas japonesas: al alza, otra con su línea y la del desplome (todo rojo)
     const velas = (q, modo) => {
       const [px, py, w, h] = q; x.fillStyle = modo === 1 ? '#2a0d12' : '#0f1826'; x.fillRect(px, py, w, h); x.strokeStyle = modo === 1 ? 'rgba(255,120,120,.2)' : 'rgba(120,160,210,.22)'; x.lineWidth = 1.5;
@@ -205,6 +209,69 @@ MUNDO.zona('altura', ctx => {
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
   })(), mPan = matLuz(txPan, .9);
   const pan = (k, w, h) => { const q = PAN[k], g = new T.PlaneGeometry(w, h), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, (q[0] + u.getX(i) * q[2]) / 512, 1 - (q[1] + (1 - u.getY(i)) * q[3]) / 512); return new T.Mesh(g, mPan); };
+  // las marcas que pidió el dueño (Level Up, el BCP, la BBV y Minas Sinchi) y dos guiños (el libro del porqué y el seminario): otra textura compartida.
+  // Letras propias con los colores de cada marca, sin calcar ningún logo
+  const MAR = { lvl: [0, 0, 512, 128], bcp: [0, 128, 512, 104], bbv: [0, 232, 384, 88], bcpIco: [384, 232, 128, 88], mural: [0, 320, 192, 192], diana: [192, 320, 128, 128], sinchi: [192, 448, 320, 64], libro: [320, 320, 98, 128], semi: [420, 320, 92, 128] };
+  const cMar = document.createElement('canvas'); cMar.width = cMar.height = 512;
+  const txMarca = new T.CanvasTexture(cMar); txMarca.colorSpace = T.SRGBColorSpace; txMarca.anisotropy = 4;
+  function pintaMarcas() {
+    const x = cMar.getContext('2d'), hay = f => { x.font = '40px ' + f + ', monospace'; const a = x.measureText('EMPIEZA porqué BCP').width; x.font = '40px monospace'; return Math.abs(a - x.measureText('EMPIEZA porqué BCP').width) > .5; };
+    const AB = hay('"Arial Black"'), NU = hay('Nunito'), IM = hay('Impact');
+    const gruesa = px => AB ? '900 ' + px + 'px "Arial Black", sans-serif' : NU ? '800 ' + px + 'px Nunito, sans-serif' : '700 ' + px + 'px ' + FUENTE;
+    // texto que cabe en 'ancho' (se angosta si hace falta); al = 'left' | 'center'; inc = cursiva (se inclina a mano)
+    const texto = (t, cx, base, ancho, fuente, color, al = 'center', ang = 1, inc = 0) => { x.font = fuente; const w = x.measureText(t).width, k = Math.min(ang, ancho / w); x.save(); x.translate(cx, base); if (inc) x.transform(1, 0, -inc, 1, 0, 0); x.scale(k, 1); x.textAlign = al; x.fillStyle = color; x.fillText(t, 0, 0); x.restore(); return w * k; };
+    const flecha = (fx, fy, s, lw) => { x.strokeStyle = NAR; x.lineWidth = lw; x.lineJoin = 'miter'; x.lineCap = 'butt'; x.beginPath(); x.moveTo(fx - s * .3, fy - s * .5); x.lineTo(fx + s * .22, fy); x.lineTo(fx - s * .3, fy + s * .5); x.stroke(); };
+    // el logo de Level Up: LEVEL en negro y UP en azul eléctrico, con la cabecita sobre la U; abajo, una franja lima
+    const logoLU = (px, py, w, h, cL, cU, fs) => {
+      x.font = gruesa(fs); const wL = x.measureText('LEVEL').width, wU = x.measureText('U').width, wP = x.measureText('P').width, sp = fs * .3, tot = wL + sp + wU + wP, k = Math.min(1, w / tot), alto = x.measureText('U').actualBoundingBoxAscent || fs * .72;
+      x.save(); x.translate(px + (w - tot * k) / 2, py + h / 2 + alto * .5 + fs * .06); x.scale(k, 1); x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+      x.fillStyle = cL; x.fillText('LEVEL', 0, 0); x.fillStyle = cU; x.fillText('U', wL + sp, 0); x.fillText('P', wL + sp + wU, 0);
+      x.beginPath(); x.ellipse(wL + sp + wU / 2, -alto - fs * .23, wU * .19 / k, wU * .19, 0, 0, TAU); x.fill(); x.restore();
+    };
+    x.textBaseline = 'alphabetic';
+    { const [px, py, w, h] = MAR.lvl; x.fillStyle = '#ffffff'; x.fillRect(px, py, w, h); logoLU(px + 26, py + 14, w - 52, h - 30, NEG, IND, 88); x.fillStyle = LIMA; x.fillRect(px, py + h - 14, w, 14); }
+    // el BCP: letras gruesas en cursiva, azul intenso sobre blanco, con una flechita naranja a cada lado
+    { const [px, py, w, h] = MAR.bcp, cx = px + w / 2; x.fillStyle = '#ffffff'; x.fillRect(px, py, w, h);
+      const wt = texto('BCP', cx + 8, py + h * .79, 290, gruesa(84), AZB, 'center', 1, .24); flecha(cx - wt / 2 - 52, py + h / 2, 46, 15); flecha(cx + wt / 2 + 58, py + h / 2, 46, 15); }
+    // su ícono: blanco sobre azul, las flechitas naranjas y una franjita roja, amarilla y verde
+    { const [px, py, w, h] = MAR.bcpIco, cx = px + w / 2; x.fillStyle = AZB; x.fillRect(px, py, w, h); ['#e1251b', '#ffd200', '#1f9d55'].forEach((c, i) => { x.fillStyle = c; x.fillRect(px + i * w / 3, py + h - 12, w / 3 + 1, 12); });
+      const wt = texto('BCP', cx + 3, py + 52, 72, gruesa(40), '#ffffff', 'center', 1, .24); flecha(cx - wt / 2 - 17, py + 38, 22, 7); flecha(cx + wt / 2 + 20, py + 38, 22, 7); }
+    // la BBV: Bolsa Boliviana de Valores
+    { const [px, py, w, h] = MAR.bbv; x.fillStyle = '#1b3553'; x.fillRect(px, py, w, h); x.fillStyle = '#ffd43b'; x.fillRect(px, py + h - 7, w, 7);
+      const wb = texto('BBV', px + 16, py + 62, 140, gruesa(56), '#ffd43b', 'left'); x.fillStyle = 'rgba(255,255,255,.75)'; x.fillRect(px + 30 + wb, py + 16, 4, h - 36);
+      texto('Bolsa Boliviana', px + 48 + wb, py + 38, w - 62 - wb, '600 27px ' + FUENTE, '#ffffff', 'left'); texto('de Valores', px + 48 + wb, py + 68, w - 62 - wb, '600 27px ' + FUENTE, '#ffffff', 'left'); }
+    // el mural de Level Up: el camino lima que sube por los escalones blancos hasta la diana
+    { const [px, py, w, h] = MAR.mural; x.fillStyle = NEG; x.fillRect(px, py, w, h); x.fillStyle = '#ffffff';
+      for (let i = 0; i < 4; i++) x.fillRect(px + 66 + i * 29, py + h - 16 - (i + 1) * 22, 29, (i + 1) * 22);
+      x.strokeStyle = LIMA; x.lineCap = 'round'; x.lineJoin = 'round';
+      for (const [r, lw] of [[25, 6], [15, 6]]) { x.lineWidth = lw; x.beginPath(); x.arc(px + 158, py + 56, r, 0, TAU); x.stroke(); } x.fillStyle = LIMA; x.beginPath(); x.arc(px + 158, py + 56, 6, 0, TAU); x.fill();
+      x.lineWidth = 13; x.beginPath(); x.moveTo(px + 14, py + h - 26); x.bezierCurveTo(px + 70, py + h - 30, px + 62, py + 92, px + 118, py + 74); x.stroke();
+      x.beginPath(); x.moveTo(px + 138, py + 64); x.lineTo(px + 112, py + 60); x.lineTo(px + 122, py + 86); x.closePath(); x.fill();
+      x.fillStyle = '#ffffff'; x.fillRect(px + 12, py + h - 12, w - 24, 3); logoLU(px + 10, py + 10, 104, 30, '#ffffff', '#7b74ff', 28); }
+    // la diana: anillos lima sobre negro
+    { const [px, py, w, h] = MAR.diana, cx = px + w / 2, cy = py + h / 2; x.fillStyle = NEG; x.fillRect(px, py, w, h); x.strokeStyle = LIMA;
+      for (const r of [54, 37, 20]) { x.lineWidth = 9; x.beginPath(); x.arc(cx, cy, r, 0, TAU); x.stroke(); } x.fillStyle = LIMA; x.beginPath(); x.arc(cx, cy, 7, 0, TAU); x.fill(); }
+    // el letrero de madera de la bocamina
+    { const [px, py, w, h] = MAR.sinchi; x.fillStyle = '#3a2a1c'; x.fillRect(px, py, w, h); x.strokeStyle = '#8a6a44'; x.lineWidth = 3; x.strokeRect(px + 6, py + 6, w - 12, h - 12);
+      x.fillStyle = '#c9a877'; for (const [ax, ay] of [[13, 13], [w - 13, 13], [13, h - 13], [w - 13, h - 13]]) { x.beginPath(); x.arc(px + ax, py + ay, 3, 0, TAU); x.fill(); }
+      texto('MINAS SINCHI', px + w / 2, py + h * .72, w - 50, '600 40px ' + FUENTE, '#fff3d6'); }
+    // la tapa del libro: blanca, con letras rojas gruesas y angostas y un filete rojo
+    { const [px, py, w, h] = MAR.libro, R = '#d7262e', fl = IM ? s => s + 'px Impact, sans-serif' : gruesa, an = IM ? 1 : .7; x.fillStyle = '#ffffff'; x.fillRect(px, py, w, h); x.strokeStyle = R; x.lineWidth = 3; x.strokeRect(px + 6, py + 6, w - 12, h - 12);
+      texto('EMPIEZA', px + w / 2, py + 44, w - 22, fl(31), R, 'center', an); texto('CON EL', px + w / 2, py + 71, w - 34, fl(24), R, 'center', an); texto('PORQUÉ', px + w / 2, py + 103, w - 22, fl(31), R, 'center', an); }
+    // el cartelito del seminario (es un secreto: chiquito y sin colores chillones)
+    { const [px, py, w, h] = MAR.semi, cx = px + w / 2; x.fillStyle = '#fbf3e4'; x.fillRect(px, py, w, h); x.fillStyle = '#27455f'; x.fillRect(px, py, w, 22);
+      texto('SEMINARIO', cx, py + 16, w - 12, '700 13px ' + FUENTE, '#fbf3e4'); texto('El portafolio', cx, py + 44, w - 8, '700 15px ' + FUENTE, '#2b2b33'); texto('de tu vida', cx, py + 62, w - 10, '700 15px ' + FUENTE, '#2b2b33');
+      x.fillStyle = '#8a5a3a'; x.fillRect(px + 16, py + 80, 24, 17); x.fillRect(px + 23, py + 76, 10, 5); x.fillStyle = '#fbf3e4'; x.fillRect(px + 26, py + 78, 4, 3);
+      x.strokeStyle = '#2f9e44'; x.lineWidth = 3; x.lineCap = x.lineJoin = 'round'; x.beginPath(); x.moveTo(px + 52, py + 96); x.lineTo(px + 60, py + 88); x.lineTo(px + 67, py + 92); x.lineTo(px + 77, py + 79); x.stroke();
+      x.fillStyle = '#c9bfae'; x.fillRect(px + 10, py + 106, w - 20, 2); texto('BBV', cx, py + 121, w - 20, '600 11px ' + FUENTE, '#7d7466'); }
+    txMarca.needsUpdate = true;
+  }
+  pintaMarcas();
+  // si la letra gruesa de la web llega tarde (y no hay Arial Black), se vuelven a pintar
+  if (document.fonts && document.fonts.check && !document.fonts.check('800 40px Nunito')) document.fonts.load('800 40px Nunito').then(() => pintaMarcas()).catch(() => {});
+  const mMarca = new T.MeshStandardMaterial({ map: txMarca, roughness: .6 });
+  // una pieza plana (o redonda) con un recorte de esa textura
+  const marca = (k, w, h, redonda) => { const q = MAR[k], g = redonda ? new T.CircleGeometry(w, 28) : new T.PlaneGeometry(w, h), u = g.attributes.uv, a = (q[0] + 1) / 512, b = (q[0] + q[2] - 1) / 512, c = 1 - (q[1] + q[3] - 1) / 512, d = 1 - (q[1] + 1) / 512; for (let i = 0; i < u.count; i++) u.setXY(i, a + u.getX(i) * (b - a), c + u.getY(i) * (d - c)); return new T.Mesh(g, mMarca); };
   // monitor con su pie (la pantalla mira a +z)
   const monitor = (k, w = .9, h = .56) => G(at(box(w + .1, h + .1, .06, OSC), 0, 0, -.035), at(pan(k, w, h), 0, 0, .001), at(box(.08, .22, .05, OSC), 0, -h / 2 - .14, -.05), at(box(.36, .03, .22, OSC), 0, -h / 2 - .25, -.03));
   // letrero de poste que se lee por los dos lados
@@ -229,7 +296,8 @@ MUNDO.zona('altura', ctx => {
   const PIEL = ['#f2c9a0', '#e3ad80', '#c98d62', '#9a6544'], PELO = ['#2b2118', '#4a2f1d', '#15151a', '#7a4a22'], TRAJE = ['#27323f', '#3b5b8c', '#555e6b', '#6b4a32', '#8a2f3a', '#2f6f5e'], CAMISA = ['#fffaf0', '#bfe8e2', '#ffd9a8', '#cfe0ff', '#ffc9d6', '#ffe08a'];
   // muñeco de 1.9 de alto que mira a +z. o: piel, pelo, ropa, pant, largo (melena), corbata, falda (pollera), sombrero ('bombin' | 'casco'), mano (pieza en la mano derecha),
   // bra [giro del brazo derecho, del izquierdo] (un número = hacia adelante; [x, z] = también hacia el lado), sent (sentado), extra(cuerpo).
-  // Sin `vivo` es un adorno quieto (se funde con lo demás). Con vivo camina: paso(fase, fuerza). Con vivo: 'brazo' solo mueve el brazo derecho (queda en .brazo)
+  // Sin `vivo` es un adorno quieto (se funde con lo demás). Con vivo camina: paso(fase, fuerza). Con vivo: 'brazo' solo mueve el brazo derecho (queda en .brazo;
+  // con suelto: 1, el izquierdo). Con vivo: 'brazos' se mueven los dos (quedan en .brazos) y el resto va en una sola malla
   function muneco(o = {}) {
     const piel = o.piel || toma(PIEL), pelo = o.pelo || toma(PELO), ropa = o.ropa || toma(CAMISA), pant = o.pant || toma(TRAJE), ng = '#2a2228', zap = '#3b3340', p = new T.Group(), cu = new T.Group(), bra = o.bra || [0, 0];
     cu.add(at(rb(.6, .66, .4, ropa, .3), 0, 1.02, 0), at(bola(.33, piel), 0, 1.62, 0), at(elip(.345, .25, .35, pelo, 0, gB8), 0, 1.72, -.04), at(bola(.05, ng), .12, 1.64, .3), at(bola(.05, ng), -.12, 1.64, .3));
@@ -245,7 +313,8 @@ MUNDO.zona('altura', ctx => {
     const L = o.falda ? [] : [pierna(1), pierna(-1)], B = [brazo(-1, 0), brazo(1, 1)];
     if (!o.vivo) { p.add(cu, ...L, ...B); return p; }
     const pv = q => { const h = new T.Group(); h.position.copy(q.position); h.rotation.copy(q.rotation); const f = MUNDO.fusionar(q); f.traverse(m => { m.castShadow = false; }); h.add(f); return h; };
-    if (o.vivo === 'brazo') { const br = pv(B[0]); cu.add(...L, B[1]); p.add(funde(cu), br); p.brazo = br; return p; }
+    if (o.vivo === 'brazo') { const k = o.suelto ? 1 : 0, br = pv(B[k]); cu.add(...L, B[1 - k]); p.add(funde(cu), br); p.brazo = br; return p; }
+    if (o.vivo === 'brazos') { const bs = B.map(pv); cu.add(...L); p.add(funde(cu), ...bs); p.brazos = bs; return p; }
     cu.add(...B); const cuerpo = funde(cu), Lv = L.map(pv); p.add(cuerpo, ...Lv);
     p.paso = (f, k = 1) => { if (Lv.length) { const a = Math.sin(f) * .62 * k; Lv[0].rotation.x = a; Lv[1].rotation.x = -a; cuerpo.position.y = Math.abs(Math.cos(f)) * .05 * k; } else { cuerpo.rotation.z = Math.sin(f) * .06 * k; cuerpo.position.y = Math.abs(Math.sin(f)) * .04 * k; } };
     return p;
@@ -351,18 +420,77 @@ MUNDO.zona('altura', ctx => {
     g.add(at(rb(2.2, .2, 1.6, AMA, .3), 0, 3.1, r + .5), at(box(1.5, 2.5, .12, VID3, GL), 0, 1.75, r - .02));
     pp(g, 8.6, -38.8, r + .7, { ry: -.25 });
   }
-  // torres gemelas unidas por un puente de vidrio
+  // torre turquesa con su cartel de formas (antes tenía una gemela al este: ahora ahí se alza la Green Tower)
   {
     const g = new T.Group();
-    [[-3, 16.5], [3, 19]].forEach(([x, h]) => {
+    [[-3, 16.5]].forEach(([x, h]) => {
       const t = new T.Group(); t.add(at(box(5, .5, 5, LOSA), 0, .25, 0)); bloque(t, 4.4, 4.4, h, .5, VID2); bloque(t, 3, 3, 2.2, h + .8, VID2);
       const pir = M(new T.ConeGeometry(2.25, 2.4, 4), BL); pir.rotation.y = PI / 4; t.add(at(pir, 0, h + 4.5, 0)); aguja(t, h + 5.6, 2.2);
       t.add(at(box(1.4, 2.4, .12, VID3, GL), 0, 1.7, 2.22), at(rb(2.2, .2, 1.3, CORAL, .3), 0, 3.05, 2.6)); g.add(at(t, x, 0, 0));
     });
-    g.add(at(box(1.9, 1.5, 1.8, '#5ad1ff', GL), 0, 11, 0), at(box(2.0, .18, 2.0, BL), 0, 11.84, 0), at(box(2.0, .18, 2.0, BL), 0, 10.16, 0));
     // cartel de formas en la fachada
     const disco = tubo(.55, .55, .1, CORAL, 0, 12); disco.rotation.x = PI / 2; g.add(at(G(at(box(3.4, 1.9, .16, VID3), 0, 0, 0), at(disco, -1.0, 0, .1), at(box(.9, .9, .1, AMA), .1, 0, .1), at(M(new T.ConeGeometry(.6, 1.0, 3), '#5ad1ff'), 1.15, -.05, .12)), -3, 9.2, 2.34));
-    pp(g, 18.5, -38.1, 5.6, { ry: -.165 });
+    pp(g, 18.5, -38.1, 0, { ry: -.165 }); ocupa(18.5 - 2.96, -38.1 - .49, 3.4);
+  }
+  // la Green Tower (la más alta de Bolivia, en Calacoto): esbelta, de base rectangular y toda de vidrio verde esmeralda (más oscuro abajo y más claro arriba,
+  // con líneas de piso y montantes finos de muro cortina). Una ranura oscura baja por el centro del frente y de la espalda, y arriba las dos mitades suben y
+  // se abren un poquito hacia afuera: una sola corona limpia con un filo de luz en el borde. Podio oscuro y un mirador dentro de la corona
+  const GT = { x: 21.9, z: -37.85, ry: -.165 };
+  {
+    const g = new T.Group(), W = 4.3, D = 3.4, R = .7, hw = (W - R) / 2, y0 = 2.2, NP = 13, FH = 1.6, H = NP * FH, yc = y0 + H, HC = 5.0, k = .11, t = .16;
+    const BAJO = '#03593a', ALTO = '#27cf93', LIN = '#d8fcec', MON = '#a9efd2', RAN = '#0b2420', POD = '#22403a';
+    // vidrio: material propio, algo metálico y barnizado, que refleja el cielo (la rugosidad .115 no la usa nadie más: así al fundir no se mezcla con otros)
+    const VI = {}, vid = c => VI[c] || (VI[c] = new T.MeshPhysicalMaterial({ color: c, roughness: .115, metalness: .3, clearcoat: .7, clearcoatRoughness: .05, envMapIntensity: .95 }));
+    const luzF = new T.MeshStandardMaterial({ color: '#eafff6', emissive: '#a6ffdc', emissiveIntensity: 1.1, roughness: .4 }), luzV = new T.MeshStandardMaterial({ color: '#fff3c9', emissive: '#ffd77a', emissiveIntensity: .9, roughness: .5 });
+    const pieza = (geo, mat) => { const m = new T.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
+    const vb = (w, h, d, c, x, y, z) => pieza(new T.BoxGeometry(w, h, d).translate(x, y, z), vid(c));
+    // la corona: piezas cizalladas (cada unidad que suben se corren k hacia afuera), con la base justo en el techo de la torre
+    const cz = (w, h, d, x, y, z, s, mat) => { const geo = new T.BoxGeometry(w, h, d).translate(x, y, z), p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + (s || Math.sign(p.getX(i))) * k * p.getY(i)); geo.computeVertexNormals(); geo.translate(0, yc, 0); return pieza(geo, typeof mat === 'string' ? (mat[0] === '!' ? K.mat(mat.slice(1), sh) : vid(mat)) : mat); };
+    // el podio oscuro, su vidrio, la entrada y la marquesina
+    g.add(at(box(W + 1.2, .5, D + 1.2, LOSA), 0, .25, 0), at(box(W + .8, y0 - .5, D + .8, POD), 0, .5 + (y0 - .5) / 2, 0), at(box(W + .86, .8, D + .86, '#3d7568', GL), 0, 1.4, 0), at(box(W + 1.0, .22, D + 1.0, '#e6f2ee'), 0, y0 + .02, 0));
+    const zf = (D + .8) / 2; g.add(at(box(1.6, 1.55, .1, '#a8f0d4', GL), 0, 1.28, zf + .03), at(rb(2.5, .16, 1.1, BL, .3), 0, 2.12, zf + .48));
+    for (const s of [1, -1]) g.add(at(box(.13, 1.7, .13, '#e6f2ee'), s * .86, 1.35, zf + .06), at(tubo(.05, .05, .9, '#e6f2ee', 0, 6), s * 1.1, 1.65, zf + .92));
+    // el núcleo oscuro y hundido entre las dos mitades: la ranura que se ve de frente y de espalda
+    g.add(at(box(R + .02, H, D - 1.2, RAN), 0, y0 + H / 2, 0));
+    for (const s of [1, -1]) {
+      const cx = s * (R / 2 + hw / 2);
+      // el vidrio, piso por piso: degradado de oscuro (abajo) a claro (arriba), con un tono alterno muy suave entre pisos
+      for (let i = 0; i < NP; i++) { const c = mix(BAJO, ALTO, Math.pow(i / (NP - 1), .9)); vb(hw, FH, D, i % 2 ? mix(c, '#04281c', .07) : c, cx, y0 + FH * (i + .5), 0); }
+      // líneas de piso finas y claras
+      for (let i = 1; i <= NP; i++) g.add(at(box(hw + .03, .045, D + .03, LIN), cx, y0 + FH * i, 0));
+      // montantes verticales finos: tres por cara al frente y atrás, tres en el costado, y el filo claro de la ranura
+      for (const z of [1, -1]) {
+        for (let j = 1; j <= 3; j++) g.add(at(box(.035, H, .035, MON), s * (R / 2 + hw * j / 4), y0 + H / 2, z * (D / 2 + .005)));
+        g.add(at(box(.05, H, .05, LIN), s * (R / 2 + .015), y0 + H / 2, z * (D / 2 + .005)));
+      }
+      for (let j = 1; j <= 3; j++) g.add(at(box(.035, H, .035, MON), s * (W / 2 + .005), y0 + H / 2, D * (j / 4 - .5)));
+      // la corona: las cuatro caras de cada mitad siguen hacia arriba (hueca por dentro, para el mirador) y se abren hacia afuera
+      const xi = s * (R / 2), xo = s * (W / 2), cc = s * (R / 2 + hw / 2), tc = ALTO;
+      for (const z of [1, -1]) cz(hw, HC, t, cc, HC / 2, z * (D / 2 - t / 2), s, tc);
+      cz(t, HC, D - 2 * t, xo - s * t / 2, HC / 2, 0, s, tc); cz(t, HC, D - 2 * t, xi + s * t / 2, HC / 2, 0, s, tc);
+      // en la corona también: líneas de piso, montantes y el filo de la ranura
+      for (const y of [FH, 2 * FH]) { for (const z of [1, -1]) cz(hw + .03, .045, .05, cc, y, z * (D / 2 - .02), s, '!' + LIN); cz(.05, .045, D + .03, xo, y, 0, s, '!' + LIN); }
+      for (const z of [1, -1]) { for (let j = 1; j <= 3; j++) cz(.035, HC, .035, s * (R / 2 + hw * j / 4), HC / 2, z * (D / 2 + .005), s, '!' + MON); cz(.05, HC, .05, s * (R / 2 + .015), HC / 2, z * (D / 2 + .005), s, '!' + LIN); }
+      // el remate fino y claro del borde, que además brilla un poco (el filo de luz de la corona)
+      for (const z of [1, -1]) cz(hw + .06, .09, t + .06, cc, HC + .045, z * (D / 2 - t / 2), s, luzF);
+      cz(t + .06, .09, D - 2 * t, xo - s * t / 2, HC + .045, 0, s, luzF); cz(t + .06, .09, D - 2 * t, xi + s * t / 2, HC + .045, 0, s, luzF);
+      // el techo dentro de la corona
+      g.add(at(box(hw - 2 * t, .1, D - 2 * t, '#dfeee8'), cc, yc + .05, 0));
+    }
+    // la ranura sigue en la corona: el núcleo oscuro se ensancha en V al subir, igual que se abren las dos mitades
+    cz(R + .02, HC - .02, D - 1.2, 0, (HC - .02) / 2, 0, 0, RAN);
+    // unas pocas ventanas encendidas (oficinas que trabajan hasta tarde)
+    for (const [s, i, j, z] of [[1, 2, 1, 1], [1, 5, 3, 1], [-1, 3, 2, 1], [-1, 7, 1, 1], [1, 9, 2, 1], [-1, 10, 3, 1], [1, 11, 1, 1], [-1, 5, 3, -1], [1, 7, 2, -1], [-1, 12, 2, 1]])
+      g.add(at(new T.Mesh(new T.BoxGeometry(hw / 4 - .1, FH - .5, .02), luzV), s * (R / 2 + hw * (j - .5) / 4), y0 + FH * (i + .5), z * (D / 2 + .012)));
+    for (const [i, j] of [[4, 1], [8, 3], [10, 2]]) g.add(at(new T.Mesh(new T.BoxGeometry(.02, FH - .5, D / 4 - .1), luzV), W / 2 + .012, y0 + FH * (i + .5), D * ((j - .5) / 4 - .5)));
+    // el mirador dentro de la mitad del este: un piso alto, desde donde dos personas y un visor asoman sobre el borde de vidrio; en la otra mitad, la antena con su baliza
+    const yd = HC - 1.0, xd = R / 2 + hw / 2 + k * yd;
+    g.add(at(box(hw - 2 * t - .02, .12, D - 2 * t - .02, '#e6f2ee'), xd, yc + yd - .06, 0));
+    const m1 = muneco({ ropa: '#ff8fb1', pant: '#27323f', largo: 1, bra: [-.2, -1.0] }), m2 = muneco({ ropa: '#3b9cf2', pant: '#e9dcc0', bra: [-1.4, 0] }); m1.rotation.y = .25; m2.rotation.y = PI / 2 - .3;
+    const vs = visor(); vs.scale.setScalar(.8);
+    g.add(at(m1, xd - .2, yc + yd, .75), at(m2, xd + .3, yc + yd, -.2), at(vs, xd - .3, yc + yd, -.85));
+    const xa = -(R / 2 + hw / 2 + k * HC * .5); g.add(at(tubo(.045, .08, HC + 3.2, GRIS, 0, 6), xa, yc + (HC + 3.2) / 2, 0), at(foco(.2, '#ff4d4d', 2.8, 1), xa, yc + HC + 3.3, 0));
+    pp(g, GT.x, GT.z, 0, { ry: GT.ry }); ocupa(GT.x, GT.z, 3.2);
   }
   // torre aguja: delgada, de vidrio oscuro y filos dorados
   {
@@ -389,26 +517,32 @@ MUNDO.zona('altura', ctx => {
     g.add(at(box(1.8, 2.5, .12, '#46607c', GL), 0, 1.6, w / 2 + .03), at(rb(2.6, .2, 1.1, TEAL, .3), 0, 2.95, w / 2 + .45));
     pp(g, TH.x, TH.z, 3.8, { y: y0 });
   }
-  // el banco: columnas, frontón y una moneda de oro
+  // el BCP (el banco donde se conocieron Lucho y Yorka): columnas, frontón, el friso azul con su letrero grande y su ícono en el frontón
+  const BCP = { x: -9.1, z: -29.3 };
   {
     const g = new T.Group(), w = 6.5, d = 5;
     g.add(at(box(w + .9, .3, d + 1.5, LOSA), 0, .15, .2), at(box(w + .4, .3, d + 1.0, '#f3ede2'), 0, .45, .2), at(box(w - .6, 5.0, d - .8, PIED), 0, 3.1, -.3));
     for (let i = 0; i < 6; i++) { const x = -w / 2 + .5 + i * (w - 1) / 5; g.add(at(tubo(.3, .34, 4.5, BL, 0, 10), x, 2.95, d / 2 - .25), at(box(.8, .22, .8, BL), x, 5.3, d / 2 - .25), at(box(.8, .2, .8, BL), x, .7, d / 2 - .25)); }
-    g.add(at(box(w + .3, .7, d + .5, BL), 0, 5.75, 0));
+    g.add(at(box(w + .3, .7, d + .5, AZB), 0, 5.75, 0), at(box(w + .36, .07, d + .56, NAR), 0, 5.43, 0));
     const fr = new T.CylinderGeometry(3.93, 3.93, d + .5, 3).rotateX(-PI / 2); fr.scale(1, .29, 1); fr.translate(0, .57, 0); g.add(at(M(fr, BL), 0, 6.1, 0));
-    const mon = tubo(.55, .55, .14, ORO, BRI, 14); mon.rotation.x = PI / 2; g.add(at(mon, 0, 6.85, d / 2 + .3), at(box(1.5, 2.7, .12, '#7a4f2e'), 0, 1.95, d / 2 - .68), at(bola(.09, ORO), .4, 1.9, d / 2 - .58));
-    g.add(at(rot('BANCO'), 0, 5.75, d / 2 + .27));
+    g.add(at(box(1.5, 2.7, .12, '#7a4f2e'), 0, 1.95, d / 2 - .68), at(bola(.09, ORO), .4, 1.9, d / 2 - .58));
+    // el letrero grande (BCP en cursiva, azul intenso sobre blanco, con su flechita naranja a cada lado) y el ícono en el frontón
+    g.add(at(rb(4.78, 1.04, .12, BL, .3), 0, 5.75, d / 2 + .31), at(marca('bcp', 4.6, .934), 0, 5.75, d / 2 + .375));
+    g.add(at(rb(1.44, .98, .1, BL, .25), 0, 6.8, d / 2 + .3), at(marca('bcpIco', 1.3, .894), 0, 6.8, d / 2 + .356));
     for (const s of [1, -1]) g.add(at(farol(), s * 3.9, .3, 2.9));
-    pp(g, -9.1, -29.3, 4.2);
+    pp(g, BCP.x, BCP.z, 4.2);
   }
-  // la bolsa: vitrina, cinta de cotizaciones y la gráfica en la azotea
+  // la bolsa (la BBV, donde dieron juntos su primera charla): vitrina, cinta de cotizaciones, la gráfica en la azotea y, escondido en la vitrina,
+  // el cartelito del seminario que dieron ahí ("El portafolio de tu vida")
+  const BBV = { x: 17, z: -27.8 };
   {
     const g = new T.Group(), w = 7.5, d = 4.6;
     g.add(at(box(w + .6, .4, d + 1.3, LOSA), 0, .2, .3), at(box(w, 5.3, d, BL), 0, 3.05, 0), at(box(w - 1.2, 3.0, .14, VID, GL), 0, 2.3, d / 2 + .02), at(box(w + .3, .3, d + .3, VID3), 0, 5.85, 0));
     for (let i = 0; i < 5; i++) g.add(at(box(.16, 3.0, .2, BL), -w / 2 + .6 + i * (w - 1.2) / 4, 2.3, d / 2 + .08));
     g.add(at(cinta(w + .1, .7), 0, 5.05, d / 2 + .06), at(box(w + .2, .9, .1, VID3), 0, 5.05, d / 2));
     for (const s of [1, -1]) { const c = cinta(d + .1, .7, s > 0 ? (w + .1) / .7 / ASPC : -(d + .1) / .7 / ASPC); c.rotation.y = s * PI / 2; g.add(at(c, s * (w / 2 + .06), 5.05, 0)); }
-    g.add(at(rot('BOLSA'), 0, 4.2, d / 2 + .12), at(rb(2.6, .2, 1.3, CORAL, .3), 0, 3.5, d / 2 + .6), at(box(1.5, 2.6, .1, VID3, GL), 0, 1.7, d / 2 + .1));
+    g.add(at(rb(4.06, .98, .12, '#1b3553', .25), 0, 4.2, d / 2 + .16), at(marca('bbv', 3.9, .894), 0, 4.2, d / 2 + .223), at(rb(2.6, .2, 1.3, CORAL, .3), 0, 3.5, d / 2 + .6), at(box(1.5, 2.6, .1, VID3, GL), 0, 1.7, d / 2 + .1));
+    g.add(at(box(.54, .72, .02, '#e9dfcd'), 2.36, 1.92, d / 2 + .1), at(marca('semi', .48, .66), 2.36, 1.92, d / 2 + .112));
     g.add(at(pantalla(5.2, 2.6), 0, 8.0, .4), at(tubo(.1, .1, 1.2, OSC, 0, 6), -2, 6.5, .2), at(tubo(.1, .1, 1.2, OSC, 0, 6), 2, 6.5, .2));
     for (const s of [1, -1]) g.add(at(bandera(s > 0 ? '#39c06f' : '#f0564f', 3), s * 3.4, 6, -1.6));
     pp(g, 17, -27.8, 4.4);
@@ -523,10 +657,10 @@ MUNDO.zona('altura', ctx => {
     const v = muneco({ ropa: '#f7b2c4', pant: '#5b2e1f', pelo: '#2b2118', largo: 1, piel: '#e3ad80', bra: [-1.0, 0], mano: cajita('#f06595') }); v.rotation.y = .1; g.add(at(v, 1.0, .2, d / 2 + .42));
     pp(g, 23.2, -27.4, 2.0, { ry: .12 });
   }
-  // la librería: el libro grande del escaparate pregunta "¿Por qué?"
+  // la librería: el libro grande del escaparate es "Empieza con el porqué" (tapa blanca, letras rojas y su filete rojo)
   {
     const g = tiendita({ c: '#f4ece0', c2: '#2f6f5e', txt: 'Librería', rw: 2.1, rh: .52, puerta: '#2f6f5e', toldo: .5 }), d = 2.3, lomos = ['#e8554e', '#2f7fd6', '#ffd23e', '#39b97a', '#b06be0', '#ff8a3c'];
-    const lb = new T.Group(); lb.add(at(rb(.98, 1.26, .2, '#f2d14e', .12), 0, .63, 0), at(box(.9, 1.18, .16, BL), .05, .63, -.02), at(rot('¿Por qué?'), 0, .78, .105), at(box(.5, .05, .02, '#3a2a1c'), 0, .44, .105), at(box(.3, .05, .02, '#3a2a1c'), 0, .32, .105));
+    const lb = new T.Group(); lb.add(at(rb(.98, 1.26, .2, '#fbfaf6', .12), 0, .63, 0), at(box(.9, 1.18, .16, '#efe4cf'), .05, .63, -.02), at(box(.05, 1.22, .21, '#d7262e'), -.47, .63, 0), at(marca('libro', .9, 1.176), 0, .63, .105));
     lb.rotation.x = -.12; lb.scale.setScalar(1.1); g.add(at(lb, -.62, .93, d / 2 + .24));
     for (let i = 0; i < 3; i++) { const b = box(.5 - i * .05, .1, .36, lomos[i + 1]); b.rotation.y = i * .4 - .3; g.add(at(b, .08, .96 + i * .1, d / 2 + .18)); }
     // un libro abierto en la azotea y el carrito de libros en la acera
@@ -536,7 +670,7 @@ MUNDO.zona('altura', ctx => {
     const le = muneco({ ropa: '#bfe8e2', pant: '#3b5b8c', pelo: '#7a4a22', piel: '#f2c9a0', bra: [-1.25, -1.25], mano: G(at(box(.36, .26, .05, CORAL), .2, 0, .02)) }); le.rotation.y = -1.9; g.add(at(le, 2.1, .2, d / 2 + .9));
     pp(g, 26.5, -27.3, 2.0, { ry: -.1 });
   }
-  // karaoke: una tarima con su micrófono, la pantalla con las barras de la letra y las bocinas
+  // karaoke: una tarima con su micrófono, la pantalla (suena un tema del grupo Camila) y las bocinas. Los que cantan y el público van aparte: se mueven
   const KARA = { x: 27.0, z: -37.6, ry: PI / 2 };
   {
     const g = new T.Group(), mo = '#7950f2', mo2 = '#5f3dc4', osc = '#2b2140';
@@ -546,24 +680,59 @@ MUNDO.zona('altura', ctx => {
       const bo = tubo(.17, .17, .05, GRIS, 0, 10), bo2 = tubo(.09, .09, .05, GRIS, 0, 8); bo.rotation.x = bo2.rotation.x = PI / 2;
       g.add(at(rb(.56, 1.0, .5, OSC, .15), sx * 1.48, .92, -.58), at(bo, sx * 1.48, .8, -.32), at(bo2, sx * 1.48, 1.2, -.32), at(tubo(.06, .06, 3.1, GRIS, 0, 6), sx * 1.76, 1.95, -1.0), at(foco(.17, sx > 0 ? '#ff8fb1' : '#5dfcff', 2.2), sx * 1.76, 3.56, -.94));
     }
-    g.add(at(tubo(.17, .2, .06, OSC, 0, 8), .5, .46, .5), at(tubo(.03, .03, 1.2, GRIS, 0, 5), .5, 1.05, .5), at(bola(.09, OSC), .5, 1.7, .5));
-    const ct = muneco({ ropa: '#f06595', pant: '#27323f', pelo: '#15151a', piel: '#c98d62', largo: 1, bra: [[-2.5, 0], [-.4, .5]], mano: G(at(tubo(.03, .03, .2, OSC, 0, 5), 0, 0, 0), at(bola(.07, GRIS), 0, -.12, 0)) }); ct.rotation.y = .25; g.add(at(ct, -.55, .44, .3));
+    // el pie de micrófono (a la altura de la boca de la que canta ahí)
+    const boom = tubo(.025, .025, .26, GRIS, 0, 5); boom.rotation.x = -.9;
+    g.add(at(tubo(.17, .2, .06, OSC, 0, 8), .5, .46, .76), at(tubo(.03, .03, 1.36, GRIS, 0, 5), .5, 1.17, .76), at(boom, .5, 1.9, .68), at(bola(.085, OSC), .5, 1.96, .59));
     pp(g, KARA.x, KARA.z, 2.3, { ry: KARA.ry }); { const q = medio(11, 3.0, 1, 3); ocupa(q.x, q.z, .45); }
-    // el público
-    [[29.9, -36.6, '#ffd43b', -1.9], [30.2, -38.1, '#3b9cf2', -1.4], [29.5, -39.2, '#39c06f', -1.1]].forEach(([x, z, c, ry], i) => pp(muneco({ ropa: c, bra: i === 1 ? [[-2.8, -.3], [-2.8, .3]] : [0, 0], largo: i === 0 }), x, z, .4, { ry }));
   }
-  // Level Up: el aula donde la maestra da clase, la ventanilla de becas y las computadoras con videollamadas
+  // gente karaokeando: dos cantan en la tarima (se balancean y el brazo libre sube y baja) y abajo el público aplaude, baila y saluda con el celular
+  {
+    const kg = new T.Group(), yk = piso(KARA.x, KARA.z) - .03, mic = () => G(at(tubo(.032, .028, .2, OSC, 0, 6), 0, 0, 0), at(bola(.075, GRIS), 0, -.13, 0));
+    kg.position.set(KARA.x, yk, KARA.z); kg.rotation.y = KARA.ry; vivo.add(kg);
+    // (lx, lz) en la tarima, que mira a +x: lz > 1.3 ya es el piso de la plaza
+    const pone = (p, lx, lz, ry) => { const wx = KARA.x + lz, wz = KARA.z - lx, abajo = lz > 1.3; p.position.set(lx, abajo ? piso(wx, wz) - .03 - yk : .44, lz); p.rotation.y = ry; kg.add(p); if (abajo) ocupa(wx, wz, .45); return p; };
+    const c1 = pone(muneco({ vivo: 'brazo', suelto: 1, ropa: '#f06595', pant: '#27323f', pelo: '#15151a', piel: '#c98d62', largo: 1, bra: [[-2.2, .35], [-2.6, .5]], mano: mic() }), -.65, .55, .25);
+    const c2 = pone(muneco({ vivo: 'brazo', suelto: 1, ropa: '#ffd43b', pant: '#3b5b8c', pelo: '#2b2118', piel: '#e3ad80', bra: [[-.35, -.12], [-2.8, .5]] }), .5, .2, 0);
+    const a1 = pone(muneco({ vivo: 'brazos', ropa: '#3b9cf2', pant: '#27323f', pelo: '#4a2f1d', piel: '#f2c9a0', bra: [[-1.35, .5], [-1.35, -.5]] }), -1.05, 2.85, PI + .35);
+    const a2 = pone(new T.Group(), .25, 3.3, PI); a2.add(funde(muneco({ ropa: '#39c06f', pant: '#555e6b', pelo: '#15151a', piel: '#9a6544', largo: 1, bra: [[-2.85, -.42], [-2.85, .42]] })));
+    const tel = G(at(box(.1, .19, .03, OSC), 0, -.07, .03), at(box(.08, .15, .01, '#9fe0ff'), 0, -.07, .05));
+    const a3 = pone(muneco({ vivo: 'brazo', ropa: '#ff8a3c', pant: '#3b5b8c', pelo: '#7a4a22', piel: '#e3ad80', bra: [[-2.9, -.3], [-.2, .1]], mano: tel }), 1.55, 2.55, PI - .4);
+    const Y = [c1, c2, a1, a2, a3].map(p => p.position.y);
+    vivos.push(t => {
+      const b = t * 2.4, s = Math.sin(b);
+      // la del micrófono en la mano: se balancea, gira un poco y sube y baja el brazo libre
+      c1.rotation.z = .08 * s; c1.position.y = Y[0] + .03 * Math.abs(s); c1.rotation.y = .25 + .2 * Math.sin(t * .7);
+      c1.brazo.rotation.set(-2.15 - .75 * (.5 + .5 * Math.sin(t * 1.3)), 0, .45 + .12 * Math.sin(b * 2));
+      // la del pie de micrófono: se mece más suave y mueve la mano en lo alto de lado a lado
+      c2.rotation.z = -.035 * s; c2.position.y = Y[1] + .02 * Math.abs(s);
+      c2.brazo.rotation.set(-2.85, 0, .5 + .42 * Math.sin(b * .5));
+      // el público: uno aplaude, otra salta con los brazos arriba y el otro saluda con el celular
+      const ap = .5 + .5 * Math.sin(t * 13); a1.brazos[0].rotation.z = .42 + .32 * ap; a1.brazos[1].rotation.z = -.42 - .32 * ap; a1.position.y = Y[2] + .03 * Math.abs(Math.sin(t * 2.4));
+      a2.position.y = Y[3] + .16 * Math.abs(Math.sin(b * 1.25)); a2.rotation.z = .09 * Math.sin(b * .625); a2.rotation.y = PI + .35 * Math.sin(t * 1.1);
+      a3.brazo.rotation.set(-2.9, 0, -.3 - .35 * Math.sin(b * .5)); a3.position.y = Y[4] + .02 * Math.abs(s);
+    });
+  }
+  // Level Up (el programa de Yorka): el aula donde la maestra da clase, la ventanilla de becas y las computadoras con videollamadas.
+  // Con sus colores de verdad: negro y blanco con acentos azul eléctrico y verde lima, el logo grande y, en la azotea, el camino lima que sube
+  // por los escalones blancos hasta la diana. En la pared del oeste, su mural
   const LU = { x: -21.6, z: -31.2 }, yLU = piso(LU.x, LU.z) - .03;
   {
-    const g = new T.Group(), az = '#1f6fd6', W = 5.6, D = 3.4, H = 3.0, yt = .3 + H + .26;
+    const g = new T.Group(), az = IND, W = 5.6, D = 3.4, H = 3.0, yt = .3 + H + .26;
     g.add(at(box(W + .4, .3, D + .5, LOSA), 0, .15, .05), at(box(W, .06, D, '#f1e3c4'), 0, .31, 0));
     g.add(at(box(W, H, .2, BL), 0, .3 + H / 2, -D / 2 + .1), at(box(.2, H, D, BL), -W / 2 + .1, .3 + H / 2, 0), at(box(.2, H, D, BL), W / 2 - .1, .3 + H / 2, 0), at(box(.16, H, D * .5, BL), .75, .3 + H / 2, -D * .25));
-    g.add(at(box(W + .5, .26, D + .6, az), 0, .3 + H + .13, .05), at(box(W + .1, .34, .2, az), 0, .3 + H - .17, D / 2 - .1));
+    g.add(at(box(W + .5, .26, D + .6, NEG), 0, .3 + H + .13, .05), at(box(W + .56, .07, D + .66, LIMA), 0, .3 + H + .02, .05), at(box(W + .1, .34, .2, NEG), 0, .3 + H - .17, D / 2 - .1));
     for (const x of [-W / 2 + .12, .75, W / 2 - .12]) g.add(at(box(.2, H, .2, az), x, .3 + H / 2, D / 2 - .1));
-    // el rótulo y su emblema: tres escalones que suben hasta una estrella
-    g.add(at(rb(3.3, 1.0, .18, az, .25), -1.05, yt + .5, D / 2 - .05), at(rot('Level Up'), -1.05, yt + .5, D / 2 + .05));
-    [[TEAL, .34], [AMA, .68], [CORAL, 1.02]].forEach(([c, h], i) => g.add(at(box(.5, h, .5, c), 1.15 + i * .52, yt + h / 2, D / 2 - .3)));
-    g.add(at(M(ctx.estrellaGeo(.3, .1), ORO, BRI), 2.19, yt + 1.42, D / 2 - .3));
+    // el logo grande: LEVEL en negro y UP en azul eléctrico (la U con su cabecita), en un letrero blanco con marco negro y franja lima
+    g.add(at(rb(3.62, 1.08, .18, NEG, .25), -1.0, yt + .56, D / 2 - .05), at(marca('lvl', 3.4, .85), -1.0, yt + .58, D / 2 + .046));
+    // en la azotea: escalones blancos sobre un zócalo negro, el camino lima que los sube y la diana de anillos lima
+    const ze = D / 2 - .42, xe = 1.78;
+    g.add(at(box(1.86, .12, .72, NEG), xe, yt + .06, ze));
+    [.3, .6, .9].forEach((h, i) => g.add(at(box(.5, h, .5, BL), xe - .54 + i * .54, yt + .12 + h / 2, ze)));
+    { const cam = new T.CatmullRomCurve3([[-.8, .2], [-.56, .36], [-.26, .6], [.08, .96], [.32, 1.26]].map(([px, py]) => new T.Vector3(xe + px, yt + py, ze + .31))), tb = M(new T.TubeGeometry(cam, 16, .075, 6), LIMA, BRI);
+      const fin = cam.getPoint(1), tg = cam.getTangent(1), pu = cono(.16, .3, LIMA, BRI, 6); pu.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), tg); g.add(tb, at(pu, fin.x + tg.x * .13, fin.y + tg.y * .13, fin.z)); }
+    { const yd = yt + 1.64, aroD = tubo(.52, .52, .12, NEG, 0, 18); aroD.rotation.x = PI / 2; g.add(at(tubo(.045, .045, .4, NEG, 0, 6), xe + .54, yt + 1.06, ze), at(aroD, xe + .54, yd, ze), at(marca('diana', .47, 0, 1), xe + .54, yd, ze + .065)); }
+    // el mural de la pared del oeste
+    { const mu = G(at(box(.06, 2.66, 3.06, LIMA), 0, 0, 0), at(box(.04, 2.56, 2.96, NEG), -.03, 0, 0)), pm = marca('mural', 2.5, 2.5); pm.rotation.y = -PI / 2; mu.add(at(pm, -.055, 0, 0)); g.add(at(mu, -W / 2 - .03, .3 + H / 2 + .02, 0)); }
     // el aula: pizarrón, pupitres con alumnos de espaldas y la maestra (su brazo se mueve aparte)
     g.add(at(box(2.84, 1.46, .08, '#8a5a3a'), -1.0, 2.02, -D / 2 + .24), at(rot('pizarron'), -1.0, 2.02, -D / 2 + .29), at(box(2.84, .08, .16, '#8a5a3a'), -1.0, 1.26, -D / 2 + .3));
     [[-1.75, .05, '#ff8fb1', 1], [-.75, .05, '#ffd43b', 0], [.2, .05, '#bfe8e2', 1], [-1.25, 1.0, '#3dc1c9', 0], [-.25, 1.0, '#ff8a3c', 1]].forEach(([x, z, c, lg]) => {
@@ -571,9 +740,9 @@ MUNDO.zona('altura', ctx => {
       g.add(at(box(.66, .06, .42, C.madera), x, 1.0, z - .42), at(box(.06, .66, .06, OSC), x - .28, .67, z - .5), at(box(.06, .66, .06, OSC), x + .28, .67, z - .5), at(box(.42, .06, .4, TEAL), x, .78, z + .02), at(box(.06, .44, .06, OSC), x, .56, z + .02), at(a, x, .35, z));
     });
     // la oficina: ventanilla de becas al frente y, al fondo, las computadoras en videollamada
-    g.add(at(rb(1.76, 1.05, .4, az, .1), 1.78, .86, D / 2 - .3), at(box(1.86, .06, .52, BL), 1.78, 1.41, D / 2 - .3), at(rb(1.66, .64, .1, '#12b886', .3), 1.78, 2.72, D / 2 - .14), at(rot('Becas'), 1.78, 2.72, D / 2 - .08));
+    g.add(at(rb(1.76, 1.05, .4, az, .1), 1.78, .86, D / 2 - .3), at(box(1.86, .06, .52, BL), 1.78, 1.41, D / 2 - .3), at(rb(1.66, .64, .1, NEG, .3), 1.78, 2.72, D / 2 - .14), at(rot('Becas'), 1.78, 2.72, D / 2 - .08));
     g.add(at(box(.3, .02, .4, '#ffffff'), 1.4, 1.45, D / 2 - .3), at(box(.3, .02, .4, '#ffffff'), 1.46, 1.47, D / 2 - .27), at(tubo(.07, .09, .08, ORO, BRI, 8), 2.3, 1.48, D / 2 - .25));
-    const at0 = muneco({ ropa: '#12b886', pant: '#27323f', pelo: '#4a2f1d', piel: '#e3ad80', bra: [-.7, -.7] }); g.add(at(at0, 1.9, .34, D / 2 - .95));
+    const at0 = muneco({ ropa: IND, pant: '#27323f', pelo: '#4a2f1d', piel: '#e3ad80', bra: [-.7, -.7] }); g.add(at(at0, 1.9, .34, D / 2 - .95));
     g.add(at(box(1.74, .06, .5, C.madera), 1.78, 1.0, -D / 2 + .5), at(box(.06, .68, .44, OSC), 1.0, .66, -D / 2 + .5), at(box(.06, .68, .44, OSC), 2.56, .66, -D / 2 + .5), at(monitor('video', .76, .57), 1.36, 1.6, -D / 2 + .42), at(monitor('video2', .76, .57), 2.2, 1.6, -D / 2 + .42));
     for (const x of [1.36, 2.2]) g.add(at(box(.44, .03, .16, GRIS), x, 1.05, -D / 2 + .62));
     const ma = muneco({ ropa: TEAL, pant: '#27323f', pelo: '#2b2118', piel: '#e3ad80', largo: 1, bra: [.15, 0] }); ma.remove(ma.children[ma.children.length - 1]); ma.rotation.y = .7; g.add(at(ma, -2.3, .34, -.5));
@@ -581,7 +750,7 @@ MUNDO.zona('altura', ctx => {
     const bz = new T.Group(), b0 = funde(G(at(tubo(.085, .08, .46, TEAL, 0, 6), 0, -.23, 0), at(bola(.1, '#e3ad80'), 0, -.47, 0), at(tubo(.02, .02, .6, C.madera2, 0, 5), 0, -.78, 0)), false); bz.add(b0);
     bz.position.set(LU.x - 2.3 + .39 * Math.cos(.7), yLU + .34 + 1.26, LU.z - .5 - .39 * Math.sin(.7)); bz.rotation.y = .7; vivo.add(bz); vivos.push(t => { b0.rotation.z = 2.05 + .22 * Math.sin(t * 1.5) + .06 * Math.sin(t * 4.1); });
     // el cartel "Tu CV" y la fila con su hoja en la mano
-    const ca = G(at(box(.1, 1.2, .1, OSC), -.5, .6, 0), at(box(.1, 1.2, .1, OSC), .5, .6, 0), at(rb(1.5, 2.3, .12, az, .12), 0, 1.75, 0), at(rot('hoja', .92), 0, 1.5, .07), at(rot('Tu CV', .85), 0, 2.56, .07));
+    const ca = G(at(box(.1, 1.2, .1, OSC), -.5, .6, 0), at(box(.1, 1.2, .1, OSC), .5, .6, 0), at(rb(1.5, 2.3, .12, NEG, .12), 0, 1.75, 0), at(box(1.3, .05, .03, LIMA), 0, 2.28, .07), at(rot('hoja', .92), 0, 1.5, .07), at(rot('Tu CV', .85), 0, 2.56, .07));
     pp(ca, LU.x - 2.35, LU.z + 2.75, .7, { ry: .3 });
     [[1.9, 2.5, '#ffd9a8', .05], [1.75, 3.35, '#cfe0ff', -.1], [2.05, 4.2, '#ffc9d6', .15]].forEach(([x, z, c, ry], i) => pp(muneco({ ropa: c, largo: i === 1, bra: [-1.2, 0], mano: hoja() }), LU.x + x, LU.z + z, .35, { ry: PI + ry }));
   }
@@ -956,7 +1125,7 @@ MUNDO.zona('altura', ctx => {
     for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + rr(-.2, .2), n = nube(rr(1.6, 2.7)), R = rr(23, 30); n.rotation.y = -a + PI / 2; an.add(at(n, Math.cos(a) * R, rr(-3, 3), Math.sin(a) * R)); }
     const anillo = funde(an, false); vivo.add(at(anillo, PICO[0], 50, PICO[1])); vivos.push(t => { anillo.rotation.y = t * .025; });
 
-    /* ---------- la mina de plata ---------- */
+    /* ---------- la mina de plata: Minas Sinchi (ahí trabaja Yorka) ---------- */
     // la bocamina entra al cerro con su marco de madera; rieles, vagonetas, faroles, mineros con casco y una llama cargada
     {
       const X = BOCA.x, Z = BOCA.z - 5.3, Y = BOCA.y - .02, ro = ['#a59fbf', '#8f89a8', '#b9b3cf'], mad = '#9a6a3c', mad2 = '#6b4424', fie = '#5c6470', pl = '#dfe6f0', pl2 = '#c3ccd9', g = new T.Group();
@@ -965,7 +1134,7 @@ MUNDO.zona('altura', ctx => {
       // dos marcos de madera, el techo de tablas y el letrero
       for (const z of [.02, .62]) { for (const sx of [1, -1]) { const p = box(.26, 2.75, .26, mad); p.rotation.z = sx * .05; g.add(at(p, sx * 1.3, 1.37, z)); } g.add(at(box(3.2, .3, .32, mad2), 0, 2.85, z)); }
       for (let i = 0; i < 5; i++) g.add(at(box(.5, .08, .9, i % 2 ? mad : mad2), -1.04 + i * .52, 2.66, .32));
-      g.add(at(box(.1, .5, .1, mad2), -1.1, 3.2, .7), at(box(.1, .5, .1, mad2), 1.1, 3.2, .7), at(rb(3.4, .8, .12, '#3a2a1c', .3), 0, 3.6, .74), at(rot('Mina de plata'), 0, 3.6, .81));
+      g.add(at(box(.1, .5, .1, mad2), -1.25, 3.2, .7), at(box(.1, .5, .1, mad2), 1.25, 3.2, .7), at(rb(3.86, .86, .12, '#3a2a1c', .3), 0, 3.6, .74), at(marca('sinchi', 3.66, .732), 0, 3.6, .805));
       // faroles colgados del marco
       for (const sx of [1, -1]) g.add(at(box(.5, .06, .06, mad2), sx * 1.62, 2.5, .64), at(box(.03, .26, .03, OSC), sx * 1.8, 2.36, .64), at(box(.22, .3, .22, OSC), sx * 1.8, 2.1, .64), at(foco(.14, '#ffd88a', 2.6), sx * 1.8, 2.1, .64));
       // rieles con durmientes y el tope
@@ -1215,7 +1384,7 @@ MUNDO.zona('altura', ctx => {
     }
     // pantallas y rótulos (una malla por textura) y las piezas lisas chicas y medianas (una por tipo de plástico).
     // Lo grande se queda en ctx.est: la isla lo funde y la cámara lo esquiva
-    const sets = new Map(), TEX = [mCinta, mGraf, mRot, mPan];
+    const sets = new Map(), TEX = [mCinta, mGraf, mRot, mPan, mMarca];
     ctx.est.traverse(m => {
       if (!m.isMesh || m.isInstancedMesh) return; const mt = m.material, g = m.geometry; let k;
       if (TEX.includes(mt)) k = mt.uuid;
@@ -1249,10 +1418,14 @@ MUNDO.zona('altura', ctx => {
   ctx.lugar('oficinas', { x: 5, z: -33, d: 36, az: .1, el: .36 });
   ctx.lugar('teleferico', { x: 0, z: -35, d: 58, az: -.55, el: .5 });
   ctx.lugar('illimani', { x: -62, z: -62, d: 112, az: .62, el: .3 });
-  ctx.lugar('mina', { x: -60, z: -55, d: 24, az: .3, el: .42, n: 'La mina', zona: 'La Altura' });
+  ctx.lugar('mina', { x: -60, z: -55, d: 24, az: .3, el: .42, n: 'Minas Sinchi', zona: 'La Altura' });
   ctx.lugar('padel', { x: -15, z: -41.4, d: 15, az: 3.3, el: .6, n: 'La cancha de pádel', zona: 'La Altura' });
   ctx.lugar('cafe', { x: 8.6, z: -25.4, d: 14, az: .2, el: .5, n: 'El café', zona: 'La Altura' });
   ctx.lugar('levelUp', { x: -21.6, z: -30.4, d: 14, az: .1, el: .45, n: 'Level Up', zona: 'La Altura' });
   ctx.lugar('trading', { x: 14.6, z: -44, d: 12, az: 2.7, el: .45, n: 'El rincón del trading', zona: 'La Altura' });
   ctx.lugar('baileys', { x: 6.2, z: -24.4, d: 9, az: .1, el: .5, n: 'Baileys', zona: 'La Altura' });
+  ctx.lugar('bcp', { x: BCP.x, z: BCP.z + 2.4, d: 17, az: .08, el: .3, dy: 2.5, n: 'El BCP', zona: 'La Altura' });
+  ctx.lugar('greenTower', { x: GT.x, z: GT.z, d: 50, az: .42, el: .26, dy: 13, n: 'La Green Tower', zona: 'La Altura' });
+  ctx.lugar('bbv', { x: BBV.x, z: BBV.z + 2.6, d: 15, az: -.1, el: .28, dy: 2.2, n: 'La Bolsa (BBV)', zona: 'La Altura' });
+  ctx.lugar('karaoke', { x: KARA.x + 1.3, z: KARA.z, d: 11, az: 1.75, el: .34, dy: 1.2, n: 'El karaoke', zona: 'La Altura' });
 });

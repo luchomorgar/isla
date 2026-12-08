@@ -114,6 +114,14 @@ const EXPLORA = (() => {
     addEventListener('blur', () => teclas.clear());
     view.addEventListener('dblclick', e => { if (!abierto) return; const p = suelo(e.clientX, e.clientY); if (p) { if (tour) recorrido(false); ir({ x: p[0], z: p[1], d: Math.max(9, v.d * .55) }, .8); } });
     view.addEventListener('pointerdown', () => { if (abierto) { meta = null; if (tour) recorrido(false); } });
+    // en el celular, tocar dos veces seguidas en el mismo sitio lleva la vista ahí (como el doble clic)
+    let toque = null;
+    view.addEventListener('pointerup', e => {
+      if (!abierto || e.pointerType !== 'touch') return; const t = performance.now();
+      if (toque && t - toque.t < 320 && Math.hypot(e.clientX - toque.x, e.clientY - toque.y) < 28) { toque = null; const p = suelo(e.clientX, e.clientY); if (p) { if (tour) recorrido(false); ir({ x: p[0], z: p[1], d: Math.max(9, v.d * .55) }, .8); } }
+      else toque = { t, x: e.clientX, y: e.clientY };
+    });
+    $('#explora .ex-mini').addEventListener('click', () => ocultar(false));   // en el celular no hay tecla H: se toca el aviso
     view.addEventListener('wheel', () => { if (abierto) meta = null; }, { passive: true });
     $('#mapa').addEventListener('click', e => {
       if (!abierto) return; e.stopImmediatePropagation(); const r = e.currentTarget.getBoundingClientRect(), p = HUD.mapaMundo((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);

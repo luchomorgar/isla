@@ -1,44 +1,65 @@
 'use strict';
 /* Minijuego "Lluvia de Monedas".
-   Una plaza de La Altura, la ciudad alta de la isla. Las cabinas del teleférico pasan por arriba y van soltando cosas:
-   monedas (valen 1), bolsas (valen 5 y caen más rápido), macetas (te marean y sueltas 3 monedas) y, dos veces por partida,
-   una piñata dorada que revienta en muchas monedas. Cada cosa avisa dónde va a caer con una marca en el piso.
-   Lo que nadie atrapa se queda unos segundos en el suelo. Un solo botón: un empujón corto; si le das a alguien, tropieza y suelta 2 monedas.
+   Una plaza chica de La Altura, la ciudad alta de la isla. Las cabinas del teleférico pasan por arriba y van soltando cosas:
+   monedas (valen 1), bolsas (valen 5) y macetas (te marean y se te caen 3 monedas). Las macetas caen solas, en ráfagas, en filas
+   que barren la plaza o en cerco alrededor de una bolsa, y cada una avisa con su marca roja en el piso dónde va a caer.
+   Tres veces por partida una cabina se detiene y baja una piñata mexicana de siete picos colgada de una cuerda: se columpia
+   bajito sobre la plaza y se le pega con el botón. Cada tantos golpes se le cae un pico (con una moneda) y al último revienta en
+   monedas y dulces; quien da el golpe final se lleva 3 monedas más.
+   Un solo botón: cerca de la piñata le pegas; lejos, es un empujón: si le das a alguien, le robas una moneda y se le caen dos.
    Dura 45 segundos y los últimos 10 son la "lluvia dorada". Gana quien junte más; si hay empate, quien llegó primero a esa cantidad. */
 (() => {
   const T = THREE, PI = Math.PI, TAU = PI * 2, { clamp, angdif } = MINI;
-  const AX = 10.4, AZ = 5.4, RC = 2.7;                  // hasta dónde llega el centro de un jugador (media plaza) y el radio de las esquinas
+  const AX = 8.4, AZ = 4.4, RC = 2.3;                   // hasta dónde llega el centro de un jugador (media plaza) y el radio de las esquinas
   const BX = AX + .95, BZ = AZ + .95, RB = RC + .95;    // el piso de la plaza, un poco más grande
   const RP = .46, VEL = 6.3, AGIL = 13;                 // radio de un jugador, su velocidad y qué tan pronto la alcanza
   const EMB_V = 15, EMB_T = .2, EMB_CD = 1.8, EMB_R = 1.2;   // empujón: velocidad, cuánto dura, cuánto tarda en recargar y a qué distancia pega
-  const TROPIEZO = .7, MAREO = 1.5;                     // segundos sin control tras un empujón y tras un macetazo
+  const TROPIEZO = .75, MAREO = 1.3;                    // segundos sin control tras un empujón y tras un macetazo
+  const ROBA = 1, TIRA_EMP = 2, TIRA_MAC = 3;           // empujón: le robas 1 y se le caen 2; macetazo: se te caen 3
   const DUR = 45, ORO = 10;                             // segundos de partida; los últimos ORO son la lluvia dorada
   const PASO = 1 / 120;
-  const MONEDA = 0, BOLSA = 1, MACETA = 2, PINATA = 3;
-  const CAE = [{ T: 1.9, g: 6 }, { T: 1.4, g: 10 }, { T: 1.75, g: 7.5 }, { T: 4.4, g: 0 }];   // cuánto tarda en caer cada cosa y con qué gravedad
+  const MONEDA = 0, BOLSA = 1, MACETA = 2;
+  const CAE = [{ T: 1.85, g: 6 }, { T: 1.4, g: 10 }, { T: 1.5, g: 8 }];   // cuánto tarda en caer cada cosa (lo que dura su marca) y con qué gravedad
   const HA = 1.75, RA = .82;                            // una moneda se atrapa en el aire cuando baja de HA y estás a menos de RA
   const RG = .78;                                       // a esta distancia se recoge lo que está en el suelo
   const HM = 1.95, RM = .74;                            // lo mismo para el golpe de una maceta
-  const VIDA = [5.2, 4.2];                              // segundos que aguantan en el suelo una moneda y una bolsa
-  const XP = 13.4, XW = 26, NCAB = 8;                   // dónde están los pilones, hasta dónde llega el recorrido y cuántas cabinas lleva cada cable
-  const LIN = [{ z: -5.3, y: 7.5, s: 1, v: 2.2 }, { z: -2.6, y: 6.9, s: -1, v: 2.6 }];   // los dos cables: dónde pasan, a qué altura, hacia dónde y qué tan rápido
+  const VIDA = [5, 4];                                  // segundos que aguantan en el suelo una moneda y una bolsa
+  const XP = BX + 2.05, XW = 26, NCAB = 8;              // dónde están los pilones, hasta dónde llega el recorrido y cuántas cabinas lleva cada cable
+  const LIN = [{ z: -4.55, y: 7.6, s: 1, v: 2.2 }, { z: -.7, y: 8.6, s: -1, v: 2.6 }];   // los dos cables: dónde pasan, a qué altura, hacia dónde y qué tan rápido
   const FN = [0, 0, .66, .84, 1];                       // con menos jugadores cae menos
+  // La piñata cuelga de una cabina del cable de adelante (PL). BAJA = segundos que tarda en bajar; PIN_Y = altura de su centro;
+  // ALC = a qué distancia (en el piso) se le alcanza a pegar; ALC2 = de un poco más lejos, el golpe da un pasito hacia ella;
+  // GOL_CD = cada cuánto se puede pegar; IMP = cuánto la mueve un golpe; BONO = premio del golpe final; PIN_MAX = si nadie la rompe, revienta sola.
+  const PL = 1, BAJA = 1.1, PIN_Y = 3.7, PIN_R = .5, ALC = 1.5, ALC2 = 1, GOL_CD = .45, GOL_T = .3, IMP = 2.3, BONO = 3, PIN_MAX = 16;
+  const PIN_G = [0, 0, 14, 19, 24], PIN_M = [0, 0, 10, 12, 14];   // golpes que aguanta y monedas que suelta al reventar, según cuántos juegan
   // Máquinas: fácil, normal y difícil. react = cada cuánto deciden; punt = cuánto fallan el punto al que van; var = qué tan mal comparan lo que hay;
   // torpe = a veces van por cualquier cosa; pausa = a veces se quedan pensando; calc = saben si llegan a tiempo; mira = toman en cuenta a los rivales;
-  // ojo = cuántas macetas ven; antes = con cuánta anticipación se quitan; emb = ganas de empujar; calma = segundos que dejan pasar entre un empujón y otro;
-  // botin = monedas que debe traer el rival; salto = usan el empujón para ganar una bolsa.
+  // ojo = cuántas macetas ven; antes = con cuánta anticipación las toman en cuenta; emb = ganas de empujar a quien trae monedas; calma = segundos entre un
+  // empujón y otro; botin = monedas que debe traer el rival; desvia = empujan a quien les va a ganar una bolsa; salto = usan el empujón para llegar antes;
+  // pinV = ganas de ir a la piñata; ritmo = cada cuánto le pegan; alc = qué tan lejos creen que la alcanzan.
   const NIV = [
-    { react: .42, punt: .7, var: .9, torpe: .2, pausa: .16, calc: 0, mira: 0, ojo: .35, antes: .45, emb: .08, calma: 9, botin: 3, salto: 0 },
-    { react: .24, punt: .28, var: .3, torpe: .05, pausa: .03, calc: 1, mira: .6, ojo: .8, antes: .85, emb: .25, calma: 6.5, botin: 5, salto: .35 },
-    { react: .12, punt: .06, var: .08, torpe: 0, pausa: 0, calc: 1, mira: 1, ojo: .98, antes: 1.15, emb: .5, calma: 4.2, botin: 4, salto: .9 }
+    { react: .3, punt: .5, var: .8, torpe: .12, pausa: .1, calc: 1, mira: .3, ojo: .55, antes: .75, emb: .1, calma: 8, botin: 3, desvia: 0, salto: 0, pinV: .8, ritmo: .85, alc: .35 },
+    { react: .24, punt: .3, var: .35, torpe: .05, pausa: .03, calc: 1, mira: .6, ojo: .82, antes: 1.05, emb: .25, calma: 5.5, botin: 4, desvia: .18, salto: .3, pinV: 1, ritmo: .62, alc: 0 },
+    { react: .2, punt: .16, var: .18, torpe: 0, pausa: 0, calc: 1, mira: .8, ojo: .93, antes: 1.3, emb: .4, calma: 4.5, botin: 3, desvia: .35, salto: .6, pinV: 1.1, ritmo: .52, alc: -.05 }
   ];
   const yCable = (L, x) => { const a = Math.abs(x); return a <= XP ? L.y - .42 * (1 - a * a / (XP * XP)) : L.y - (a - XP) * .16; };
 
+  // el dibujito de la piñata para la tarjeta de inicio: estrella de siete picos con sus borlas
+  const svgPin = (() => {
+    const cs = ['#ff4fa3', '#ffd23f', '#3b9cf2', '#36c46b', '#ff8a2e', '#9b5de5', '#3b9cf2'], f = v => v.toFixed(1);
+    let s = '<svg viewBox="0 0 40 40"><path d="M20 .5V9" stroke="#a07a52" stroke-width="1.8" stroke-linecap="round"/>';
+    for (let i = 0; i < 7; i++) {
+      const a = PI + i * TAU / 7, tip = [20 + Math.sin(a) * 17.5, 21.5 - Math.cos(a) * 17.5], b1 = [20 + Math.sin(a - .42) * 6, 21.5 - Math.cos(a - .42) * 6], b2 = [20 + Math.sin(a + .42) * 6, 21.5 - Math.cos(a + .42) * 6];
+      s += `<path d="M${f(b1[0])} ${f(b1[1])}L${f(tip[0])} ${f(tip[1])}L${f(b2[0])} ${f(b2[1])}z" fill="${cs[i]}" stroke="#43342c" stroke-width="1.3" stroke-linejoin="round"/>`;
+      s += `<circle cx="${f(tip[0])}" cy="${f(tip[1])}" r="1.9" fill="${cs[(i + 3) % 7]}" stroke="#43342c" stroke-width="1"/>`;
+    }
+    return s + '<circle cx="20" cy="21.5" r="7.6" fill="#ff4fa3" stroke="#43342c" stroke-width="1.3"/><path d="M13.3 19.2h13.4M12.6 23.6h14.8" stroke="#ffd23f" stroke-width="2.4"/></svg>';
+  })();
   const SVG = {
     moneda: '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="#ffc93d" stroke="#b77700" stroke-width="3"/><circle cx="20" cy="20" r="9.5" fill="none" stroke="#fff3b0" stroke-width="2.6"/></svg>',
     bolsa: '<svg viewBox="0 0 40 40"><path d="M14 8l3 6h6l3-6c-4 2-8 2-12 0z" fill="#e0b074" stroke="#8a5a2b" stroke-width="2.5" stroke-linejoin="round"/><path d="M13 15c-6 6-8 12-6 17 1 3 4 4 13 4s12-1 13-4c2-5 0-11-6-17z" fill="#e0b074" stroke="#8a5a2b" stroke-width="2.5"/><rect x="12.5" y="12.5" width="15" height="4.5" rx="2.2" fill="#d94a3a"/><circle cx="20" cy="26.5" r="5.6" fill="#ffc93d" stroke="#b77700" stroke-width="2"/></svg>',
     maceta: '<svg viewBox="0 0 40 40"><path d="M20 17V9" stroke="#2f9159" stroke-width="3" stroke-linecap="round"/><ellipse cx="14.5" cy="12.5" rx="4.4" ry="2.4" fill="#3fae5a" transform="rotate(25 14.5 12.5)"/><ellipse cx="25.5" cy="12.5" rx="4.4" ry="2.4" fill="#3fae5a" transform="rotate(-25 25.5 12.5)"/><circle cx="20" cy="7" r="4.6" fill="#ff6fa5"/><path d="M11.5 21h17l-2.6 14.5H14.1z" fill="#d2693c" stroke="#8f3f1f" stroke-width="2.5" stroke-linejoin="round"/><rect x="9" y="16.5" width="22" height="6" rx="2.5" fill="#e58555" stroke="#8f3f1f" stroke-width="2.5"/></svg>',
-    estrella: '<svg viewBox="0 0 40 40"><path d="M20 3.5l5 10.3 11.4 1.5-8.4 7.9 2.2 11.3L20 29l-10.2 5.5L12 23.2l-8.4-7.9L15 13.8z" fill="#ffc93d" stroke="#b77700" stroke-width="2.6" stroke-linejoin="round"/><circle cx="20" cy="20" r="3.4" fill="#fff3b0"/></svg>',
+    pinata: svgPin,
     corona: '<svg viewBox="0 0 26 20"><path d="M3 17L1.6 5.5l6.4 4.6L13 2l5 8.1 6.4-4.6L23 17z" fill="#ffc93d" stroke="#b77700" stroke-width="2" stroke-linejoin="round"/></svg>',
     reloj: '<svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="8" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M12 9.3v4.2l2.8 1.8M9.4 2.6h5.2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
   };
@@ -67,7 +88,15 @@
 .ll-brillo.ll-on { opacity: 1; animation: ll-brilla .8s ease-in-out infinite alternate; }
 .ll-cartel { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); font: 600 clamp(52px, 14vh, 124px)/1 Fredoka, Nunito, sans-serif; color: #ffd23f; -webkit-text-stroke: 10px #43342c; paint-order: stroke fill; text-shadow: 0 9px 0 rgba(67, 52, 44, .3); white-space: nowrap; animation: ll-cartel 1.9s cubic-bezier(.2, 1.4, .4, 1) both; }
 .ll-cartel.ll-blanco { color: #fff; }
-.ll-ley { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 auto 14px; max-width: 610px; }
+.ll-dale { position: absolute; left: 50%; top: max(122px, 16%); transform: translateX(-50%); display: flex; gap: .3em; font: 600 clamp(34px, 7.2vh, 62px)/1 Fredoka, Nunito, sans-serif; white-space: nowrap; pointer-events: none; animation: ll-dale .5s cubic-bezier(.2, 1.6, .4, 1) both; }
+.ll-pinon .mn-nom:not(.ll-yo) { opacity: .5; }
+.ll-dale b { display: block; -webkit-text-stroke: 8px #43342c; paint-order: stroke fill; text-shadow: 0 6px 0 rgba(67, 52, 44, .3); animation: ll-brinca .76s ease-in-out infinite; }
+.ll-dale b:nth-child(1) { color: #ff4fa3; }
+.ll-dale b:nth-child(2) { color: #ffd23f; animation-delay: .13s; }
+.ll-dale b:nth-child(3) { color: #43c1ff; animation-delay: .26s; }
+.ll-dale.ll-pum { animation: ll-pum .24s cubic-bezier(.2, 1.6, .4, 1); }
+.ll-dale.ll-fuera { animation: ll-fuera .32s ease-in forwards; }
+.ll-ley { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 auto 14px; max-width: 640px; }
 .ll-ley div { display: grid; justify-items: center; align-content: start; gap: 1px; background: #fff; border-radius: 16px; padding: 8px 6px 8px; box-shadow: 0 3px 0 var(--borde); }
 .ll-ley svg { display: block; width: 42px; height: 42px; }
 .ll-ley b { font-size: 15.5px; line-height: 1.15; }
@@ -79,18 +108,22 @@
 @keyframes ll-late { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.09); } }
 @keyframes ll-brilla { from { box-shadow: inset 0 0 90px 20px rgba(255, 190, 40, .4); } to { box-shadow: inset 0 0 130px 40px rgba(255, 200, 60, .6); } }
 @keyframes ll-cartel { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.3) rotate(-6deg); } 16% { opacity: 1; transform: translate(-50%, -50%) scale(1.1) rotate(2deg); } 26% { transform: translate(-50%, -50%) scale(1) rotate(-1deg); } 78% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-1deg); } 100% { opacity: 0; transform: translate(-50%, -64%) scale(.92); } }
+@keyframes ll-dale { from { opacity: 0; transform: translateX(-50%) scale(.35) rotate(-7deg); } }
+@keyframes ll-pum { 0% { transform: translateX(-50%) scale(1.17) rotate(-2.5deg); } 100% { transform: translateX(-50%) scale(1); } }
+@keyframes ll-brinca { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-7px) rotate(3deg); } }
+@keyframes ll-fuera { to { opacity: 0; transform: translateX(-50%) scale(1.3); } }
 @media (max-width: 900px) { .ll-j > b { display: none; } .ll-j { padding-right: 13px; } .ll-hud, .ll-lado { gap: 6px; } .ll-cd { left: 14px; right: 14px; } }
 @media (max-width: 620px) { .ll-num { font-size: 22px; } .ll-mon svg { width: 19px; height: 19px; } .ll-reloj { font-size: 24px; min-width: 80px; padding: 6px 13px 8px 10px; } .ll-reloj svg { width: 20px; height: 20px; } .ll-pto { width: 15px; height: 15px; } .ll-j { padding: 5px 10px 10px 8px; gap: 5px; } }
-@media (max-height: 520px) { .ll-hud { top: max(6px, env(safe-area-inset-top, 0px)); } .ll-j { padding: 4px 12px 9px 8px; } .ll-j > b { font-size: 14px; } .ll-num { font-size: 22px; } .ll-mon svg { width: 19px; height: 19px; } .ll-pto { width: 14px; height: 14px; } .ll-cd { left: 30px; bottom: 4px; height: 3px; } .ll-reloj { font-size: 24px; min-width: 82px; padding: 5px 14px 7px 10px; } .ll-reloj svg { width: 20px; height: 20px; } .ll-ley { gap: 6px; margin-bottom: 8px; max-width: none; } .ll-ley div { grid-template-columns: auto 1fr; justify-items: start; align-items: center; column-gap: 8px; padding: 4px 8px; border-radius: 12px; text-align: left; } .ll-ley svg { width: 28px; height: 28px; grid-row: 1 / 3; } .ll-ley b { font-size: 13.5px; } .ll-ley span { font-size: 11.5px; } .ll-raiz .mn-aviso { top: 56px; } }
-@media (max-aspect-ratio: 5/4) { .ll-hud { flex-wrap: wrap; justify-content: center; width: calc(100% - 16px); row-gap: 7px; } .ll-reloj { order: -1; } .ll-lado { flex: 1 1 40%; justify-content: center; } .ll-lado:first-child { order: 1; justify-content: flex-end; } .ll-lado:last-child { order: 2; justify-content: flex-start; } .ll-reloj { margin: 0 30%; } .ll-ley { grid-template-columns: repeat(2, 1fr); } .ll-raiz .mn-aviso { top: 118px; } }
-@media (prefers-reduced-motion: reduce) { .ll-hud, .ll-reloj.ll-oro, .ll-brillo.ll-on { animation: none; } }
+@media (max-height: 520px) { .ll-hud { top: max(6px, env(safe-area-inset-top, 0px)); } .ll-j { padding: 4px 12px 9px 8px; } .ll-j > b { font-size: 14px; } .ll-num { font-size: 22px; } .ll-mon svg { width: 19px; height: 19px; } .ll-pto { width: 14px; height: 14px; } .ll-cd { left: 30px; bottom: 4px; height: 3px; } .ll-reloj { font-size: 24px; min-width: 82px; padding: 5px 14px 7px 10px; } .ll-reloj svg { width: 20px; height: 20px; } .ll-ley { gap: 6px; margin-bottom: 8px; max-width: none; } .ll-ley div { grid-template-columns: auto 1fr; justify-items: start; align-items: center; column-gap: 8px; padding: 4px 8px; border-radius: 12px; text-align: left; } .ll-ley svg { width: 28px; height: 28px; grid-row: 1 / 3; } .ll-ley b { font-size: 13.5px; } .ll-ley span { font-size: 11.5px; } .ll-raiz .mn-aviso { top: 56px; } .ll-dale { top: auto; bottom: max(12px, env(safe-area-inset-bottom, 0px)); font-size: 30px; } .ll-dale b { -webkit-text-stroke: 6px #43342c; text-shadow: 0 4px 0 rgba(67, 52, 44, .3); } }
+@media (max-aspect-ratio: 5/4) { .ll-hud { flex-wrap: wrap; justify-content: center; width: calc(100% - 16px); row-gap: 7px; } .ll-reloj { order: -1; } .ll-lado { flex: 1 1 40%; justify-content: center; } .ll-lado:first-child { order: 1; justify-content: flex-end; } .ll-lado:last-child { order: 2; justify-content: flex-start; } .ll-reloj { margin: 0 30%; } .ll-ley { grid-template-columns: repeat(2, 1fr); } .ll-raiz .mn-aviso { top: 118px; } .ll-dale { top: 170px; font-size: 30px; } }
+@media (prefers-reduced-motion: reduce) { .ll-hud, .ll-reloj.ll-oro, .ll-brillo.ll-on, .ll-dale, .ll-dale b { animation: none; } }
 `;
   let hoja = null, usos = 0;   // la hoja de estilos es una sola aunque se abra el juego varias veces
 
-  MINI.registra({ id: 'lluvia', n: 'Lluvia de Monedas', d: 'Las cabinas del teleférico sueltan monedas. Atrapa más que nadie y no te pongas debajo de las macetas.', crea });
+  MINI.registra({ id: 'lluvia', n: 'Lluvia de Monedas', d: 'Las cabinas del teleférico sueltan monedas y una piñata. Atrapa más que nadie, pégale a la piñata y esquiva las macetas.', crea });
 
   function crea(X) {
-    const jug = X.jug, n = jug.length, pr = X.prueba, fN = FN[clamp(n, 2, 4)], NPIN = [0, 0, 10, 12, 14][clamp(n, 2, 4)];
+    const jug = X.jug, n = jug.length, pr = X.prueba, nk = clamp(n, 2, 4), fN = FN[nk];
     const esc = new T.Scene(), cam = new T.PerspectiveCamera(38, 16 / 9, .5, 640), Q = { x: 0, z: 0 };
 
     /* ---------- la plaza: un rectángulo de esquinas redondas ---------- */
@@ -100,36 +133,49 @@
       if (d > r) { Q.x = cx + dx / d * r; Q.z = cz + dz / d * r; } else { Q.x = x; Q.z = z; }
       return Q;
     }
+    // media anchura de la plaza a la altura z (en las esquinas se angosta)
+    const mediaX = (z, m = 0) => { const dz = Math.abs(z) - (AZ - RC); return dz <= 0 ? AX - m : AX - RC + Math.sqrt(Math.max(0, (RC - m) * (RC - m) - dz * dz)); };
 
     /* ---------- jugadores: cada quien empieza en un lugar al azar, para que ningún asiento salga favorecido ---------- */
-    const SL = n === 2 ? [[-4.2, .4], [4.2, .4]] : n === 3 ? [[-5, 1.7], [5, 1.7], [0, -2.2]] : [[-5.8, -1.7], [5.8, -1.7], [-2.5, 2.3], [2.5, 2.3]];
+    const SL = n === 2 ? [[-3.3, .5], [3.3, .5]] : n === 3 ? [[-4, 1.4], [4, 1.4], [0, -1.7]] : [[-4.6, -1.4], [4.6, -1.4], [-1.9, 1.9], [1.9, 1.9]];
     const turno = jug.map((_, i) => i); for (let i = n - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)), a = turno[i]; turno[i] = turno[k]; turno[k] = a; }
     const P = jug.map((j, i) => {
-      const s = SL[turno[i]] || [Math.sin(i / n * TAU) * 5, Math.cos(i / n * TAU) * 2.6];
+      const s = SL[turno[i]] || [Math.sin(i / n * TAU) * 4, Math.cos(i / n * TAU) * 2];
       return {
         j, i, x: s[0], z: s[1], vx: 0, vz: 0, mira: 0, mon: 0, tMon: 0, des: Math.random(), cd: 0, emb: 0, ex: 0, ez: 1, obj: null, atur: 0, tAt: 0, inv: 0, racha: 0, tRacha: 0,
+        cdG: 0, gol: 0, lun: 0, lx: 0, lz: 0, golP: false,
         hum: j.humano, niv: j.niv == null ? X.nivel : clamp(j.niv | 0, 0, 2), ctl: { x: 0, z: 0, emb: false, pide: 0, ex: 0, ez: 0 },
-        ia: { t: Math.random() * .3, oid: 0, px: s[0], pz: s[1], ex: 0, ez: 0, quieto: 0, cx: s[0], cz: s[1], tCasa: 0, tEmb: 2 + Math.random() * 4 },
-        e: { aire: 0, suelo: 0, mac: 0, emp: 0, rec: 0, per: 0, emb: 0 }     // cuentas para las pruebas
+        ia: { t: Math.random() * .3, oid: 0, px: s[0], pz: s[1], ex: 0, ez: 0, quieto: 0, cx: s[0], cz: s[1], tCasa: 0, tEmb: 2 + Math.random() * 3, tGol: 0, pin: false },
+        e: { aire: 0, suelo: 0, mac: 0, emp: 0, rec: 0, per: 0, emb: 0, rob: 0, gol: 0, fin: 0 }     // cuentas para las pruebas
       };
     });
 
     let fase = pr || X.demo ? 'juego' : 'intro', t = 0, tv = 0, acum = 0, tRem = 0, hecho = false, orden = null, ganador = null, finOk, V = null, podioYa = false, oro = false, pausa = false;
-    let rec = Math.random() * 40, velCab = 1, tSig = 1.1, nid = 0, pinatas = 0, rot = 0;
-    const fin = new Promise(r => { finOk = r; }), IT = [], libres = [], pend = [], TPIN = [15 + Math.random() * 4, DUR - ORO + 1.2 + Math.random() * 1.5];
+    let tSig = 1, tMac = 2.4, nid = 0, rot = 0, kPin = 0, kPat = 0;
+    const rec = [Math.random() * 40, Math.random() * 40], vl = [1, 1];     // cuánto ha avanzado cada cable y a qué velocidad va (1 = normal)
+    const fin = new Promise(r => { finOk = r; }), IT = [], libres = [], pend = [], ra = (a, b) => a + (b - a) * Math.random();
+    // el guion de la partida: cuándo baja cada piñata y cuándo viene cada racha de macetas (si toca con piñata, espera a que reviente)
+    const PINT = [ra(7.4, 8.6), ra(17.4, 18.8), ra(27, 28.2)];      // la última revienta antes de la lluvia dorada
+    const PAT = [[ra(3.8, 4.8), 'fila'], [ra(13.4, 14.6), 'rafaga'], [ra(15.6, 16.4), 'cerco'], [ra(24.2, 25.4), 'fila2'], [ra(33.6, 34.6), 'rafaga'], [ra(37.6, 38.8), 'fila'], [ra(41, 42), 'cerco']];
+    const pin = { est: 0, cab: null, x: 0, y: PIN_Y, z: LIN[PL].z, ox: 0, oz: 0, vx: 0, vz: 0, L: 2, t: 0, gol: 0, nec: PIN_G[nk], picos: 0, ult: -1, num: 0, roto: false };
+    const pinViva = () => pin.est === 1 || pin.est === 2;
 
     /* ---------- cabinas ---------- */
     const CAB = [];
     LIN.forEach((L, l) => { for (let k = 0; k < NCAB; k++) CAB.push({ l, u0: k * (XW * 2 / NCAB) + l * 2.9, x: 0, y: 0, cd: 0, gol: 0, col: (k * 3 + l * 2) % 7 }); });
     function cabinas(h) {
-      velCab += ((oro && fase === 'juego' ? 1.65 : 1) - velCab) * Math.min(1, h * 1.5); rec += velCab * h;
-      for (const c of CAB) { const L = LIN[c.l], u = (c.u0 + L.s * L.v * rec) % (XW * 2); c.x = (u < 0 ? u + XW * 2 : u) - XW; c.y = yCable(L, c.x); if (c.cd > 0) c.cd -= h; }
+      for (let l = 0; l < 2; l++) {
+        let m = oro && fase === 'juego' ? 1.65 : 1;
+        if (l === PL && pinViva()) m = Math.abs(pin.cab.x) > AX - 1.8 ? 0 : .12;   // la cabina de la piñata casi se detiene sobre la plaza
+        vl[l] += (m - vl[l]) * Math.min(1, h * 2.2); rec[l] += vl[l] * h;
+      }
+      for (const c of CAB) { const L = LIN[c.l], u = (c.u0 + L.s * L.v * rec[c.l]) % (XW * 2); c.x = (u < 0 ? u + XW * 2 : u) - XW; c.y = yCable(L, c.x); if (c.cd > 0) c.cd -= h; }
     }
     cabinas(0);
     // la cabina que mejor le queda a un punto de la plaza
     function cabina(tx, tz) {
       let m = null, mc = 1e9;
-      for (const c of CAB) { if (Math.abs(c.x) > 12.4) continue; const k = Math.abs(c.x - tx) + Math.abs(LIN[c.l].z - tz) * .7 + (c.cd > 0 ? 4 : 0); if (k < mc) { mc = k; m = c; } }
+      for (const c of CAB) { if (Math.abs(c.x) > XP - 1 || c.cd > 9) continue; const k = Math.abs(c.x - tx) + Math.abs(LIN[c.l].z - tz) * .7 + (c.cd > 0 ? 4 : 0); if (k < mc) { mc = k; m = c; } }
       return m || CAB[0];
     }
 
@@ -178,25 +224,70 @@
       if (!m) return false;
       const a = Math.random() * TAU, rr = Math.random() * .3; mete(m.x + Math.sin(a) * rr, m.z + Math.cos(a) * rr, .2); return true;
     }
+    // monedas y bolsas
     function evento() {
-      const r = Math.random(), pm = oro ? .19 : .24, pb = oro ? .13 : .1, pf = oro ? .17 : .13;
-      if (r < pm) {   // maceta: sobre una moneda, a donde va alguien o a cualquier lado
-        const q = P[Math.floor(Math.random() * n)], k = Math.random();
-        if (k < .4 && trampa()) { /* ya quedó el punto */ }
-        else if (k < .8 && q.inv <= 0) { const a = Math.random() * TAU, rr = Math.sqrt(Math.random()) * .9, kk = CAE[MACETA].T * .4; mete(q.x + q.vx * kk + Math.sin(a) * rr, q.z + q.vz * kk + Math.cos(a) * rr, .2); }
-        else punto(.4);
-        suelta(MACETA, Q.x, Q.z);
-      } else if (r < pm + pb) { punto(.7); suelta(BOLSA, Q.x, Q.z); }
-      else if (r < pm + pb + pf) {   // una fila de monedas, como si la cabina las fuera dejando caer al pasar
+      const r = Math.random(), pb = oro ? .15 : .12, pf = oro ? .18 : .15;
+      if (r < pb) { punto(.7); suelta(BOLSA, Q.x, Q.z); }
+      else if (r < pb + pf) {   // una fila de monedas, como si la cabina las fuera dejando caer al pasar
         punto(1); const x0 = clamp(Q.x, -AX + 2.4, AX - 2.4), z0 = clamp(Q.z, -AZ + 1.1, AZ - 1.1), s = Math.random() < .5 ? 1 : -1;
-        for (let i = 0; i < 3; i++) pend.push({ tt: t + i * .17, x: x0 + (i - 1) * 1.15 * s, z: z0 + (Math.random() - .5) * .3 });
+        for (let i = 0; i < 3; i++) pend.push({ tt: t + i * .17, tipo: MONEDA, x: x0 + (i - 1) * 1.15 * s, z: z0 + (Math.random() - .5) * .3, T: 0 });
       } else { punto(.5); suelta(MONEDA, Q.x, Q.z); }
     }
+    // quien va ganando (si hay empate, uno de ellos al azar: así ningún lugar sale perjudicado)
+    function puntero() { let m = null, c = 0; for (const q of P) { if (!m || q.mon > m.mon) { m = q; c = 1; } else if (q.mon === m.mon && Math.random() * ++c < 1) m = q; } return m; }
+    // una maceta suelta: a donde va alguien (a quien va ganando le tocan más), sobre una moneda o a cualquier lado
+    function maceta() {
+      const k = Math.random();
+      if (k < .28 && trampa()) { /* ya quedó el punto */ }
+      else if (k < .86) {
+        let q = P[Math.floor(Math.random() * n)];
+        if (Math.random() < .3) q = puntero();
+        if (q.inv > .3) punto(.4); else { const a = Math.random() * TAU, rr = Math.sqrt(Math.random()) * .85, kk = CAE[MACETA].T * .42; mete(q.x + q.vx * kk + Math.sin(a) * rr, q.z + q.vz * kk + Math.cos(a) * rr, .2); }
+      } else punto(.4);
+      suelta(MACETA, Q.x, Q.z);
+    }
+    // Rachas de macetas. fila: una hilera que cruza la plaza (van cayendo una tras otra, como si la cabina las fuera soltando al pasar);
+    // fila2: dos hileras, una de ida y otra de vuelta; rafaga: varias juntas donde está la bola; cerco: una bolsa con macetas alrededor y una en medio que cae al último.
+    function fila(z0, dir, desde, T0) {
+      const hw = mediaX(z0, .35), k = Math.max(4, Math.round(hw * 2 / 1.42) + 1), pa = hw * 2 / (k - 1);
+      for (let i = 0; i < k; i++) pend.push({ tt: t + desde + i * .085, tipo: MACETA, x: dir * (-hw + i * pa), z: z0 + (Math.random() - .5) * .16, T: T0 });
+    }
+    function patron(tipo) {
+      const s = Math.random() < .5 ? 1 : -1;
+      if (tipo === 'fila' || tipo === 'fila2') {
+        // la primera hilera pasa cerca de alguien, para que de veras haya que moverse
+        const q = P[Math.floor(Math.random() * n)], z1 = clamp(q.z + (Math.random() - .5) * 1.4, -AZ + .9, AZ - .9);
+        fila(z1, s, 0, 1.6);
+        if (tipo === 'fila2') { const z2 = clamp(z1 + (z1 > 0 ? -1 : 1) * ra(3.1, 4.2), -AZ + .6, AZ - .6); fila(z2, -s, .7, 1.6); }
+      } else if (tipo === 'rafaga') {
+        // donde hay más gente (o sobre quien va ganando)
+        let cx = 0, cz = 0; const lid = puntero(); for (const p of P) { cx += p.x / n; cz += p.z / n; }
+        if (Math.random() < .5) { cx = lid.x; cz = lid.z; }
+        const pts = [];
+        for (let k = 0; k < 40 && pts.length < 6; k++) {
+          const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * 2.7; mete(cx + Math.sin(a) * r, cz + Math.cos(a) * r, .3);
+          if (pts.every(q => Math.hypot(q[0] - Q.x, q[1] - Q.z) > 1.3)) pts.push([Q.x, Q.z]);
+        }
+        pts.forEach((q, i) => pend.push({ tt: t + i * .13, tipo: MACETA, x: q[0], z: q[1], T: 1.45 }));
+      } else if (tipo === 'cerco') {
+        punto(2.3); const bx = clamp(Q.x, -AX + 2.3, AX - 2.3), bz = clamp(Q.z, -AZ + 2, AZ - 2), a0 = Math.random() * TAU;
+        suelta(BOLSA, bx, bz);
+        for (let i = 0; i < 6; i++) { const a = a0 + i / 6 * TAU; pend.push({ tt: t + .45 + i * .04, tipo: MACETA, x: bx + Math.sin(a) * 1.3, z: bz + Math.cos(a) * 1.3, T: 1.55 }); }
+        pend.push({ tt: t + 1.05, tipo: MACETA, x: bx, z: bz, T: 1.6 });
+      }
+      if (V) V.patron(tipo);
+    }
     function lluvia(h) {
-      if (pinatas < 2 && t >= TPIN[pinatas]) { pinatas++; const x = (Math.random() * 2 - 1) * (AX - 4), z = (Math.random() * 2 - 1) * (AZ - 2.4); suelta(PINATA, x, z); }
-      for (let k = pend.length - 1; k >= 0; k--) if (t >= pend[k].tt) { const q = pend[k]; pend.splice(k, 1); suelta(MONEDA, q.x, q.z); }
-      tSig -= h;
-      while (tSig <= 0) { evento(); tSig += (oro ? .2 : .6 - .17 * Math.min(1, t / 12)) / fN * (.72 + Math.random() * .56); }
+      const viva = pinViva();
+      if (kPin < PINT.length && !pin.est && t >= PINT[kPin]) { kPin++; armaPin(); }
+      if (kPat < PAT.length && t >= PAT[kPat][0]) {
+        if (viva || pin.est === 3) PAT[kPat][0] = t + .7;    // con la piñata, las rachas esperan
+        else { patron(PAT[kPat][1]); kPat++; if (kPat < PAT.length) PAT[kPat][0] = Math.max(PAT[kPat][0], t + 2.6); }
+      }
+      for (let k = pend.length - 1; k >= 0; k--) if (t >= pend[k].tt) { const q = pend[k]; pend.splice(k, 1); mete(q.x, q.z, .1); suelta(q.tipo, Q.x, Q.z, q.T); }
+      tSig -= h * (viva ? .6 : 1);
+      while (tSig <= 0) { evento(); tSig += (oro ? .21 : .55 - .12 * Math.min(1, t / 12)) / fN * (.72 + Math.random() * .56); }
+      if (t > 1.5) { tMac -= h * (viva ? .5 : 1); while (tMac <= 0) { maceta(); tMac += (t < 7 ? 2.2 : oro ? 1.3 : 1.45) / fN * (.75 + Math.random() * .5); } }
     }
 
     // el jugador más cercano que puede agarrar algo en ese punto
@@ -209,19 +300,68 @@
       const v = it.tipo === BOLSA ? 5 : 1; p.mon += v; p.tMon = t; p.racha = p.tRacha > 0 ? p.racha + 1 : 1; p.tRacha = 1.5; p.e[aire ? 'aire' : 'suelo'] += v;
       if (V) V.cobra(p, it, v, aire);
     }
-    function tira(p, k, dx, dz) {
+    function tira(p, k, r0, r1) {
       k = Math.min(k, p.mon); if (!k) return 0;
-      p.mon -= k; p.tMon = t; p.e.per += k; riega(k, p.x, 1.3, p.z, dx, dz, 1.7, 3, p.i); return k;
+      p.mon -= k; p.tMon = t; p.e.per += k; riega(k, p.x, 1.3, p.z, 0, 0, r0, r1, p.i); return k;
     }
     function macetazo(p, it) {
-      p.atur = MAREO; p.tAt = 2; p.inv = MAREO + .9; p.vx = p.vz = 0; p.emb = 0; p.racha = 0; p.e.mac++;
-      const k = tira(p, 3, 0, 0); if (V) V.macetazo(p, it, k);
+      p.atur = MAREO; p.tAt = 2; p.inv = MAREO + .9; p.vx = p.vz = 0; p.emb = 0; p.lun = 0; p.racha = 0; p.e.mac++;
+      const k = tira(p, TIRA_MAC, 1, 2.3); if (V) V.macetazo(p, it, k);
     }
+    // A empuja a B: B tropieza, A le roba una moneda y a B se le caen otras dos cerca (las puede agarrar cualquiera menos B)
     function empujon(A, B, nx, nz) {
-      B.atur = TROPIEZO; B.tAt = 1; B.inv = TROPIEZO + 1; B.vx = nx * 9; B.vz = nz * 9; B.emb = 0; B.racha = 0; A.emb = 0; if (A.atur <= 0) { A.vx *= .25; A.vz *= .25; } A.e.emp++; B.e.rec++;
-      const k = tira(B, 2, nx, nz); if (V) V.empujon(A, B, k, nx, nz);
+      B.atur = TROPIEZO; B.tAt = 1; B.inv = TROPIEZO + 1; B.vx = nx * 9; B.vz = nz * 9; B.emb = 0; B.lun = 0; B.racha = 0; A.emb = 0; if (A.atur <= 0) { A.vx *= .25; A.vz *= .25; } A.e.emp++; B.e.rec++;
+      const rob = Math.min(ROBA, B.mon); if (rob) { B.mon -= rob; B.e.per += rob; B.tMon = t; A.mon += rob; A.tMon = t; A.e.rob += rob; }
+      const k = tira(B, TIRA_EMP, .9, 1.9); if (V) V.empujon(A, B, k, rob, nx, nz);
     }
-    function revienta(it, x, z, y) { riega(NPIN, x, Math.max(.8, y + .6), z, 0, 0, 1.4, 4.3, -1); if (V) V.revienta(it, x, z, y); }
+
+    /* ---------- la piñata ---------- */
+    function armaPin() {
+      const L = LIN[PL], xo = clamp(ra(-2.6, 2.6) - L.s * .6, -AX + 2.4, AX - 2.4); let m = null, md = 1e9;
+      for (const c of CAB) if (c.l === PL) { const d = Math.abs(c.x + L.s * 1.1 - xo); if (d < md) { md = d; m = c; } }
+      pin.est = 1; pin.cab = m; pin.t = 0; pin.gol = 0; pin.picos = 0; pin.ult = -1; pin.num++; pin.roto = false; m.cd = 99;
+      pin.L = Math.max(1.5, yCable(L, m.x) - 2.3 - PIN_Y - PIN_R);
+      const a = Math.random() * TAU; pin.ox = pin.oz = 0; pin.vx = Math.sin(a) * 1.3; pin.vz = Math.cos(a) * 1.3; pin.x = m.x; pin.z = L.z; pin.y = PIN_Y;
+      if (V) V.pinSale();
+    }
+    // se columpia como un péndulo colgado de su cabina
+    function pinata(h, jg) {
+      pin.t += h; const c = pin.cab;
+      if (pin.est === 3) { if (pin.t > 1.5) { pin.est = 0; c.cd = 0; } return; }
+      if (pin.est === 1 && pin.t >= BAJA) { pin.est = 2; pin.t = 0; if (V) V.pinLista(); }
+      const w2 = 9.8 / pin.L, f = Math.exp(-.3 * h);
+      pin.vx = (pin.vx - w2 * pin.ox * h) * f; pin.vz = (pin.vz - w2 * pin.oz * h) * f; pin.ox += pin.vx * h; pin.oz += pin.vz * h;
+      const r = Math.hypot(pin.ox, pin.oz), rm = .6 * pin.L;
+      if (r > rm) { pin.ox *= rm / r; pin.oz *= rm / r; const vr = (pin.vx * pin.ox + pin.vz * pin.oz) / rm; if (vr > 0) { pin.vx -= vr * pin.ox / rm; pin.vz -= vr * pin.oz / rm; } }
+      pin.x = c.x + pin.ox; pin.z = LIN[PL].z + pin.oz;
+      pin.y = c.y - 2.3 - Math.sqrt(Math.max(.05, pin.L * pin.L - pin.ox * pin.ox - pin.oz * pin.oz)) - PIN_R;
+      if (pin.est === 2 && jg && pin.t > PIN_MAX) revientaPin(null);
+    }
+    // el botón cerca de la piñata: un palazo (si está un poquito lejos, da un pasito hacia ella)
+    function golpe(p, d) {
+      let dx = pin.x - p.x, dz = pin.z - p.z; const l = Math.hypot(dx, dz);
+      if (l > .05) { dx /= l; dz /= l; } else { dx = Math.sin(p.mira); dz = Math.cos(p.mira); }
+      p.mira = Math.atan2(dx, dz); p.cdG = GOL_CD; p.gol = GOL_T;
+      if (V) V.swing(p);
+      if (d <= ALC) golpea(p); else { p.lun = .13; p.lx = dx; p.lz = dz; p.golP = true; }
+    }
+    function golpea(p) {
+      if (pin.est !== 2) return;
+      pin.gol++; pin.ult = p.i; p.e.gol++;
+      let dx = pin.x - p.x, dz = pin.z - p.z; const l = Math.hypot(dx, dz);
+      if (l > .1) { dx /= l; dz /= l; } else { dx = Math.sin(p.mira); dz = Math.cos(p.mira); }
+      pin.vx += dx * IMP + (Math.random() - .5) * .7; pin.vz += dz * IMP + (Math.random() - .5) * .7;
+      if (pin.gol >= pin.nec) { revientaPin(p); return; }
+      let pico = false;
+      while (pin.picos < Math.min(7, Math.floor(pin.gol * 8 / pin.nec))) { pin.picos++; pico = true; riega(1, pin.x, pin.y - .2, pin.z, 0, 0, .8, 1.9, -1); if (V) V.pico(dx, dz); }
+      if (V) V.golpea(p, pico);
+    }
+    function revientaPin(p) {
+      pin.est = 3; pin.t = 0; pin.roto = true;
+      riega(PIN_M[nk], pin.x, pin.y, pin.z, 0, 0, 1.1, 3.5, -1);
+      if (p) { p.mon += BONO; p.tMon = t; p.e.fin++; }
+      if (V) V.revienta(p);
+    }
 
     function cosas(h) {
       for (let k = IT.length - 1; k >= 0; k--) {
@@ -238,8 +378,6 @@
         if (it.tipo === MACETA) {
           if (y <= HM) { let m = null, md = RM; for (const p of P) { if (p.inv > 0) continue; const dd = Math.hypot(p.x - cx, p.z - cz); if (dd < md) { md = dd; m = p; } } if (m) { macetazo(m, it); quita(k); continue; } }
           if (u >= 1) { if (V) V.rompe(it); quita(k); }
-        } else if (it.tipo === PINATA) {
-          if (u >= 1 || (y <= 1.5 && quien(cx, cz, .9, -1))) { revienta(it, cx, cz, Math.max(0, y)); quita(k); }
         } else {
           if (y <= HA) { const p = quien(cx, cz, RA, -1); if (p) { cobra(p, it, true); quita(k); continue; } }
           if (u >= 1) { it.est = 2; it.vida = it.vida0 = VIDA[it.tipo]; if (V) V.aterriza(it); }
@@ -248,17 +386,29 @@
     }
 
     /* ---------- máquinas ---------- */
+    // Qué tan peligroso es ir en línea recta hasta (tx, tz): las macetas que la máquina vio y que caen dentro de su horizonte.
+    function riesgo(p, L, tx, tz) {
+      const dx = tx - p.x, dz = tz - p.z, D = Math.hypot(dx, dz), R = RM + .42; let r = 0;
+      for (let k = 0; k < IT.length; k++) {
+        const it = IT[k]; if (it.tipo !== MACETA || it.est || !(it.ve >> p.i & 1)) continue;
+        const q = it.T - it.s; if (q > L.antes) continue;
+        const f = D > .01 ? Math.min(1, Math.max(0, q - .1) * VEL / D) : 0, d = Math.hypot(p.x + dx * f - it.x, p.z + dz * f - it.z);
+        if (d < R) r += 1 + (R - d);
+      }
+      return r;
+    }
     function decide(p, L) {
-      const ia = p.ia, c = p.ctl; let mejor = null, ms = 0, mv = 0, md = 0, me = 9, mcomp = false;
+      const ia = p.ia, c = p.ctl; let mejor = null, ms = 0, mv = 0, md = 0, me = 9, mcomp = false, lider = null;
+      lider = puntero();
       for (let k = 0; k < IT.length; k++) {
         const it = IT[k]; if (it.tipo === MACETA) continue;
         let ta, te;                                   // cuánto falta para poder agarrarla y cuánto para que se vaya
-        if (it.est === 2) { ta = it.de === p.i ? Math.max(0, it.tNo) : 0; te = it.vida; } else { ta = Math.max(0, it.T - it.s - .08) + (it.de === p.i ? it.tNo : 0); te = ta + (it.tipo === PINATA ? 9 : VIDA[it.tipo === BOLSA ? 1 : 0]); }
+        if (it.est === 2) { ta = it.de === p.i ? Math.max(0, it.tNo) : 0; te = it.vida; } else { ta = Math.max(0, it.T - it.s - .08) + (it.de === p.i ? it.tNo : 0); te = ta + VIDA[it.tipo === BOLSA ? 1 : 0]; }
         const d = Math.hypot(it.x - p.x, it.z - p.z), tr = Math.max(0, d - .5) / VEL;
-        if (L.calc && (tr > te - .1 || (it.tipo === PINATA && ta > tr + 1.2))) continue;       // no llego (y a la piñata se va cuando ya va a caer)
-        const esp = Math.max(tr, ta), val = it.tipo === BOLSA ? 5 : it.tipo === PINATA ? 6 : 1;
+        if (L.calc && tr > te - .1) continue;       // no llego
+        const esp = Math.max(tr, ta), val = it.tipo === BOLSA ? 5 : 1;
         let s = val / (esp + .45), comp = false;
-        if (L.mira && it.tipo !== PINATA) for (const q of P) if (q !== p) {
+        if (L.mira) for (const q of P) if (q !== p) {
           const dq = Math.hypot(it.x - q.x, it.z - q.z), lq = Math.max(Math.max(0, dq - .5) / VEL + q.atur, ta);
           if (lq < esp - .06) s *= 1 - L.mira * .92 * clamp((esp - lq) / .4, 0, 1);      // alguien llega antes
           else if (lq < esp + .35) { comp = true; if (dq < d - .3) s *= 1 - L.mira * .45; }   // llegamos casi juntos y el otro está mejor puesto
@@ -268,51 +418,70 @@
         if (s > ms) { ms = s; mejor = it; mv = val; md = d; me = esp; mcomp = comp; }
       }
       if (L.torpe && IT.length && Math.random() < L.torpe) { const it = IT[Math.floor(Math.random() * IT.length)]; if (it.tipo !== MACETA) { mejor = it; mv = 1; me = 9; mcomp = false; } }
-      if (mejor) {
+      // la piñata: vale más mientras más golpes lleva
+      let vaPin = false, ax = 0, az = 0;
+      if (pinViva()) {
+        ax = pin.x + pin.vx * .3; az = pin.z + pin.vz * .3;
+        const d = Math.hypot(ax - p.x, az - p.z), ta = pin.est === 1 ? Math.max(0, BAJA - pin.t) : 0, esp = Math.max(ta, Math.max(0, d - ALC * .6) / VEL);
+        const s = L.pinV * (5 + 5 * pin.gol / pin.nec) / (esp + .5) * (1 + (Math.random() - .5) * L.var);
+        if (s > ms) { vaPin = true; mejor = null; }
+      }
+      ia.pin = vaPin;
+      if (vaPin) {
+        if (ia.oid !== -1) { ia.oid = -1; const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * L.punt * .6; ia.ex = Math.sin(a) * r; ia.ez = Math.cos(a) * r; }
+        const dx = p.x - ax, dz = p.z - az, d = Math.hypot(dx, dz) || 1, st = Math.min(d, .6);
+        ia.px = ax + dx / d * st + ia.ex; ia.pz = az + dz / d * st + ia.ez;
+      } else if (mejor) {
         if (mejor.id !== ia.oid) { ia.oid = mejor.id; const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * L.punt; ia.ex = Math.sin(a) * r; ia.ez = Math.cos(a) * r; }
-        let tx = mejor.x, tz = mejor.z;
-        if (mejor.tipo === PINATA) { const d = Math.hypot(p.x - tx, p.z - tz) || 1; tx += (p.x - tx) / d * 1.9; tz += (p.z - tz) / d * 1.9; }   // la piñata se espera a un lado
-        ia.px = tx + ia.ex; ia.pz = tz + ia.ez;
+        ia.px = mejor.x + ia.ex; ia.pz = mejor.z + ia.ez;
       } else {
-        ia.oid = 0; ia.tCasa -= L.react; if (ia.tCasa <= 0) { ia.tCasa = 2 + Math.random() * 2; ia.cx = (Math.random() * 2 - 1) * 5.5; ia.cz = (Math.random() * 2 - 1) * 2.6 - .3; }
+        ia.oid = 0; ia.tCasa -= L.react; if (ia.tCasa <= 0) { ia.tCasa = 2 + Math.random() * 2; ia.cx = (Math.random() * 2 - 1) * AX * .55; ia.cz = (Math.random() * 2 - 1) * AZ * .5; }
         ia.px = ia.cx; ia.pz = ia.cz;
       }
-      // macetas: salirse de abajo, o esperar a un lado si cae justo a donde voy
-      let urg = 9, huye = false;
-      for (let k = 0; k < IT.length; k++) {
-        const it = IT[k]; if (it.tipo !== MACETA || !(it.ve >> p.i & 1)) continue;
-        const r = it.T - it.s; if (r > L.antes || r >= urg) continue;
-        const R = RM + .5, dm = Math.hypot(p.x - it.x, p.z - it.z);
-        if (dm < R) {
-          let ux = p.x - it.x, uz = p.z - it.z; if (dm < .08) { const a = Math.random() * TAU; ux = Math.sin(a); uz = Math.cos(a); } else { ux /= dm; uz /= dm; }
-          ia.px = it.x + ux * (R + .4); ia.pz = it.z + uz * (R + .4); urg = r; huye = true;
-        } else {
-          let para = Math.hypot(ia.px - it.x, ia.pz - it.z) < R && (dm - R) / VEL < r + .1;
-          if (para && L.calc && mejor && me + .3 + L.react * 1.3 < r) para = false;   // le da tiempo de agarrarla y salirse antes de que caiga
-          else if (!para && p.niv === 2) {   // ¿paso por debajo justo cuando cae?
-            const sx = ia.px - p.x, sz = ia.pz - p.z, sl = Math.hypot(sx, sz);
-            if (sl > .2) { const u = clamp(((it.x - p.x) * sx + (it.z - p.z) * sz) / (sl * sl), 0, 1); para = Math.hypot(p.x + sx * u - it.x, p.z + sz * u - it.z) < R - .1 && Math.abs(u * sl / VEL - r) < .3; }
-          }
-          if (para) { ia.px = it.x + (p.x - it.x) / dm * (R + .25); ia.pz = it.z + (p.z - it.z) / dm * (R + .25); urg = r; }
+      // macetas: si el camino pasa por donde va a caer una, buscar el lugar seguro más cerca de lo que quería
+      let huye = false;
+      if (riesgo(p, L, ia.px, ia.pz) > 0) {
+        let bx = p.x, bz = p.z, bk = riesgo(p, L, p.x, p.z) * 10 + Math.hypot(p.x - ia.px, p.z - ia.pz) * .15;
+        const g0 = Math.random() * TAU;
+        for (let i = 0; i < 16; i++) for (let j = 0; j < 3; j++) {
+          const a = g0 + i / 16 * TAU, r = 1.2 + j * 1.1; mete(p.x + Math.sin(a) * r, p.z + Math.cos(a) * r, .1);
+          const x = Q.x, z = Q.z, k = riesgo(p, L, x, z) * 10 + Math.hypot(x - ia.px, z - ia.pz) * .15 + r * .04;
+          if (k < bk) { bk = k; bx = x; bz = z; }
         }
+        ia.px = bx; ia.pz = bz; huye = true;
       }
       mete(ia.px, ia.pz, .05); ia.px = Q.x; ia.pz = Q.z;
-      // el empujón: contra un rival que trae monedas, o para ganarle a alguien una bolsa
-      if (p.cd <= 0 && !huye) {
-        let v = null, pv = 0;
-        if (ia.tEmb <= 0) for (const q of P) if (q !== p && q.inv <= 0 && q.atur <= 0 && q.mon >= L.botin) {
-          const d = Math.hypot(q.x - p.x, q.z - p.z); if (d > 2.6 || d < .6) continue;
-          const peso = q.mon + (q.mon > p.mon ? 3 : 0) + Math.random() * 2; if (peso > pv) { pv = peso; v = q; }
+      // el empujón: contra un rival que trae monedas, contra quien me va a ganar una bolsa o para llegar antes a una bolsa
+      const dPin = pin.est === 2 ? Math.hypot(pin.x - p.x, pin.z - p.z) : 99;
+      if (p.cd <= 0 && !huye && dPin > ALC + ALC2 + .3) {
+        let v = null;
+        if (ia.tEmb <= 0 && Math.random() < L.emb) {
+          let pv = 0;
+          for (const q of P) if (q !== p && q.inv <= 0 && q.atur <= 0 && q.mon >= L.botin) {
+            const d = Math.hypot(q.x - p.x, q.z - p.z); if (d > 2.3 || d < .55) continue;
+            const peso = Math.min(q.mon, 25) * .08 + (q === lider ? 1.2 : 0) + Math.random(); if (peso > pv) { pv = peso; v = q; }
+          }
         }
-        if (v && Math.random() < L.emb) {
-          const k = Math.hypot(v.x - p.x, v.z - p.z) / EMB_V, a = Math.atan2(v.x + v.vx * k - p.x, v.z + v.vz * k - p.z) + (Math.random() - .5) * L.punt * 1.2;
+        if (!v && ia.tEmb <= 0 && mejor && mejor.tipo === BOLSA && L.desvia && Math.random() < L.desvia) {
+          const db = Math.hypot(mejor.x - p.x, mejor.z - p.z);
+          let cv = 0;    // (si hay varios, uno al azar: recorrerlos en orden perjudicaría siempre al mismo lugar)
+          for (const q of P) if (q !== p && q.inv <= 0 && q.atur <= 0) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < .55 || d > 2.2) continue; if (Math.hypot(q.x - mejor.x, q.z - mejor.z) < db + .3 && Math.random() * ++cv < 1) v = q; }
+        }
+        if (v) {
+          const k = Math.hypot(v.x - p.x, v.z - p.z) / EMB_V, a = Math.atan2(v.x + v.vx * k - p.x, v.z + v.vz * k - p.z) + (Math.random() - .5) * L.punt * 1.1;
           c.emb = true; c.ex = Math.sin(a); c.ez = Math.cos(a); ia.tEmb = L.calma * (.6 + Math.random() * .8);
         } else if (mejor && mv >= 5 && mcomp && md > 2 && md < 4.8 && Math.random() < L.salto) { c.emb = true; c.ex = (ia.px - p.x) / md; c.ez = (ia.pz - p.z) / md; }
       }
     }
     function piensa(p, h) {
       const ia = p.ia, c = p.ctl, L = NIV[p.niv];
-      ia.t -= h; ia.tEmb -= h; if (ia.t <= 0) { ia.t = L.react * (.7 + Math.random() * .6); if (L.pausa && Math.random() < L.pausa) ia.quieto = .25 + Math.random() * .45; decide(p, L); }
+      ia.t -= h; ia.tEmb -= h; ia.tGol -= h;
+      if (ia.t <= 0) { ia.t = L.react * (.7 + Math.random() * .6); if (L.pausa && Math.random() < L.pausa) ia.quieto = .25 + Math.random() * .45; decide(p, L); }
+      // a la piñata le pegan a su ritmo, cuando creen que la alcanzan
+      if (pin.est === 2 && p.cdG <= 0 && ia.tGol <= 0 && p.atur <= 0 && p.emb <= 0) {
+        const d = Math.hypot(pin.x - p.x, pin.z - p.z);
+        if (d <= ALC - .06 + L.alc && (ia.pin || d < ALC * .8)) { c.emb = true; ia.tGol = L.ritmo * (.75 + Math.random() * .5); }
+      }
       if (ia.quieto > 0) { ia.quieto -= h; c.x = c.z = 0; return; }
       const dx = ia.px - p.x, dz = ia.pz - p.z, d = Math.hypot(dx, dz);
       if (d < .1) c.x = c.z = 0; else { const k = Math.min(1, d / .45) / d; c.x = dx * k; c.z = dz * k; }
@@ -323,24 +492,32 @@
       cabinas(h);
       const jg = fase === 'juego'; rot = (rot + 1) % n;   // cada paso empieza por un asiento distinto: así el orden no favorece a nadie
       if (jg) { t += h; if (!oro && t >= DUR - ORO) { oro = true; if (V) V.oro(); } lluvia(h); }
+      if (pin.est) pinata(h, jg);
       for (let q = 0; q < n; q++) {
         const p = P[(q + rot) % n], c = p.ctl;
         if (jg) { if (!p.hum) piensa(p, h); } else { c.x = c.z = 0; c.emb = false; c.pide = 0; }
-        p.cd = Math.max(0, p.cd - h); p.inv = Math.max(0, p.inv - h); if (p.tRacha > 0) { p.tRacha -= h; if (p.tRacha <= 0) p.racha = 0; }
-        if (p.atur > 0) { p.atur -= h; const f = Math.exp(-(p.tAt === 1 ? 4.5 : 9) * h); p.vx *= f; p.vz *= f; c.emb = false; c.pide = 0; }
+        p.cd = Math.max(0, p.cd - h); p.cdG = Math.max(0, p.cdG - h); p.gol = Math.max(0, p.gol - h); p.inv = Math.max(0, p.inv - h); if (p.tRacha > 0) { p.tRacha -= h; if (p.tRacha <= 0) p.racha = 0; }
+        if (p.atur > 0) { p.atur -= h; const f = Math.exp(-(p.tAt === 1 ? 4.5 : 9) * h); p.vx *= f; p.vz *= f; c.emb = false; c.pide = 0; p.lun = 0; p.golP = false; }
         else {
           let ix = c.x, iz = c.z; const m = Math.hypot(ix, iz); if (m > 1) { ix /= m; iz /= m; }
           if (c.emb) { c.emb = false; c.pide = .16; }
           if (c.pide > 0) {
             c.pide -= h;
-            if (p.cd <= 0) {
+            const dp = pin.est === 2 && jg ? Math.hypot(pin.x - p.x, pin.z - p.z) : 99;
+            if (dp <= ALC + ALC2) { if (p.cdG <= 0 && p.emb <= 0 && p.lun <= 0) { c.pide = 0; golpe(p, dp); } }     // cerca de la piñata, el botón le pega
+            else if (p.cd <= 0 && p.lun <= 0) {
               c.pide = 0; const el = Math.hypot(c.ex, c.ez);
               if (el > .1) { p.ex = c.ex / el; p.ez = c.ez / el; } else if (m > .3) { p.ex = c.x / m; p.ez = c.z / m; } else { p.ex = Math.sin(p.mira); p.ez = Math.cos(p.mira); }
               p.mira = Math.atan2(p.ex, p.ez); p.emb = EMB_T; p.cd = EMB_CD; p.e.emb++; if (V) V.embiste(p);
             }
-            c.ex = c.ez = 0;
+            if (c.pide <= 0) c.ex = c.ez = 0;
           }
           if (p.emb > 0) { p.emb -= h; p.vx = p.ex * EMB_V; p.vz = p.ez * EMB_V; if (p.emb <= 0) { p.vx *= .42; p.vz *= .42; } }
+          else if (p.lun > 0) {
+            p.lun -= h; p.vx = p.lx * 8.5; p.vz = p.lz * 8.5;
+            if (p.golP && pin.est === 2 && Math.hypot(pin.x - p.x, pin.z - p.z) <= ALC) { p.golP = false; golpea(p); p.lun = 0; }
+            if (p.lun <= 0) { p.lun = 0; p.vx *= .35; p.vz *= .35; if (p.golP) { p.golP = false; if (V) V.falla(p); } }
+          }
           else { const k = 1 - Math.exp(-AGIL * h); p.vx += (ix * VEL - p.vx) * k; p.vz += (iz * VEL - p.vz) * k; if (m > .3) p.mira = Math.atan2(ix, iz); }
         }
         mete(p.x + p.vx * h, p.z + p.vz * h); p.x = Q.x; p.z = Q.z;
@@ -371,6 +548,7 @@
     }
     function termina() {
       t = DUR; fase = 'remate'; tRem = 0;
+      if (pinViva()) { pin.est = 3; pin.t = 0; pin.roto = false; }    // si quedó una piñata, la cabina se la lleva
       const l = P.slice().sort((a, b) => b.mon - a.mon || a.tMon - b.tMon || a.des - b.des);
       orden = l.map(p => p.i); ganador = l[0];
       if (pr) { hecho = true; finOk(orden); return; }
@@ -394,6 +572,7 @@
     /* ---------- todo lo que se ve y se oye ---------- */
     function vista() {
       const ui = X.ui, son = X.son, pon = ui.etiquetas(), ch = MINI.chispas(esc, 460), conDom = !X.demo;
+      if (conDom && X.dom) { const ns = X.dom.querySelectorAll('.mn-nom'); P.forEach((p, i) => { if (p.hum && ns[i]) ns[i].classList.add('ll-yo'); }); }   // el nombre de las personas no se aclara con la piñata
       const ob = new T.Object3D(), col = new T.Color(), v3 = new T.Vector3(), propios = [], tmp = [], EL = .68, FS = 1.2;
       let W = 1280, Hh = 720, sac = 0, sem = 20261207, pod = null, kOro = 0, kOro0 = -1, tConf = 0, tTic = 0, nSon = 0, comp = 0, tComp = 0, ultSeg = -1, lider = null, dijo = true;
       const rs = () => (sem = sem * 16807 % 2147483647) / 2147483647, ra = (a, b) => a + (b - a) * rs(), elige = l => l[Math.floor(rs() * l.length)];
@@ -470,7 +649,7 @@
 
       /* el piso de la plaza: losas en rombo, una cenefa y un sol escalonado en el centro (nada amarillo: las monedas tienen que resaltar) */
       function texPiso() {
-        const cv = document.createElement('canvas'); cv.width = 2048; cv.height = Math.round(2048 * BZ / BX); const c = cv.getContext('2d'), s = cv.width / (BX * 2);
+        const cv = document.createElement('canvas'); cv.width = 1024; cv.height = Math.round(1024 * BZ / BX); const c = cv.getContext('2d'), s = cv.width / (BX * 2);
         const rr2 = (x, y, w, h, r) => { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); }, disco = (x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); };
         c.translate(cv.width / 2, cv.height / 2); c.scale(s, s);
         c.fillStyle = '#7573a6'; c.fillRect(-BX, -BZ, BX * 2, BZ * 2);
@@ -480,8 +659,8 @@
         // cenefa
         c.lineJoin = 'round'; rr2(-BX + .62, -BZ + .62, (BX - .62) * 2, (BZ - .62) * 2, RB - .62); c.strokeStyle = '#f3e8d6'; c.lineWidth = .92; c.stroke(); c.strokeStyle = '#d9754a'; c.lineWidth = .74; c.stroke();
         let k = 0; camina(contorno(BX - .62, BZ - .62, RB - .62, 12, .5).concat([[-(BX - RB), -(BZ - .62), 0, -1]]), .935, (x, z, nx, nz) => { c.save(); c.translate(x, z); c.rotate(Math.atan2(nz, nx) + PI / 4); c.fillStyle = k++ & 1 ? '#f3e8d6' : '#2f9a95'; c.fillRect(-.16, -.16, .32, .32); c.restore(); });
-        // sol del centro
-        c.fillStyle = '#f3e8d6'; disco(0, 0, 3.1); c.fillStyle = '#5c5a90'; disco(0, 0, 2.88); c.fillStyle = '#8684b6'; disco(0, 0, 2.7);
+        // sol del centro (un poco más chico: la plaza también lo es)
+        c.scale(.86, .86); c.fillStyle = '#f3e8d6'; disco(0, 0, 3.1); c.fillStyle = '#5c5a90'; disco(0, 0, 2.88); c.fillStyle = '#8684b6'; disco(0, 0, 2.7);
         for (let i = 0; i < 8; i++) { c.save(); c.rotate(i * PI / 4); c.fillStyle = i & 1 ? '#2f9a95' : '#d9754a'; for (let e = 0; e < 3; e++) { const w = .44 - e * .135; c.fillRect(-w, -(1.2 + (e + 1) * .42), w * 2, .44); } c.restore(); }
         c.fillStyle = '#f3e8d6'; disco(0, 0, 1.2); c.fillStyle = '#d9754a'; for (const [w, h] of [[.82, .3], [.56, .56], [.3, .82]]) c.fillRect(-w, -h, w * 2, h * 2); c.fillStyle = '#f3e8d6'; c.fillRect(-.26, -.26, .52, .52); c.fillStyle = '#2f9a95'; c.save(); c.rotate(PI / 4); c.fillRect(-.14, -.14, .28, .28); c.restore();
         const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = Math.min(8, X.renderer.capabilities.getMaxAnisotropy()); return tx;
@@ -504,7 +683,9 @@
       }
 
       /* ---------- adornos de la calle que rodea la plaza ---------- */
-      const cerca = new T.Group(), fondo = new T.Group(), luces = new T.Group(), cuerdas = [], BAND = [];
+      const cerca = new T.Group(), jard = new T.Group(), fondo = new T.Group(), luces = new T.Group(), cuerdas = [], BAND = [];   // jard: las jardineras de enfrente (se quitan en el podio, que tapan)
+      // los adornos se pensaron para la plaza grande de antes: lo que está afuera se recorre hacia adentro y lo de en medio se encoge
+      const BX0 = 11.35, BZ0 = 6.35, mx = x => Math.abs(x) <= BX0 ? x * BX / BX0 : x - Math.sign(x) * (BX0 - BX), mz = z => Math.abs(z) <= BZ0 ? z * BZ / BZ0 : z - Math.sign(z) * (BZ0 - BZ);
       function puesto(c1, c2, tema) {
         const g = new T.Group(), MAD = '#b9814f', MAD2 = '#d9a36a';
         g.add(at(caja(2.1, .82, .92, MAD, .1), 0, .41, 0), at(caja(2.24, .1, 1.04, MAD2, .3), 0, .87, 0), at(caja(2.12, .46, .05, c1), 0, .56, .47), at(caja(2.12, .1, .06, c2), 0, .37, .475));
@@ -542,7 +723,7 @@
       function jardinera(x, z, l) {
         const g = G(at(caja(l, .42, .56, '#e9d8c2', .25), 0, .21, 0), at(caja(l - .14, .06, .42, '#6b4a35'), 0, .43, 0)), fl = ['#ff6fa5', '#ffffff', '#b07cf0', '#ff7a5c'];
         for (let u = -l / 2 + .26, k = 0; u < l / 2 - .2; u += .29, k++) g.add(at(bola(.13, k % 3 === 1 ? '#4fb56c' : fl[k % 4], 7), u, .53 + (k % 2) * .05, k % 2 ? .08 : -.08));
-        g.position.set(x, 0, z); cerca.add(g);
+        g.position.set(x, 0, z); jard.add(g);
       }
       // la fuente con su llama de juguete
       {
@@ -554,16 +735,16 @@
         for (const s of [-1, 1]) { ll.add(at(rt(cono(.045, .17, LA, 6), 0, 0, -s * .25), s * .09, 1.6, .42), at(bola(.026, OS, 5), s * .1, 1.46, .6), at(bola(.045, '#e2463c', 6), s * .12, 1.53, .4)); for (const z of [-.26, .26]) ll.add(at(cil(.062, .055, .46, LA, 6), s * .15, .26, z), at(cil(.066, .066, .07, OS, 6), s * .15, .035, z)); }
         ll.add(at(caja(.66, .1, .56, '#e9578e', .4), 0, .9, -.02)); ['#19a79e', '#ff8a2e', '#fff6ea', '#8a5cd6'].forEach((c, i) => ll.add(at(caja(.672, .104, .07, c), 0, .9, -.2 + i * .12)));
         for (const s of [-1, 1]) ll.add(at(caja(.05, .22, .5, '#e9578e'), s * .31, .76, -.02), at(bola(.04, '#ffffff', 5), s * .32, .63, -.2), at(bola(.04, '#ffffff', 5), s * .32, .63, .16));
-        ll.position.y = 1.08; ll.scale.setScalar(1.15); g.add(ll); g.position.set(0, 0, -8.5); cerca.add(g);
+        ll.position.y = 1.08; ll.scale.setScalar(1.15); g.add(ll); g.position.set(0, 0, mz(-8.5)); cerca.add(g);
       }
       [[-9.3, -8.75, 0, '#e2463c', 0], [-4.75, -8.9, 0, '#19a79e', 2], [4.75, -8.9, 0, '#ff8a2e', 1], [9.3, -8.75, 0, '#8a5cd6', 4], [-13.7, 1.3, PI / 2, '#3f9be8', 3], [13.7, 1.3, -PI / 2, '#e9578e', 0]]
-        .forEach(([x, z, ry, c, tema]) => { const g = puesto(c, '#fff6ea', tema); g.position.set(x, 0, z); g.rotation.y = ry; cerca.add(g); });
-      const FAR = [[-12.1, -7.1, .5], [-3.4, -7.25, 0], [3.4, -7.25, 0], [12.1, -7.1, -.5], [-12.45, .1, PI / 2], [12.45, .1, PI / 2]]; FAR.forEach(q => farol(q[0], q[1], q[2]));
-      [[-11.2, -8.5, 1], [11.2, -8.5, 1.05], [-2.7, -9.25, .8], [2.7, -9.25, .84], [-13.9, 6.6, 1], [13.9, 6.6, 1.04], [-13.9, -5, .9], [13.9, -5, .92]].forEach(q => arbol(q[0], q[1], q[2]));
-      for (const x of [-8.4, -4.2, 0, 4.2, 8.4]) jardinera(x, BZ + 1.15, 2.7);
-      for (const s of [-1, 1]) cerca.add(at(cil(.06, .08, 3.1, '#3a4658', 6), s * 12.4, 1.55, 6.6), at(bola(.11, '#ffc93d', 6), s * 12.4, 3.15, 6.6), at(cil(.17, .22, .3, '#3a4658', 8), s * 12.4, .15, 6.6));
+        .forEach(([x, z, ry, c, tema]) => { const g = puesto(c, '#fff6ea', tema); g.position.set(mx(x), 0, mz(z)); g.rotation.y = ry; cerca.add(g); });
+      const FAR = [[-12.1, -7.1, .5], [-3.4, -7.25, 0], [3.4, -7.25, 0], [12.1, -7.1, -.5], [-12.45, .1, PI / 2], [12.45, .1, PI / 2]].map(q => [mx(q[0]), mz(q[1]), q[2]]); FAR.forEach(q => farol(q[0], q[1], q[2]));
+      [[-11.2, -8.5, 1], [11.2, -8.5, 1.05], [-2.7, -9.25, .8], [2.7, -9.25, .84], [-13.9, 6.6, 1], [13.9, 6.6, 1.04], [-13.9, -5, .9], [13.9, -5, .92]].forEach(q => arbol(mx(q[0]), mz(q[1]), q[2]));
+      for (const x of [-8.4, -4.2, 0, 4.2, 8.4]) jardinera(mx(x), BZ + 1.15, 2.6);
+      for (const s of [-1, 1]) cerca.add(at(cil(.06, .08, 3.1, '#3a4658', 6), s * mx(12.4), 1.55, mz(6.6)), at(bola(.11, '#ffc93d', 6), s * mx(12.4), 3.15, mz(6.6)), at(cil(.17, .22, .3, '#3a4658', 8), s * mx(12.4), .15, mz(6.6)));
       // banderines: de farol a farol
-      [[FAR[0], FAR[1]], [FAR[1], FAR[2]], [FAR[2], FAR[3]], [FAR[0], FAR[4]], [FAR[3], FAR[5]], [FAR[4], [-12.4, 6.6]], [FAR[5], [12.4, 6.6]]].forEach(([a, b]) => {
+      [[FAR[0], FAR[1]], [FAR[1], FAR[2]], [FAR[2], FAR[3]], [FAR[0], FAR[4]], [FAR[3], FAR[5]], [FAR[4], [mx(-12.4), mz(6.6)]], [FAR[5], [mx(12.4), mz(6.6)]]].forEach(([a, b]) => {
         const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), nb = Math.floor(L / .47), ry = Math.atan2(-dz, dx), pts = [];
         for (let i = 0; i <= 10; i++) { const u = i / 10; pts.push(new T.Vector3(a[0] + dx * u, 3.22 - 2.2 * u * (1 - u), a[1] + dz * u)); }
         cuerdas.push(pts);
@@ -572,7 +753,7 @@
       cuerdas.forEach(pts => fondo.add(pz(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 10, .018, 4), '#fff6ea')));
       // los dos pilones del teleférico y sus cables
       for (const s of [-1, 1]) {
-        const g = new T.Group(), BL = '#eef1f5', TE = '#19a79e', OS = '#2e3440', yT = 8.1, zc = (LIN[0].z + LIN[1].z) / 2;
+        const g = new T.Group(), BL = '#eef1f5', TE = '#19a79e', OS = '#2e3440', yT = Math.max(LIN[0].y, LIN[1].y) + .55, zc = (LIN[0].z + LIN[1].z) / 2;
         g.add(at(cil(.75, .95, .5, '#d9d2c7', 12), 0, .25, zc), at(cil(.3, .44, yT - .5, BL, 12), 0, .5 + (yT - .5) / 2, zc), at(caja(.46, .34, Math.abs(LIN[0].z - LIN[1].z) + 1.6, TE, .3), 0, yT + .1, zc), at(bola(.17, '#ff4d4d', 8), 0, yT + .46, zc));
         for (let i = 1; i < 4; i++) g.add(at(cil(.43, .46, .34, TE, 12), 0, yT * i / 4.2, zc));
         for (const L of LIN) { g.add(at(caja(1.5, .2, .34, OS, .3), 0, L.y + .22, L.z), at(caja(.14, yT - L.y - .2, .14, OS), 0, (yT + L.y + .2) / 2, L.z)); for (const q of [-1, 1]) g.add(at(rt(cil(.2, .2, .1, '#ffc93d', 10), PI / 2, 0, 0), q * .5, L.y + .18, L.z)); }
@@ -581,7 +762,7 @@
       for (const L of LIN) { const pts = []; for (let x = -54; x <= 54; x += 2) pts.push(new T.Vector3(x, yCable(L, x) + .02, L.z)); fondo.add(pz(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 108, .04, 5), '#2e3440')); }
 
       /* ---------- las terrazas del cerro, con sus escalinatas y el mural ---------- */
-      const NT = 5, O0 = 3.7, DT = 3, HT = 1.7;
+      const NT = 5, O0 = 3.7, DT = 3, HT = 1.7, XE = mx(7.05), ZE = mz(4);   // XE, ZE = dónde suben las escalinatas
       {
         const pos = [], cl = [], c0 = new T.Color('#b48a70'), c1 = new T.Color('#d2ad90'), ct = new T.Color('#dcc7a8'), ct2 = new T.Color('#cdb695'), cb = new T.Color('#efe2cf');
         const tri = (a, b, c, ca, cbb, cc) => { pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); cl.push(ca.r, ca.g, ca.b, cbb.r, cbb.g, cbb.b, cc.r, cc.g, cc.b); };
@@ -605,12 +786,12 @@
       }
       for (let k = 0; k < NT; k++) {
         const o = O0 + k * DT;
-        for (const x of [-7.05, 7.05]) fondo.add(at(escalera(), x, k * HT, -(BZ + o)));
-        for (const s of [-1, 1]) fondo.add(rt(at(escalera(), s * (BX + o), k * HT, 4), 0, -s * PI / 2, 0));
+        for (const x of [-XE, XE]) fondo.add(at(escalera(), x, k * HT, -(BZ + o)));
+        for (const s of [-1, 1]) fondo.add(rt(at(escalera(), s * (BX + o), k * HT, ZE), 0, -s * PI / 2, 0));
       }
       {
         const cs = ['#e9578e', '#ff8a2e', '#19a79e', '#8a5cd6', '#e2463c', '#3f9be8'], zc = -(BZ + O0) + .05; let k = 0;
-        for (let x = -10.8; x <= 10.81; x += 1.2, k++) { if (Math.abs(Math.abs(x) - 7.05) < 1) continue; fondo.add(at(caja(1.08, 1.06, .08, cs[k % 6]), x, .86, zc), at(rt(caja(.4, .4, .1, '#fff6ea'), 0, 0, PI / 4), x, .86, zc + .02), at(rt(caja(.17, .17, .12, cs[(k + 3) % 6]), 0, 0, PI / 4), x, .86, zc + .03)); }
+        for (let x = -(BX - .95); x <= BX - .94; x += 1.2, k++) { if (Math.abs(Math.abs(x) - XE) < 1) continue; fondo.add(at(caja(1.08, 1.06, .08, cs[k % 6]), x, .86, zc), at(rt(caja(.4, .4, .1, '#fff6ea'), 0, 0, PI / 4), x, .86, zc + .02), at(rt(caja(.17, .17, .12, cs[(k + 3) % 6]), 0, 0, PI / 4), x, .86, zc + .03)); }
       }
       // casas de ladrillo: seis modelos repetidos muchas veces
       function casa(pisos, o) {
@@ -630,7 +811,7 @@
         const listas = tipos.map(() => []), tintes = ['#ffffff', '#ffe9dc', '#f3d9cc', '#fff3e0', '#ecd0c0'];
         for (let k = 0; k < NT; k++) camina(herradura(O0 + k * DT + 1.5), 2.8, (x, z, nx, nz) => {
           if (z > 18 || rs() < .05) return;
-          if (nz < -.9 && Math.abs(Math.abs(x) - 7.05) < 1.55) return; if (Math.abs(nx) > .9 && Math.abs(z - 4) < 1.55) return;
+          if (nz < -.9 && Math.abs(Math.abs(x) - XE) < 1.55) return; if (Math.abs(nx) > .9 && Math.abs(z - ZE) < 1.55) return;
           listas[Math.floor(rs() * tipos.length)].push([x + ra(-.2, .2), (k + 1) * HT, z + ra(-.2, .2), Math.atan2(-nx, -nz) + ra(-.12, .12), ra(.92, 1.12), ra(.9, 1.2), elige(tintes)]);
         });
         tipos.forEach((g, i) => {
@@ -659,6 +840,7 @@
         const g = new T.Group(); for (const [x, y, z, r] of [[0, 0, 0, 1], [1.05, -.12, .1, .78], [-1.05, -.1, -.1, .74], [.45, .34, -.25, .7], [-.5, .28, .25, .62], [1.8, -.3, 0, .46], [-1.75, -.28, .05, .44]]) g.add(at(elip(r * 1.15, r * .82, r, '#ffffff', 12), x, y, z));
         const s = ra(7, 15), m = new T.Mesh(fundeGeo(g), mNube); m.scale.setScalar(s); m.position.set(-170 + i * 42 + ra(-10, 10), ra(34, 72), ra(-190, -140)); esc.add(m); nubes.push(m);
       }
+      const mJard = new T.Mesh(fundeGeo(jard), mMate); mJard.castShadow = mJard.receiveShadow = true; esc.add(mJard);
       {
         const mc = new T.Mesh(fundeGeo(cerca), mMate); mc.castShadow = mc.receiveShadow = true; esc.add(mc);
         esc.add(new T.Mesh(fundeGeo(fondo), mMate));
@@ -676,7 +858,7 @@
       { const cs = ['#f0564f', '#ffc93d', '#39c06f', '#3b9cf2', '#ff8a3c', '#a66bf0', '#19b8b0']; for (const m of [cabC, cabT]) { m.frustumCulled = false; m.instanceMatrix.setUsage(T.DynamicDrawUsage); esc.add(m); } CAB.forEach((c, i) => cabC.setColorAt(i, col.set(cs[c.col]))); }
 
       /* ---------- monedas, bolsas, macetas y la piñata ---------- */
-      const NM = 230, NB = 16, NMA = 24, ND = 300;
+      const NM = 230, NB = 16, NMA = 52, ND = 320;
       const gMon = (() => {
         const g = new T.LatheGeometry([[0, .06], [.24, .06], [.27, .085], [.345, .085], [.372, .055], [.372, -.055], [.345, -.085], [.27, -.085], [.24, -.06], [0, -.06]].map(q => new T.Vector2(q[0], q[1])), 16).rotateX(PI / 2);
         const p = g.attributes.position, cl = [], a = new T.Color('#f9a81a'), b = new T.Color('#ffd95e');
@@ -691,17 +873,56 @@
         at(bola(.17, '#ff5c8a', 9), 0, 1.07, 0), at(bola(.08, '#ffffff', 6), 0, 1.2, .06)), 0, -.45, 0)), mLiso, NMA);
       for (const m of [mon, bol, mac]) { m.frustumCulled = false; m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.count = 0; esc.add(m); }
       const estrella = (R, r, prof, bisel) => { const sh = new T.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, q = i & 1 ? r : R; sh[i ? 'lineTo' : 'moveTo'](Math.sin(a) * q, Math.cos(a) * q); } sh.closePath(); const g = new T.ExtrudeGeometry(sh, { depth: prof, bevelEnabled: bisel > 0, bevelThickness: bisel, bevelSize: bisel, bevelSegments: 2 }); g.translate(0, 0, -prof / 2); return g; };
-      const mPar = mLiso.clone(); mPar.side = T.DoubleSide;
-      const pin = (() => {
-        const g = new T.Group(), e = new T.Group(), cs = ['#e9578e', '#19a79e', '#8a5cd6', '#ff8a2e', '#fff6ea'];
-        const cuerpo = G(pz(estrella(.86, .42, .24, .1), '#ffd23f'), pz(estrella(.5, .25, .5, .02), '#ff9f1a'));
-        for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; cuerpo.add(at(bola(.11, cs[i], 8), Math.sin(a) * .96, Math.cos(a) * .96, 0)); if (i === 2 || i === 3) for (let k = 0; k < 3; k++) cuerpo.add(at(caja(.05, .42, .02, cs[(i + k) % 5]), Math.sin(a) * .96 + (k - 1) * .07, Math.cos(a) * .96 - .3, 0)); }
-        const me = new T.Mesh(fundeGeo(cuerpo), mOro); e.add(me);
-        const pa = new T.Group(); for (let i = 0; i < 8; i++) pa.add(pz(new T.SphereGeometry(1.02, 3, 5, i * TAU / 8, TAU / 8, 0, PI * .42), i & 1 ? '#fff6ea' : '#e9578e'));
-        for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + .4; pa.add(at(rt(cil(.012, .012, 1.45, '#fff6ea', 4), Math.cos(a) * .66, 0, -Math.sin(a) * .66), Math.sin(a) * .55, -.33, Math.cos(a) * .55)); }
-        const mp = new T.Mesh(fundeGeo(pa), mPar); mp.position.y = 1.72; g.add(e, mp); g.visible = false; esc.add(g);
-        return { g, e, mp, t: 0 };
+      /* ---------- la piñata mexicana: bola con siete picos de papel de china, flecos en las orillas y borlas en las puntas ---------- */
+      const PAL = ['#ff4fa3', '#ffd23f', '#3b9cf2', '#36c46b', '#ff8a2e', '#9b5de5'];
+      const mPapel = new T.MeshStandardMaterial({ vertexColors: true, roughness: .72, envMapIntensity: .45 }); propios.push(mPapel);
+      // un tramo de papel: un anillo cuya orilla de abajo sale un poco y va en piquitos, como fleco
+      function tramo(r0, r1, y0, y1, c, k, fl) {
+        const g = new T.LatheGeometry([[r0 + fl, y0 - .012], [r0 + fl * .35, y0 + .014], [r1, y1]].map(q => new T.Vector2(Math.max(.001, q[0]), q[1])), k), p = g.attributes.position;
+        if (fl > 0) for (let i = 0; i <= k; i += 2) { const v = i * 3; p.setXYZ(v, p.getX(v) * 1.2, p.getY(v) - .03, p.getZ(v) * 1.2); }
+        g.computeVertexNormals(); return pz(g, c);
+      }
+      // la borla de la punta: tiras de papel abiertas como pompón
+      function borla(g, y, cs) { g.add(at(bola(.05, cs[0], 7), 0, y, 0)); for (let i = 0; i < 7; i++) { const s = new T.Group(); s.add(at(caja(.036, .27, .012, cs[i % cs.length]), 0, .13, 0)); s.rotation.set(.6 + (i & 1) * .32, i / 7 * TAU, 0, 'YXZ'); s.position.y = y; g.add(s); } }
+      // un pico: a lo largo de +Y, con la base en y = 0
+      function pico(cs) {
+        const g = new T.Group(), H = .64, R0 = .25, NB = 4, rad = y => R0 * (1 - y / H) + .012;
+        for (let b = 0; b < NB; b++) { const y0 = b * H / NB, y1 = (b + 1) * H / NB; g.add(tramo(rad(y0), rad(y1), y0, y1, cs[b & 1], 12, b ? .045 : .02)); }
+        borla(g, H, [cs[1], PAL[(PAL.indexOf(cs[0]) + 2) % 6], '#ffffff', cs[0], PAL[(PAL.indexOf(cs[1]) + 3) % 6]]);
+        return g;
+      }
+      const VP = (() => {
+        const g = new T.Group(), giro = new T.Group(); g.add(giro);
+        const gb = new T.Group(), cb = ['#9b5de5', '#3b9cf2', '#36c46b', '#ffd23f', '#ff8a2e', '#ff4fa3'], NB = 6;
+        for (let b = 0; b < NB; b++) { const a0 = -PI / 2 + b / NB * PI, a1 = a0 + PI / NB; gb.add(tramo(Math.cos(a0) * PIN_R, Math.cos(a1) * PIN_R, Math.sin(a0) * PIN_R, Math.sin(a1) * PIN_R, cb[b], 18, b ? .05 : 0)); }
+        gb.add(at(pz(new T.TorusGeometry(.075, .024, 6, 12), '#e9d9b8'), 0, PIN_R + .06, 0));
+        const bo = new T.Mesh(fundeGeo(gb), mPapel); giro.add(bo);
+        // siete picos alrededor (uno para abajo; arriba queda libre para la cuerda), unos hacia adelante y otros hacia atrás
+        const CP = [['#ff4fa3', '#ffd23f'], ['#ffd23f', '#ff8a2e'], ['#3b9cf2', '#ff4fa3'], ['#36c46b', '#ffd23f'], ['#ff8a2e', '#9b5de5'], ['#9b5de5', '#36c46b'], ['#3b9cf2', '#ffd23f']];
+        const picos = [], arriba = new T.Vector3(0, 1, 0);
+        for (let i = 0; i < 7; i++) {
+          const a = PI + i * TAU / 7, tl = i ? (i % 2 ? .42 : -.34) : 0, d = new T.Vector3(Math.sin(a) * Math.cos(tl), Math.cos(a) * Math.cos(tl), Math.sin(tl)).normalize();
+          const m = new T.Mesh(fundeGeo(pico(CP[i])), mPapel); m.quaternion.setFromUnitVectors(arriba, d); m.position.copy(d).multiplyScalar(PIN_R * .8); giro.add(m);
+          picos.push({ m, p0: m.position.clone(), q0: m.quaternion.clone(), v: new T.Vector3(), w: new T.Vector3(), t: 0, suelto: false });
+        }
+        const cuerda = new T.Mesh(new T.CylinderGeometry(.036, .036, 1, 6).translate(0, -.5, 0), new T.MeshStandardMaterial({ color: '#e6d2ac', roughness: .9, envMapIntensity: .3 }));
+        propios.push(cuerda.geometry, cuerda.material); g.visible = cuerda.visible = false; esc.add(g, cuerda);
+        return { g, giro, bola: bo, picos, cuerda, sac: 0, spin: 0, spinV: 0 };
       })();
+      // dulces que salen al reventar (de adorno: no cuentan)
+      const ND2 = 40, DUL = [];
+      const dul = new T.InstancedMesh(fundeGeo(G(elip(.12, .085, .085, '#ffffff', 10), at(rt(cono(.07, .11, '#f4f0ff', 7), 0, 0, PI / 2), .16, 0, 0), at(rt(cono(.07, .11, '#f4f0ff', 7), 0, 0, -PI / 2), -.16, 0, 0))), mLiso, ND2);
+      dul.frustumCulled = false; dul.instanceMatrix.setUsage(T.DynamicDrawUsage); dul.count = 0; esc.add(dul);
+      ob.position.set(0, -50, 0); ob.scale.setScalar(.001); ob.updateMatrix(); ob.position.set(0, 0, 0); ob.scale.setScalar(1);
+      for (let i = 0; i < ND2; i++) { DUL.push({ v: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: 0, w: 0, s: 0 }); dul.setMatrixAt(i, ob.matrix); dul.setColorAt(i, col.set(i % 7 === 6 ? '#ffffff' : PAL[i % 6])); }
+      ob.updateMatrix();
+      // el palo de cada quien: sale cuando baja la piñata
+      const gPalo = fundeGeo((() => {
+        const g = G(at(cil(.03, .036, 1.02, '#c98d55', 7), 0, .36, 0)); [-.08, .12, .32, .52, .72].forEach((y, i) => g.add(at(cil(.042, .042, .075, PAL[(i * 2) % 6], 8), 0, y, 0)));
+        g.add(at(bola(.055, '#ff4fa3', 7), 0, .88, 0)); for (let i = 0; i < 5; i++) { const s = new T.Group(); s.add(at(caja(.026, .2, .01, PAL[(i + 1) % 6]), 0, .1, 0)); s.rotation.set(.75, i / 5 * TAU, 0, 'YXZ'); s.position.y = .9; g.add(s); }
+        return g;
+      })());
+      propios.push(gPalo);
 
       /* ---------- marcas en el piso: una sola malla para avisos, sombras, aros de los jugadores y ondas ---------- */
       const gDec = new T.PlaneGeometry(2, 2).rotateX(-PI / 2), aD = new T.InstancedBufferAttribute(new Float32Array(ND * 4), 4), aC = new T.InstancedBufferAttribute(new Float32Array(ND * 3), 3);
@@ -721,9 +942,10 @@
               float lu = max(ar, eq); a = max(lu, di * (.34 + .22 * k * (.6 + .4 * sin(t * 18.)))); c = mix(vec3(.5, .03, .05), vC, lu / max(a, .001));
             }
             else if (tp < 3.5) {
-              float f = abs(fract((an + t * .7) * .7958) - .5) * 2., rs = .4 + .4 * f, li = smoothstep(.075, .035, abs(r - rs)), bo = smoothstep(.16, .1, abs(r - rs)), re = smoothstep(.02, -.02, r - rs);
-              float ra = aro(r, .93, .03) * step(.45, fract(an * 2.546 - t * .8));
-              a = max(max(li, bo * .6), max(re * (.66 + .2 * k + .1 * sin(t * 7.)), ra * .95)); c = mix(mix(mix(vec3(.36, .16, .02), vC, re), vC, ra * (1. - bo)), vec3(1., .98, .82), li);
+              float sh = smoothstep(.6, .0, r) * vD.w, u = fract(an * .159155 + .25 + t * .05) * 7., id = floor(u), fr = fract(u);
+              float ar = smoothstep(.075, .035, abs(r - .86)) * smoothstep(.0, .1, fr) * smoothstep(1., .9, fr), vivo = step(id + .5, k * 7.);
+              vec3 cc = clamp(abs(mod(id / 7. * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.) * .8 + .2;
+              float aa = ar * mix(.3, .96, vivo); a = max(sh, aa); c = mix(som, mix(vec3(1.), cc, vivo), aa / max(a, .001));
             }
             else if (tp < 4.5) { a = smoothstep(1., .15, r) * .36; c = som; }
             else if (tp < 5.5) { float ar = smoothstep(.025, -.025, abs(r - .84) - .11), f = fract(an * .15915 + .25), lleno = step(f, k); a = ar * mix(.34, .96, lleno) + smoothstep(.74, .2, r) * .2 * (1. - ar); c = mix(som, mix(vC, vec3(1.), .55 * step(1., k) * (.5 + .5 * sin(t * 9.))), ar); }
@@ -737,10 +959,10 @@
       const dec = new T.InstancedMesh(gDec, mDec, ND); dec.frustumCulled = false; dec.instanceMatrix.setUsage(T.DynamicDrawUsage); dec.count = 0; dec.renderOrder = 2; esc.add(dec);
       let nd = 0;
       const CM = [new T.Color('#fff2b0'), new T.Color('#ffc233'), new T.Color('#ff4a3a'), new T.Color('#ffb61c')], CN = new T.Color('#000000');
-      function marca(x, z, s, tipo, k, alfa, c, y) {
+      function marca(x, z, s, tipo, k, alfa, c, y, w) {
         if (nd >= ND) return;
         ob.position.set(x, y || .035, z); ob.rotation.set(0, 0, 0); ob.scale.set(s, 1, s); ob.updateMatrix(); dec.setMatrixAt(nd, ob.matrix);
-        aD.setXYZW(nd, k, tipo, alfa, 0); aC.setXYZ(nd, c.r, c.g, c.b); nd++;
+        aD.setXYZW(nd, k, tipo, alfa, w || 0); aC.setXYZ(nd, c.r, c.g, c.b); nd++;
       }
       const ondas = []; for (let i = 0; i < 26; i++) ondas.push({ v: 0, d: 1, x: 0, z: 0, s: 1, c: new T.Color() });
       let io = 0;
@@ -760,7 +982,8 @@
       function flota(p, val) {
         let f = null;
         if (val > 0) for (const q of flot) if (q.de === p.i && q.val > 0 && q.v > .62) f = q;      // si acaba de salir uno, se le suma
-        if (f) f.val += val; else { f = flot[ifl]; ifl = (ifl + 1) % flot.length; f.val = val; f.de = p.i; f.x = p.x + (val > 0 ? .62 : -.62) + (Math.random() - .5) * .16; f.z = p.z; f.y = 1.55; }
+        if (f) f.val += val; else { f = flot[ifl]; ifl = (ifl + 1) % flot.length; f.val = val; f.de = p.i; f.x = p.x + (val > 0 ? .62 : -.62) + (Math.random() - .5) * .16; f.z = p.z; f.y = 1.55;
+          for (let r = 0; r < 2; r++) for (const q of flot) if (q !== f && q.sp.visible && q.v > .4 && Math.abs(q.x - f.x) < .8 && Math.abs(q.z - f.z) < .7 && Math.abs(q.y - f.y) < .4) f.y = q.y + .44; }   // que no se encimen
         f.v = .85; f.s = Math.abs(f.val) >= 5 ? 1.45 : 1; f.sp.material.map = texto((f.val > 0 ? '+' : '') + f.val); f.sp.material.color.set(f.val > 0 ? '#ffd84a' : '#ff6a55'); f.sp.visible = true;
       }
 
@@ -774,12 +997,19 @@
         mar.position.y = (fig.H || 1.8) * FS + .28; mar.visible = false;
         const cor = new T.Mesh(gCor, mOro), f = fig.fig; cor.visible = false; cor.castShadow = true;
         if (f && f.head) { cor.position.set(0, (fig.H || 1.8) - (f.headY || 1.3) - .05, -.02); cor.rotation.x = -.1; f.head.add(cor); }
-        return { g, giro, porta, fig, mar, cor, yaw: 0, s: 0, vs: 0, y: 0, vy: 0, arr: 0, gesto: '', tp: Math.random(), cc: new T.Color(p.j.col), alto: (fig.H || 1.8) * FS };
+        // el palo para la piñata va en la mano derecha: se busca dónde termina el brazo
+        let palo = null;
+        if (f && f.arms && f.arms[1]) try {
+          const A = f.arms[1], inv = new T.Matrix4(), bb = new T.Box3(); let ym = 0; g.updateMatrixWorld(true); inv.copy(A.matrixWorld).invert();
+          A.traverse(q => { if (!q.isMesh || !q.geometry) return; if (!q.geometry.boundingBox) q.geometry.computeBoundingBox(); bb.copy(q.geometry.boundingBox).applyMatrix4(q.matrixWorld).applyMatrix4(inv); ym = Math.min(ym, bb.min.y); });
+          palo = new T.Mesh(gPalo, mMate); palo.position.set(0, ym + .1, .03); palo.rotation.x = 2.79; palo.visible = false; A.add(palo);
+        } catch (e) { palo = null; }
+        return { g, giro, porta, fig, mar, cor, palo, paloK: 0, listo: 0, yaw: 0, s: 0, vs: 0, y: 0, vy: 0, arr: 0, gesto: '', tp: Math.random(), cc: new T.Color(p.j.col), alto: (fig.H || 1.8) * FS };
       });
       const gesto = (o, k) => { if (o.gesto !== k) { o.gesto = k; try { o.fig.gesto(k); } catch (e) { /* gesto que no existe */ } } };
 
       /* ---------- marcador, reloj y letreros (no hay en la demostración del menú) ---------- */
-      let hud = null, reloj = null, relojN = null, brillo = null, cartelE = null; const fichas = [];
+      let hud = null, reloj = null, relojN = null, brillo = null, cartelE = null, daleE = null; const fichas = [];
       if (conDom) {
         if (!usos++) { hoja = MINI.el('style', null, CSS, document.head); }
         X.dom.classList.add('ll-raiz');
@@ -810,7 +1040,9 @@
       function encuadra() {
         camP.fov = cam.fov; camP.aspect = cam.aspect; camP.updateProjectionMatrix();
         const tope = 1 - 2 * Math.min(.17, (Hh < 520 ? 52 : 76) / Hh), base = -.95, lado = .955, s = Math.sin(EL), c = Math.cos(EL);
-        const suelo = [[-BX - .7, 0, BZ + 1.5], [BX + .7, 0, BZ + 1.5], [-BX - .7, 0, -BZ], [BX + .7, 0, -BZ]], altos = [[-11.5, LIN[0].y + .25, LIN[0].z], [11.5, LIN[0].y + .25, LIN[0].z], [0, LIN[0].y + .25, LIN[0].z]];
+        const suelo = [[-BX - .7, 0, BZ + 1.5], [BX + .7, 0, BZ + 1.5], [-BX - .7, 0, -BZ], [BX + .7, 0, -BZ]], altos = [];
+        const ya = Hh < 520 ? -1.05 : .25;   // en el celular (pantalla bajita) basta con ver las cabinas: los cables pueden quedar detrás del marcador
+        for (const L of LIN) altos.push([-(XP - 1.9), L.y + ya, L.z], [XP - 1.9, L.y + ya, L.z], [0, L.y + ya, L.z]);
         const mide = (D, zt) => {
           camP.position.set(0, s * D, zt + c * D); camP.lookAt(0, 0, zt); camP.updateMatrixWorld(true);
           let ab = 9, ar = -9, la = 0;
@@ -830,12 +1062,28 @@
         if (sac > 0) { cam.position.x += (Math.random() - .5) * sac * .5; cam.position.y += (Math.random() - .5) * sac * .5; }
         cam.lookAt(co.x, co.y, co.z); domo.position.copy(cam.position);
       }
+      let kCam = 0;
+      function acerca(k0) {
+        const tf = Math.tan(cam.fov * PI / 360), ce = Math.cos(EL), se = Math.sin(EL);
+        for (let k = k0, i = 0; i < 4; i++, k *= .6) {
+          const x = pin.x * .5 * k, z = JG.z + (pin.z + .6 - JG.z) * .45 * k, d = JG.d * (1 - .26 * k);
+          camP.fov = cam.fov; camP.aspect = cam.aspect; camP.updateProjectionMatrix(); camP.position.set(x, se * d, z + ce * d); camP.lookAt(x, 0, z); camP.updateMatrixWorld(true);
+          let ok = true;
+          for (let j = 0; j < 2 * n && ok; j++) { const p = P[j >> 1]; v3.set(p.x, (j & 1) * 2.3, p.z).project(camP); if (Math.abs(v3.x) > .9 || v3.y < -.9 || v3.y > .74) ok = false; }
+          if (ok) { v3.set(pin.x, pin.y + 1.4, pin.z).project(camP); if (v3.y > .74) ok = false; }
+          if (ok || i === 3) { if (!ok) k = 0; m.x = pin.x * .5 * k; m.z = JG.z + (pin.z + .6 - JG.z) * .45 * k; m.d = JG.d * (1 - .26 * k); return; }
+        }
+      }
       function camara(dt) {
         if (fase === 'podio') return;
         let vel = 2.6;
         if (fase === 'intro') { const an = Math.min(1, cam.aspect / 1.6); m.az = Math.sin(tv * .2 - .6) * .34; m.el = .045; m.d = 41 / an; m.x = 0; m.y = 5.4; m.z = -7; vel = 5; }
         else {
           m.az = 0; m.el = EL; m.d = JG.d; m.x = 0; m.y = 0; m.z = JG.z;
+          // con la piñata la cámara se arrima a ella, pero sin dejar a nadie fuera
+          const quiere = fase === 'juego' && (pin.est === 2 || (pin.est === 1 && pin.t > .4) || (pin.est === 3 && pin.t < 1));
+          kCam += ((quiere ? 1 : 0) - kCam) * (1 - Math.exp(-dt * (quiere ? 1.6 : 1.1)));
+          if (kCam > .01) acerca(kCam);
           if (fase === 'remate' && tRem > 1.2 && ganador) { m.x = ganador.x * .62; m.z = JG.z + (ganador.z - JG.z) * .5 + .4; m.y = .8; m.d = Math.max(12, JG.d * .5); m.el = .54; vel = 2.2; }
         }
         const k = 1 - Math.exp(-dt * vel);
@@ -847,10 +1095,55 @@
       const BAJO = [110, 110, 164.8, 110, 130.8, 130.8, 196, 130.8, 146.8, 146.8, 220, 146.8, 164.8, 164.8, 196, 164.8], PENTA = [440, 523.3, 587.3, 659.3, 784, 880, 1046.5], ESC = [1, 1.125, 1.25, 1.5, 1.6667, 2, 2.25, 2.5, 3];
       function musica(dt) {
         if (fase !== 'juego') return; tComp -= dt; if (tComp > 0) return; if (tComp < -.5) tComp = 0;
-        tComp += oro ? .2 : .29; const k = comp++;
-        if (k % 2 === 0) { const f = BAJO[(k >> 1) % 16] * (oro ? 1.5 : 1); son.tono(f, f, .2, 'triangle', .05); }
-        if (oro) { son.ruido(.03, 7000, 5000, .013, 2); if (k % 2) { const f = PENTA[(k * 3) % 7]; son.tono(f, f, .09, 'triangle', .026); } }
+        const fiesta = pin.est === 2;   // con la piñata, más rápido y con palmas
+        tComp += oro ? .2 : fiesta ? .22 : .29; const k = comp++;
+        if (k % 2 === 0) { const f = BAJO[(k >> 1) % 16] * (oro ? 1.5 : fiesta ? 1.335 : 1); son.tono(f, f, .2, 'triangle', .05); }
+        if (fiesta && !oro) { if (k % 2) son.ruido(.05, 2600, 1900, .032, 1.4); if (k % 4 === 1) { const f = PENTA[(k * 3 >> 1) % 7] * 1.5; son.tono(f, f, .08, 'triangle', .022); } }
+        else if (oro) { son.ruido(.03, 7000, 5000, .013, 2); if (k % 2) { const f = PENTA[(k * 3) % 7]; son.tono(f, f, .09, 'triangle', .026); } }
         else if (k % 4 === 3) { const f = PENTA[(k * 5 >> 2) % 7]; son.tono(f, f, .12, 'triangle', .02); }
+      }
+
+      /* ---------- la piñata cada cuadro: baja de su cabina, se columpia, se sacude con los golpes y pierde los picos ---------- */
+      const vA = new T.Vector3(), vB = new T.Vector3(), ABAJO = new T.Vector3(0, -1, 0), VPS = 1.55;   // VPS: la piñata se dibuja más grande que su bola de choque, para que se luzca
+      let pinOn = false;
+      function cuadroPin(dt, ex) {
+        const Vp = VP, c = pin.cab, on = pin.est === 2 && fase === 'juego';
+        if (on !== pinOn) { pinOn = on; if (conDom && X.dom) X.dom.classList.toggle('ll-pinon', on); }   // los nombres se aclaran para que se vea la piñata
+        // los picos que se cayeron y los dulces siguen aunque ya no haya piñata
+        for (const q of Vp.picos) if (q.suelto) {
+          const m = q.m; q.t += dt; q.v.y -= 15 * dt; m.position.addScaledVector(q.v, dt);
+          if (m.position.y < .16) { m.position.y = .16; if (q.v.y < 0) { q.v.y *= -.3; q.v.x *= .5; q.v.z *= .5; q.w.multiplyScalar(.45); } }
+          m.rotation.x += q.w.x * dt; m.rotation.y += q.w.y * dt; m.rotation.z += q.w.z * dt;
+          const e = q.t > 2.3 ? Math.max(.001, 1 - (q.t - 2.3) / .35) : 1; m.scale.setScalar(e); if (q.t > 2.65) { m.visible = false; q.suelto = false; }
+        }
+        let vivos = 0;
+        for (let i = 0; i < ND2; i++) {
+          const d = DUL[i]; if (d.v <= 0) { if (d.s) { d.s = 0; ob.position.set(0, -50, 0); ob.rotation.set(0, 0, 0); ob.scale.setScalar(.001); ob.updateMatrix(); dul.setMatrixAt(i, ob.matrix); vivos++; } continue; }
+          vivos++; d.v -= dt; d.vy -= 15 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; d.r += d.w * dt;
+          if (d.y < .09) { d.y = .09; if (d.vy < 0) { d.vy *= -.35; d.vx *= .55; d.vz *= .55; d.w *= .5; } }
+          ob.position.set(d.x, d.y, d.z); ob.rotation.set(d.r * .6, d.r, 0); ob.scale.setScalar(Math.max(.001, Math.min(1, d.v / .3))); ob.updateMatrix(); dul.setMatrixAt(i, ob.matrix);
+        }
+        dul.count = vivos ? ND2 : 0; if (vivos) dul.instanceMatrix.needsUpdate = true; ob.rotation.set(0, 0, 0); ob.scale.setScalar(1);
+        if (!pin.est || !c) { if (Vp.g.visible || Vp.cuerda.visible) Vp.g.visible = Vp.cuerda.visible = false; return; }
+        // de dónde cuelga y qué tanto ha bajado (k = 1: colgando completa)
+        const L = LIN[PL], px = c.x + L.s * L.v * vl[PL] * ex, py = c.y - 2.3 - c.gol * c.gol * .14, pzz = L.z, bx = pin.x + pin.vx * ex, bz = pin.z + pin.vz * ex;
+        let k = 1, s = 1;
+        if (pin.est === 1) { const u = clamp((pin.t + ex) / BAJA, 0, 1) - 1; k = 1 + 2.4 * u * u * u + 1.4 * u * u; s = .45 + .55 * Math.min(1, k); }
+        else if (pin.est === 3) { const u = clamp(pin.t / (pin.roto ? .5 : .9), 0, 1); k = 1 - u * u; if (!pin.roto) s = Math.max(.001, k); }
+        const tx = px + (bx - px) * k, ty = py + (pin.y + PIN_R - py) * k, tz = pzz + (bz - pzz) * k;
+        Vp.cuerda.visible = k > .03; Vp.g.visible = !(pin.est === 3 && pin.roto);
+        vA.set(tx - px, ty - py, tz - pzz); const lc = vA.length();
+        if (lc > .01) { Vp.cuerda.position.set(px, py, pzz); Vp.cuerda.quaternion.setFromUnitVectors(ABAJO, vA.multiplyScalar(1 / lc)); Vp.cuerda.scale.set(1, lc, 1); }
+        if (!Vp.g.visible) return;
+        // cuelga de la cuerda, gira despacio y se sacude cuando le pegan
+        Vp.sac = Math.max(0, Vp.sac - dt * 2.6); Vp.spinV *= Math.exp(-2.4 * dt); Vp.spin += Vp.spinV * dt; Vp.spin *= Math.exp(-.7 * dt);
+        const sh = Vp.sac * Vp.sac, lr = Math.max(.5, pin.L), sq = 1 + sh * .2 * Math.sin(tv * 40);
+        Vp.g.position.set(tx + Math.sin(tv * 47) * sh * .18, ty - PIN_R * VPS * s + Math.sin(tv * 39) * sh * .1, tz + Math.cos(tv * 43) * sh * .14);
+        Vp.g.rotation.set(-Math.atan2(pin.oz, lr) * k, 0, Math.atan2(pin.ox, lr) * k);
+        Vp.giro.rotation.set(Math.sin(tv * 1.3) * .06 + sh * Math.sin(tv * 31) * .3, Math.sin(tv * .8) * .45 + Vp.spin, Math.sin(tv * 1.7) * .05 + sh * Math.sin(tv * 27) * .25);
+        Vp.g.scale.set(VPS * s * sq, VPS * s / sq, VPS * s * sq);
+        if (pin.est < 3) marca(bx, bz, ALC / .86, 3, (7 - pin.picos) / 7, pin.est === 1 ? clamp(k, 0, 1) : 1, CM[3], .045, .42);
+        if (pin.est === 2 && Math.random() < dt * 5) ch.emite(tx + (Math.random() - .5) * 1.4, ty - .6, tz + (Math.random() - .5) * .8, { n: 1, col: PAL, vel: .3, arriba: .2, tam: .09, vida: 1.4, g: 3, plano: true });
       }
 
       /* ---------- cada cuadro ---------- */
@@ -862,7 +1155,7 @@
         // cabinas, banderines y nubes
         for (let i = 0; i < CAB.length; i++) {
           const c = CAB[i], L = LIN[c.l]; c.gol = Math.max(0, c.gol - dt * 3.2);
-          ob.position.set(c.x + L.s * L.v * velCab * ex, c.y - c.gol * c.gol * .14, L.z); ob.rotation.set(Math.sin(c.gol * 14) * c.gol * .12, 0, Math.sin(tv * 1.7 + c.u0) * (.04 + .03 * kOro)); ob.scale.setScalar(1 + c.gol * .05); ob.updateMatrix();
+          ob.position.set(c.x + L.s * L.v * vl[c.l] * ex, c.y - c.gol * c.gol * .14, L.z); ob.rotation.set(Math.sin(c.gol * 14) * c.gol * .12, 0, Math.sin(tv * 1.7 + c.u0) * (.04 + .03 * kOro)); ob.scale.setScalar(1 + c.gol * .05); ob.updateMatrix();
           cabC.setMatrixAt(i, ob.matrix); cabT.setMatrixAt(i, ob.matrix);
         }
         cabC.instanceMatrix.needsUpdate = cabT.instanceMatrix.needsUpdate = true; ob.rotation.set(0, 0, 0); ob.scale.setScalar(1);
@@ -871,7 +1164,7 @@
         if (fase === 'podio') { cuadroPodio(dt); ch.tick(dt); for (const f of flot) if (f.sp.visible) { f.sp.visible = false; f.v = 0; } return; }
 
         // lo que cae y lo que está en el suelo
-        let nm = 0, nb = 0, nma = 0, hayPin = false;
+        let nm = 0, nb = 0, nma = 0;
         for (let k = 0; k < IT.length; k++) {
           const it = IT[k], s = it.s + (it.est < 2 ? ex : 0), u = it.est < 2 ? Math.min(1, s / it.T) : 1; let x = it.x, z = it.z, y = 0;
           if (it.est === 0) { const e = 1 - (1 - u) * (1 - u); x = it.x0 + (it.x - it.x0) * e; z = it.z0 + (it.z - it.z0) * e; y = Math.max(0, it.y0 + it.v0 * s - .5 * it.g * s * s); }
@@ -892,33 +1185,38 @@
           } else if (it.tipo === MACETA) {
             if (nma < NMA) { ob.position.set(x, y + .45, z); ob.rotation.set(s * 3.4 * (1 - u * .4), it.giro, s * 2.6); ob.scale.setScalar(.35 + .65 * sal); ob.updateMatrix(); mac.setMatrixAt(nma++, ob.matrix); }
             marca(it.x, it.z, RM + .16, 2, u, sal, CM[2]);
-          } else {
-            hayPin = true; pin.g.visible = true; pin.g.position.set(x + Math.sin(tv * 1.6) * .12, y + 1.0, z); pin.g.rotation.z = Math.sin(tv * 2.1) * .13; pin.e.rotation.set(-.5, Math.sin(tv * 2.6) * .75, Math.sin(tv * 1.9) * .1); pin.e.scale.setScalar(1.05 + .06 * Math.sin(tv * 9)); pin.mp.position.y = 1.72; pin.mp.scale.setScalar(sal);
-            marca(it.x, it.z, 1.75, 3, u, sal, CM[3]);
-            if (Math.random() < dt * 14) ch.emite(x + (Math.random() - .5) * 1.2, y + 1 + (Math.random() - .5) * 1.2, z, { n: 1, col: ['#fff6c2', '#ffd23f', '#ffffff'], vel: .4, arriba: .4, tam: .09, vida: .5, g: 1 });
           }
         }
         ob.rotation.set(0, 0, 0); ob.scale.setScalar(1);
         mon.count = nm; bol.count = nb; mac.count = nma; mon.instanceMatrix.needsUpdate = bol.instanceMatrix.needsUpdate = mac.instanceMatrix.needsUpdate = true;
-        if (!hayPin && pin.g.visible) { pin.t += dt; if (pin.t > 1.1) pin.g.visible = false; else { pin.e.scale.setScalar(Math.max(.001, 1 - pin.t * 9)); pin.mp.position.y += dt * 3.2; pin.mp.scale.setScalar(Math.max(.001, 1 - pin.t * .9)); } } else if (hayPin) pin.t = 0;
+        cuadroPin(dt, ex);
 
         // muñecos
         for (let i = 0; i < n; i++) {
           const p = P[i], o = PV[i], x = p.x + p.vx * ex, z = p.z + p.vz * ex, sp = Math.hypot(p.vx, p.vz), mareo = p.atur > 0 && p.tAt === 2;
           o.vy -= 26 * dt; o.y = Math.max(0, o.y + o.vy * dt); if (o.y === 0) o.vy = 0;
           o.g.position.set(x, o.y, z);
-          const hacia = p.atur > 0 ? o.yaw : p.emb > 0 ? p.mira : sp > .9 ? Math.atan2(p.vx, p.vz) : jg ? o.yaw : 0;
-          o.yaw += angdif(o.yaw, hacia) * Math.min(1, dt * (p.emb > 0 ? 30 : 13)); o.giro.rotation.y = o.yaw + (mareo ? Math.sin(tv * 3.1) * .5 : 0);
+          const cercaPin = jg && pin.est === 2 && Math.hypot(pin.x - p.x, pin.z - p.z) < ALC + 1, hacia = p.atur > 0 ? o.yaw : p.emb > 0 || p.gol > 0 ? p.mira : sp > .9 ? Math.atan2(p.vx, p.vz) : cercaPin ? Math.atan2(pin.x - p.x, pin.z - p.z) : jg ? o.yaw : 0;
+          o.yaw += angdif(o.yaw, hacia) * Math.min(1, dt * (p.emb > 0 || p.gol > 0 ? 30 : 13)); o.giro.rotation.y = o.yaw + (mareo ? Math.sin(tv * 3.1) * .5 : 0);
           o.vs += (-210 * o.s - 15 * o.vs) * dt; o.s = clamp(o.s + o.vs * dt, -.42, .42); const sy = 1 + o.s; o.porta.scale.set(1 - o.s * .55, sy, 1 - o.s * .55);
           let modo = false, cara = 'feliz', inc = 0, lad = 0;
           if (mareo) { modo = 'triste'; cara = p.atur > MAREO - .4 ? 'wow' : 'triste'; lad = Math.sin(tv * 7.3) * .17; inc = Math.sin(tv * 5.1) * .1; }
           else if (p.atur > 0) { modo = 'cae'; cara = 'wow'; inc = -.2; }
           else if (p.emb > 0) { modo = 'empuja'; cara = 'enojo'; inc = .2; }
+          else if (p.gol > 0) { modo = false; cara = 'risa'; inc = -.06; }
           else if (fase === 'remate') { if (tRem > .5) { modo = p === ganador ? 'festeja' : orden && orden[n - 1] === p.i && n > 2 ? 'triste' : false; cara = p === ganador ? 'risa' : modo === 'triste' ? 'triste' : 'normal'; } }
           else if (sp > 3.4) { modo = 'corre'; cara = p.racha > 3 ? 'risa' : 'feliz'; } else if (sp > .5) modo = true;
           o.fig.anim(tv + i * .37, modo); gesto(o, cara);
           o.porta.rotation.x += (inc - o.porta.rotation.x) * Math.min(1, dt * 14); o.porta.rotation.z = lad;
           if (o.arr > 0) { o.arr -= dt; const f = o.fig.fig; if (f && f.arms) { const q = Math.min(1, o.arr / .12); f.arms[0].rotation.z += (2.7 - f.arms[0].rotation.z) * q; f.arms[1].rotation.z += (-2.7 - f.arms[1].rotation.z) * q; } }
+          // el palazo: el brazo derecho va para atrás y luego para arriba, hacia la piñata
+          // (junto a la piñata, el palo se queda listo: medio levantado)
+          o.listo += ((cercaPin && p.atur <= 0 && p.emb <= 0 ? 1 : 0) - o.listo) * Math.min(1, dt * 8);
+          if ((p.gol > 0 || o.listo > .01) && o.fig.fig && o.fig.fig.arms) {
+            const A = o.fig.fig.arms[1]; let b = A.rotation.x; b += (-1.75 - b) * o.listo;
+            if (p.gol > 0) { const u = 1 - p.gol / GOL_T; let r = u < .3 ? b + (.5 - b) * (u / .3) : u < .55 ? .5 - 3.05 * ((u - .3) / .25) : -2.55; if (u > .82) r += (b - r) * ((u - .82) / .18); A.rotation.x = r; } else A.rotation.x = b;
+          }
+          if (o.palo) { const quiere = jg && (pinViva() || (pin.est === 3 && pin.t < .7)); o.paloK += ((quiere ? 1 : 0) - o.paloK) * Math.min(1, dt * 9); o.palo.visible = o.paloK > .03; if (o.palo.visible) o.palo.scale.setScalar(.72 * o.paloK); }
           o.mar.visible = mareo; if (mareo) { o.mar.rotation.y = tv * 6.5; o.mar.children.forEach((e, q) => { e.rotation.y = -tv * 6.5; e.position.y = Math.sin(tv * 8 + q * 2) * .06; }); }
           o.g.visible = !(p.inv > 0 && p.atur <= 0 && jg) || Math.sin(tv * 42) > -.25;
           if (p.emb > 0 && Math.random() < .8) ch.emite(x, .15, z, { n: 1, col: ['#ffffff', '#efe6dc'], vel: .9, arriba: 1.1, tam: .17, vida: .34, g: 3 });
@@ -948,7 +1246,8 @@
         pod = { g: new T.Group(), items: [], ancho: 0 }; esc.add(pod.g); pod.g.position.set(0, 0, 1.4);
         if (hud) hud.hidden = true; if (brillo) brillo.classList.remove('ll-on'); if (cartelE) { cartelE.remove(); cartelE = null; }
         P.forEach((p, i) => { pon(i, 0, 0, false); PV[i].g.visible = false; PV[i].cor.visible = false; PV[i].mar.visible = false; });
-        bol.count = mac.count = 0; pin.g.visible = false; dec.count = 0;
+        bol.count = mac.count = 0; dec.count = 0; mJard.visible = false; if (X.dom) X.dom.classList.remove('ll-pinon'); VP.g.visible = VP.cuerda.visible = false; for (const q of VP.picos) q.m.visible = false; for (const d of DUL) d.v = 0; dul.count = 0;
+        PV.forEach(o => { if (o.palo) o.palo.visible = false; }); if (daleE) { daleE.remove(); daleE = null; }
         const xs = [[-1.35, 1.35], [0, -2.6, 2.6], [-1.3, -3.9, 1.3, 3.9]][ord.length - 2] || [0], nm = [8, 5, 3, 2], cs = ['#ffc531', '#d9dfe7', '#e39a5c', '#f3e3cf'];
         pod.ancho = Math.max(...xs.map(Math.abs)) + 1.4;
         ord.forEach((pi, k) => {
@@ -993,8 +1292,7 @@
         tam(w, h) { W = w; Hh = h; cam.aspect = w / h; cam.updateProjectionMatrix(); encuadra(); if (fase !== 'intro' && fase !== 'podio') { Object.assign(co, { az: 0, el: EL, d: JG.d, x: 0, y: 0, z: JG.z }); pose(); } else if (fase === 'intro') { camara(0); Object.assign(co, m); pose(); } },
         muestraHud() { if (hud) hud.hidden = false; },
         sale(it, cb) {
-          if (it.tipo === PINATA) { ui.aviso('¡Piñata!', '#c98300', 1700); son.notas([784, 988, 1175, 1568], .08, 'triangle', .11); pin.t = 0; }
-          else if (tv - tTic > .07) { tTic = tv; const f = it.tipo === MACETA ? 300 : it.tipo === BOLSA ? 620 : 980; son.tono(f, f * (it.tipo === MACETA ? .7 : 1.25), .06, it.tipo === MACETA ? 'square' : 'sine', it.tipo === MACETA ? .028 : .022); }
+          if (tv - tTic > .07) { tTic = tv; const f = it.tipo === MACETA ? 300 : it.tipo === BOLSA ? 620 : 980; son.tono(f, f * (it.tipo === MACETA ? .7 : 1.25), .06, it.tipo === MACETA ? 'square' : 'sine', it.tipo === MACETA ? .028 : .022); }
           ch.emite(it.x0, it.y0 + .1, it.z0, { n: 3, col: it.tipo === MACETA ? ['#ff8a7a', '#ffffff'] : ['#fff6c2', '#ffd23f'], vel: .9, arriba: .2, tam: .1, vida: .3, g: 4 });
         },
         cobra(p, it, v, aire) {
@@ -1016,28 +1314,70 @@
           if (p.hum) ui.aviso('¡Macetazo!', '#e2412f', 1100);
         },
         embiste(p) { const o = PV[p.i]; o.vs -= 3.2; son.ruido(.2, 700, 2800, p.hum ? .1 : .055, .7); ch.emite(p.x, .3, p.z, { n: 7, col: ['#ffffff', p.j.col], vel: 2.4, arriba: 1.5, tam: .16, vida: .38, g: 4 }); onda(p.x, p.z, 1.3, p.j.col, .34); },
-        empujon(A, B, k, nx, nz) {
+        empujon(A, B, k, rob, nx, nz) {
           const o = PV[B.i]; o.s = -.26; o.vy = 3.2; sac = Math.max(sac, .4);
           ch.emite((A.x + B.x) / 2, 1.1, (A.z + B.z) / 2, { n: 12, col: ['#ffffff', '#ffe27a', A.j.col, B.j.col], vel: 3.6, arriba: 2.8, tam: .13, vida: .42 });
           son.tono(240, 90, .14, 'sine', .17); son.ruido(.08, 2000, 800, .09, 1.2);
-          if (k) { flota(B, -k); monedas(); } marcador();
+          if (k + rob) { flota(B, -(k + rob)); monedas(); }
+          if (rob) { flota(A, rob); PV[A.i].vs += 2.5; son.notas([988, 1319], .05, 'square', A.hum ? .05 : .03); ch.emite(A.x, 1.7, A.z, { n: 6, col: ['#fff6c2', '#ffd23f'], vel: 2, arriba: 2.4, tam: .1, vida: .4 }); }
+          marcador();
         },
         choque(A, B) { ch.emite((A.x + B.x) / 2, 1.1, (A.z + B.z) / 2, { n: 14, col: ['#ffffff', '#ffe27a'], vel: 4, arriba: 3, tam: .12, vida: .4 }); son.tono(320, 320, .07, 'square', .07); son.ruido(.1, 3000, 1200, .1, 1.5); sac = Math.max(sac, .45); PV[A.i].s = PV[B.i].s = -.2; },
-        revienta(it, x, z, y) {
-          ch.emite(x, y + 1, z, { n: 46, col: ['#ffd23f', '#fff6c2', '#ff9f1a', '#e9578e', '#19a79e', '#ffffff'], vel: 6, arriba: 5.5, tam: .17, vida: .9 }); ch.emite(x, y + 1.2, z, { n: 26, col: ['#e9578e', '#19a79e', '#8a5cd6', '#ffd23f', '#ffffff'], vel: 3.4, arriba: 5, tam: .13, vida: 2.2, g: 5, plano: true });
-          onda(x, z, 4.6, '#ffd23f', .6); onda(x, z, 2.6, '#ffffff', .4); sac = Math.max(sac, .9);
-          son.ruido(.3, 900, 4200, .2, .5); son.tono(190, 60, .3, 'sine', .2); son.notas([1047, 1319, 1568, 2093], .05, 'triangle', .1);
+        // rachas de macetas: un "¡ojo!" de dos notas para que se note que viene algo
+        patron() { son.tono(660, 560, .1, 'square', .04); son.tono(560, 420, .16, 'square', .04, .11); },
+        pinSale() {
+          const Vp = VP; Vp.bola.visible = true; Vp.sac = 0; Vp.spin = 0; Vp.spinV = 0;
+          for (const q of Vp.picos) { if (q.m.parent !== Vp.giro) Vp.giro.add(q.m); q.m.position.copy(q.p0); q.m.quaternion.copy(q.q0); q.m.scale.setScalar(1); q.m.visible = true; q.suelto = false; q.t = 0; }
+          const c = pin.cab; if (c) { c.gol = 1; ch.emite(c.x, c.y - 2.4, LIN[PL].z, { n: 16, col: PAL, vel: 2.2, arriba: .6, tam: .12, vida: 1.6, g: 3, plano: true }); }
+          son.notas([523, 659, 784, 1047], .07, 'triangle', .1); son.ruido(.6, 450, 1500, .05, 1.2);
+        },
+        pinLista() {
+          son.notas([784, 988, 1175], .06, 'triangle', .08);
+          if (!conDom) return; if (daleE) daleE.remove();
+          daleE = MINI.el('div', 'll-dale', null, X.dom); ['¡Dale,', 'dale,', 'dale!'].forEach(s => MINI.el('b', null, s, daleE));
+        },
+        swing(p) { const o = PV[p.i]; o.vy = Math.max(o.vy, 3.4); o.vs -= 1.4; if (p.hum || tv - tTic > .05) son.ruido(.12, 600, 2400, p.hum ? .07 : .03, .8); },
+        falla() { /* ya sonó el silbido del palo */ },
+        golpea(p) {
+          const Vp = VP, k = pin.gol / pin.nec; Vp.sac = 1; Vp.spinV += (Math.random() < .5 ? -1 : 1) * (2 + Math.random() * 2.5); sac = Math.max(sac, .14); PV[p.i].vs += 2;
+          ch.emite(pin.x, pin.y, pin.z, { n: 9, col: PAL, vel: 3.2, arriba: 2.2, tam: .12, vida: 1.1, g: 6, plano: true });
+          ch.emite(pin.x, pin.y - .2, pin.z, { n: 5, col: ['#ffffff', '#fff3b0'], vel: 4, arriba: 1.5, tam: .1, vida: .25, g: 2 });
+          son.tono(150 + 90 * k, 70, .14, 'sine', p.hum ? .22 : .15); son.ruido(.1, 1700 + 900 * k, 450, p.hum ? .13 : .09, 1.1);
+          if (daleE) { daleE.classList.remove('ll-pum'); void daleE.offsetWidth; daleE.classList.add('ll-pum'); }
+        },
+        // se le cae un pico: sale volando para afuera y rebota en el piso
+        pico(dx, dz) {
+          const Vp = VP; let q = null, c = 0;
+          for (const o of Vp.picos) if (!o.suelto && o.m.parent === Vp.giro && Math.random() * ++c < 1) q = o;
+          if (!q) return;
+          esc.attach(q.m); q.suelto = true; q.t = 0; vB.set(0, 1, 0).applyQuaternion(q.m.quaternion);
+          q.v.set(vB.x * 3 + dx * 1.5, Math.max(1.6, vB.y * 3 + 2.4), vB.z * 3 + dz * 1.5); q.w.set(ra(-9, 9), ra(-9, 9), ra(-9, 9));
+          son.ruido(.2, 3400, 900, .1, .7); son.tono(760, 520, .08, 'triangle', .07);
+          ch.emite(q.m.position.x, q.m.position.y, q.m.position.z, { n: 10, col: PAL, vel: 2.5, arriba: 2, tam: .13, vida: 1.3, g: 5, plano: true });
+        },
+        // revienta: los picos que quedan salen volando, llueven dulces y papelitos (las monedas ya las regó el juego)
+        revienta(p) {
+          const Vp = VP, x = pin.x, y = pin.y, z = pin.z;
+          for (const q of Vp.picos) if (!q.suelto && q.m.parent === Vp.giro) { esc.attach(q.m); q.suelto = true; q.t = .3; vB.set(0, 1, 0).applyQuaternion(q.m.quaternion); q.v.set(vB.x * 5, vB.y * 4 + 3, vB.z * 5); q.w.set(ra(-12, 12), ra(-12, 12), ra(-12, 12)); }
+          Vp.bola.visible = false;
+          let k = 0; for (let i = 0; i < ND2 && k < 28; i++) { const d = DUL[i]; if (d.v > 0) continue; k++; const a = Math.random() * TAU, v = 1.5 + Math.random() * 3.6; d.v = 2.1 + Math.random() * .8; d.s = 1; d.x = x; d.y = y; d.z = z; d.vx = Math.sin(a) * v; d.vz = Math.cos(a) * v; d.vy = 2 + Math.random() * 4.5; d.r = Math.random() * TAU; d.w = ra(-10, 10); }
+          ch.emite(x, y, z, { n: 44, col: PAL.concat(['#ffffff']), vel: 6, arriba: 5, tam: .16, vida: 2.4, g: 5, plano: true });
+          ch.emite(x, y, z, { n: 26, col: ['#ffd23f', '#fff6c2', '#ffffff'], vel: 6.5, arriba: 4, tam: .15, vida: .7 });
+          onda(x, z, 4.6, '#ffd23f', .6); onda(x, z, 2.8, '#ff4fa3', .45); sac = Math.max(sac, .9);
+          son.ruido(.35, 700, 4600, .22, .5); son.tono(210, 55, .36, 'sine', .22); son.notas([784, 988, 1175, 1568, 1976], .055, 'triangle', .11); monedas();
+          if (daleE) { const e = daleE; daleE = null; e.classList.remove('ll-pum'); e.classList.add('ll-fuera'); setTimeout(() => e.remove(), 340); }
+          if (p) { flota(p, BONO); PV[p.i].arr = .5; PV[p.i].vs += 3; ui.aviso('¡' + p.j.n + ' la rompió! +' + BONO, p.j.col, 1700); marcador(); }
         },
         oro() { cartel('¡Lluvia dorada!'); if (reloj) reloj.classList.add('ll-oro'); if (brillo) brillo.classList.add('ll-on'); son.notas([523, 659, 784, 1047, 1319], .075, 'triangle', .13); },
         tiempo() {
-          cartel('¡Tiempo!', 'll-blanco'); if (reloj) { reloj.classList.remove('ll-oro', 'll-ult'); relojN.textContent = '0'; } if (brillo) brillo.classList.remove('ll-on');
+          cartel('¡Tiempo!', 'll-blanco'); if (daleE) { daleE.remove(); daleE = null; } if (reloj) { reloj.classList.remove('ll-oro', 'll-ult'); relojN.textContent = '0'; } if (brillo) brillo.classList.remove('ll-on');
           son.tono(1500, 1500, .55, 'square', .06); son.tono(1130, 1130, .55, 'square', .05); son.ruido(.5, 3200, 3000, .05, 6);
           for (const it of IT) if (it.est < 2 || it.tipo !== MONEDA) ch.emite(it.est === 2 ? it.x : it.cx || it.x, it.est === 2 ? .4 : 2.5, it.est === 2 ? it.z : it.cz || it.z, { n: 4, col: ['#ffffff', '#fff6c2'], vel: 1.4, arriba: 1.2, tam: .12, vida: .4, g: 3 });
           marcador(); dijo = false;
         },
         cierra() {
           ch.cierra(); texs.forEach(x => x.dispose()); propios.forEach(x => x.dispose()); tmp.forEach(x => x.dispose()); esc.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); MINI.suelta(esc);
-          if (conDom) { [hud, brillo, cartelE].forEach(e => e && e.remove()); X.dom.classList.remove('ll-raiz'); if (!--usos && hoja) { hoja.remove(); hoja = null; } }
+          if (conDom) { [hud, brillo, cartelE, daleE].forEach(e => e && e.remove()); X.dom.classList.remove('ll-raiz', 'll-pinon'); if (!--usos && hoja) { hoja.remove(); hoja = null; } }
         }
       };
     }
@@ -1045,13 +1385,13 @@
     if (!pr) {
       V = vista();
       if (!X.demo) {
-        X.ui.intro({ titulo: 'Lluvia de Monedas', regla: 'Las cabinas del teleférico sueltan monedas: corre y atrapa todas las que puedas. Tienes 45 segundos.', accion: 'empujar', pista: 'Las marcas del piso avisan dónde va a caer cada cosa. Si empujas a alguien, tropieza y se le caen 2 monedas.', espera: 3600 })
+        X.ui.intro({ titulo: 'Lluvia de Monedas', regla: 'Las cabinas del teleférico sueltan monedas: atrapa todas las que puedas en 45 segundos. Cuando baje la piñata, ¡pégale hasta que reviente!', accion: 'pegar y empujar', pista: 'Cerca de la piñata, el botón le pega; lejos, empuja y le robas una moneda a quien le des. Las marcas rojas avisan dónde caen las macetas.', espera: 3800 })
           .then(() => { if (hecho) return; fase = 'cuenta'; V.muestraHud(); return X.ui.cuenta(); })
           .then(() => { if (hecho) return; X.ent.limpia(); fase = 'juego'; });
         const cj = X.dom.querySelector('.mn-caja'), rg = cj && cj.querySelector('.mn-regla');
         if (rg) {
           const ley = MINI.el('div', 'll-ley'); rg.after(ley);
-          [['moneda', 'Moneda', 'vale 1'], ['bolsa', 'Bolsa', 'vale 5'], ['maceta', 'Maceta', 'te marea y pierdes 3'], ['estrella', 'Piñata', '¡muchas monedas!']].forEach(([ic, a, b]) => { const d = MINI.el('div', null, null, ley); d.innerHTML = SVG[ic]; MINI.el('b', null, a, d); MINI.el('span', null, b, d); });
+          [['moneda', 'Moneda', 'vale 1'], ['bolsa', 'Bolsa', 'vale 5'], ['maceta', 'Maceta', 'te marea y se te caen 3'], ['pinata', 'Piñata', 'pégale hasta que reviente']].forEach(([ic, a, b]) => { const d = MINI.el('div', null, null, ley); d.innerHTML = SVG[ic]; MINI.el('b', null, a, d); MINI.el('span', null, b, d); });
         }
       }
     }
@@ -1063,7 +1403,8 @@
       dev: {
         P, IT, CAB, cam, get fase() { return fase; }, get t() { return t; }, get orden() { return orden; }, get hecho() { return hecho; }, get oro() { return oro; },
         get pausa() { return pausa; }, set pausa(v) { pausa = !!v; }, get marca() { return P.map(p => p.mon); },
-        suelta(tipo, x, z, dur) { return suelta(tipo, x, z, dur); }, salta(s) { t = clamp(s, 0, DUR - .05); }
+        suelta(tipo, x, z, dur) { return suelta(tipo, x, z, dur); }, salta(s) { t = clamp(s, 0, DUR - .05); },
+        pin, PINT, PAT, NIV, pinata() { if (!pin.est) armaPin(); return pin.est; }, patron(tipo) { patron(tipo); }
       }
     };
   }
