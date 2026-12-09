@@ -1,6 +1,8 @@
 'use strict';
 /* El tablero: las casillas (nodos), los caminos entre ellas y qué es cada una.
    TABLERO.crea() devuelve { N, E, ... }. Cada nodo: { id, x, y, z, tipo, sub, zona, next[], prev, rango, r, pide, otro }.
+   Algunas casillas traen además: spot (nombre del lugar: ahí puede posarse la estrella viajera de su zona), plaza (era un poste de estrella:
+   su zona le pone una placita alrededor) y lugar (clave del rincón de la isla que tiene al lado, en W.lugares, para la cámara).
    Cada camino E['a>b']: { a, b, pts (Vector3 a lo largo del camino), aire (true donde hay puente), sup (superficie), L }.
    Las coordenadas de diseño van como [x, z, y]: x crece al este, z crece al sur, y es la altura. */
 const TABLERO = (() => {
@@ -12,9 +14,9 @@ const TABLERO = (() => {
     roja: { c: '#f0564f', n: 'Roja', d: 'Pierdes 3 monedas.' },
     sorpresa: { c: '#a66bf0', n: 'Sorpresa', d: 'Sale una carta. Puede ser buena o mala.' },
     robo: { c: '#a61e4d', n: 'Robo', d: 'Le quitas 4 monedas a un rival.' },
-    estrella: { c: '#ffab0f', n: 'Estrella', d: 'Al pasar por aquí puedes comprar una estrella.' },
+    estrella: { c: '#ffab0f', n: 'Estrella viajera', d: 'Hay una en la Playa, otra en el Valle y otra en la Altura. Al pasar por su casilla puedes comprarla; luego vuela a otro lugar de su zona.' },
     tienda: { c: '#f06595', n: 'Tienda', d: 'Al pasar por aquí puedes comprar un objeto.' },
-    premio: { c: '#12b886', n: 'Premio', d: 'Algo bueno: un tesoro, la quincena o un regalo.' },
+    premio: { c: '#12b886', n: 'Premio', d: 'Algo bueno: un tesoro, la quincena o un regalo. Los premios de los desvíos se cobran con solo pasar.' },
     trampa: { c: '#2b2530', n: 'Trampa', d: 'Cuidado: olas, bloqueos, telarañas, lava y más.' },
     trufi: { c: '#ff8a3c', n: 'Trufi', d: 'Si caes aquí, el trufi te lleva gratis a la otra parada.' },
     teleferico: { c: '#19b8a6', n: 'Teleférico', d: 'Al pasar o caer aquí puedes pagar 3 monedas y cruzar la ciudad por el aire.' },
@@ -22,14 +24,16 @@ const TABLERO = (() => {
     cima: { c: '#ffc93d', n: 'La cima', d: 'El primero en llegar gana la partida.' },
     vuelo: { c: '#2748a8', n: 'Aeropuerto', d: 'Al pasar o caer aquí puedes pagar 6 monedas y volar al otro aeropuerto. Para aterrizar en La Altura hacen falta 2 estrellas.' },
     duelo: { c: '#5f3dc4', n: 'Duelo', d: 'Retas a un rival a un minijuego de uno contra uno. Quien gana le quita 6 monedas al otro.' },
-    atajo: { c: '#9c6b30', n: 'Atajo secreto', d: 'Un túnel escondido en el volcán. Se abre pagando 5 monedas o con un Pase dorado.' }
+    atajo: { c: '#9c6b30', n: 'Atajo secreto', d: 'Un túnel escondido en el volcán. Se abre pagando 5 monedas o con un Pase dorado.' },
+    lugar: { c: '#0b7285', n: 'Lugar de la isla', d: 'Una casilla junto a un rincón famoso: la farmacia, las gorditas, el cine, la Bolsa… Cada una hace algo distinto.' }
   };
   // Trampas y premios de cada lugar (lo que hacen está en juego.js).
   const SUBS = {
     ola: 'Ola gigante', bloqueo: 'Bloqueo', ciclope: 'Polifemo', telarana: 'Telaraña', derrumbe: 'Derrumbe', videollamada: 'Videollamada', lava: 'Lava', trading: 'Trading',
-    tesoro: 'Tesoro', quincena: 'La quincena', caballo: 'El caballo de Troya', mirador: 'El mirador', maleta: 'La maleta perdida', ofrenda: 'La ofrenda', veta: 'Veta de plata'
+    tesoro: 'Tesoro', quincena: 'La quincena', caballo: 'El caballo de Troya', mirador: 'El mirador', maleta: 'La maleta perdida', ofrenda: 'La ofrenda', veta: 'Veta de plata',
+    farmacia: 'Farmacia Simi', gorditas: 'Gorditas de la Cruz', cine: 'Cine Norte', juegos: 'Juegos de Mesa', levelup: 'Level Up', bolsa: 'La Bolsa', karaoke: 'Karaoke'
   };
-  const PASO = 5.8, K = 12;   // distancia entre casillas y muestras por camino
+  const PASO = 4.5, K = 12;   // distancia entre casillas y muestras por camino
 
   /* ---------- dibujos de las casillas ---------- */
   const icos = {};
@@ -64,6 +68,15 @@ const TABLERO = (() => {
       else if (sub === 'tesoro') { x.fillStyle = W; x.beginPath(); [[128, 44], [206, 112], [128, 216], [50, 112]].forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](p[0], p[1])); x.closePath(); x.fill(); lin([[50, 112], [206, 112]], 8, bg); lin([[96, 112], [128, 44], [160, 112], [128, 216], [96, 112]], 8, bg); }
       else if (sub === 'mirador') { dot(128, 132, 44, W); for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2; lin([[128 + Math.cos(a) * 64, 132 + Math.sin(a) * 64], [128 + Math.cos(a) * 92, 132 + Math.sin(a) * 92]], 14, W); } }
       else { rb(52, 104, 152, 104, 16, W); rb(42, 76, 172, 40, 12, W); rb(116, 76, 24, 132, 0, bg); x.lineWidth = 12; x.strokeStyle = W; x.beginPath(); x.ellipse(104, 60, 24, 16, -.4, 0, PI * 2); x.stroke(); x.beginPath(); x.ellipse(152, 60, 24, 16, .4, 0, PI * 2); x.stroke(); }
+    }
+    else if (tipo === 'lugar') {
+      if (sub === 'farmacia') { rb(100, 46, 56, 164, 18, W); rb(46, 100, 164, 56, 18, W); }
+      else if (sub === 'gorditas') { x.beginPath(); x.ellipse(128, 136, 96, 62, 0, 0, PI * 2); x.fill(); x.fillStyle = bg; x.beginPath(); x.ellipse(128, 120, 66, 22, 0, PI, PI * 2); x.fill(); for (const [px, py] of [[84, 158], [128, 168], [172, 158]]) dot(px, py, 9, bg); }
+      else if (sub === 'cine') { rb(40, 92, 176, 116, 14, W); x.save(); x.translate(40, 92); x.rotate(-.32); rb(0, -40, 176, 34, 8, W); x.fillStyle = bg; for (let i = 0; i < 4; i++) { x.beginPath(); x.moveTo(22 + i * 42, -40); x.lineTo(44 + i * 42, -40); x.lineTo(30 + i * 42, -6); x.lineTo(8 + i * 42, -6); x.closePath(); x.fill(); } x.restore(); x.fillStyle = bg; x.beginPath(); x.moveTo(110, 122); x.lineTo(160, 150); x.lineTo(110, 178); x.closePath(); x.fill(); }
+      else if (sub === 'juegos') { dot(128, 70, 34, W); x.beginPath(); x.moveTo(96, 104); x.lineTo(160, 104); x.lineTo(186, 196); x.lineTo(70, 196); x.closePath(); x.fill(); rb(56, 190, 144, 28, 12, W); }
+      else if (sub === 'levelup') { x.beginPath(); x.moveTo(128, 34); x.lineTo(214, 128); x.lineTo(162, 128); x.lineTo(162, 214); x.lineTo(94, 214); x.lineTo(94, 128); x.lineTo(42, 128); x.closePath(); x.fill(); }
+      else if (sub === 'bolsa') { for (const [px, y0, y1, h0, h1] of [[72, 64, 200, 96, 168], [128, 44, 176, 70, 140], [184, 88, 214, 120, 190]]) { lin([[px, y0], [px, y1]], 10, W); rb(px - 22, h0, 44, h1 - h0, 8, W); } }
+      else { rb(92, 38, 72, 112, 36, W); x.lineWidth = 14; x.strokeStyle = W; x.beginPath(); x.arc(128, 112, 62, 0, PI); x.stroke(); lin([[128, 174], [128, 212]], 14, W); lin([[92, 214], [164, 214]], 14, W); x.fillStyle = bg; for (let i = 0; i < 3; i++) rb(104, 60 + i * 20, 48, 7, 3, bg); }
     }
     else if (tipo === 'trampa') {
       x.fillStyle = Y; x.strokeStyle = Y;
@@ -104,7 +117,7 @@ const TABLERO = (() => {
     const N = [], E = {};
     const V3 = p => new T.Vector3(p[0], p[2], p[1]);
     const curva = (pts, cerrada) => new T.CatmullRomCurve3(pts.map(V3), !!cerrada, 'centripetal');
-    const nodo = (v, spec, zona) => { const [tipo, sub] = (spec || 'azul').split(':'), n = { id: N.length, x: v.x, y: v.y, z: v.z, tipo, sub: sub || null, zona, next: [], prev: -1, rango: zona * 1000, r: 1.25 }; N.push(n); return n; };
+    const nodo = (v, spec, zona) => { const [tipo, sub] = (spec || 'azul').split(':'), n = { id: N.length, x: v.x, y: v.y, z: v.z, tipo, sub: sub || null, zona, next: [], prev: -1, rango: zona * 1000, r: 1.1 }; N.push(n); return n; };
     const une = (a, b, pts, sup) => {
       a.next.push(b.id); if (b.prev < 0) b.prev = a.id;
       let L = 0; for (let i = 1; i < pts.length; i++) L += pts[i].distanceTo(pts[i - 1]);
@@ -130,73 +143,95 @@ const TABLERO = (() => {
     const cerca = (ns, x, z) => ns.reduce((a, b) => Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a);
     const pon = (n, spec, ex) => { const [tipo, sub] = spec.split(':'); n.tipo = tipo; n.sub = sub || null; Object.assign(n, ex); return n; };
 
+    // la casilla más cercana a (x, z) que sigue siendo sencilla (azul, roja o sorpresa, sin estrella ni lugar ni cruce)
+    const sencilla = n => (n.tipo === 'azul' || n.tipo === 'roja' || n.tipo === 'sorpresa') && !n.spot && !n.lugar && n.next.length < 2 && !N.some(m => m.next.length > 1 && m.next.includes(n.id));
+    const cercaLibre = (ns, x, z) => cerca(ns.filter(sencilla), x, z);
+    // spot: aquí puede posarse la estrella viajera de la zona; el nombre completa la frase "La estrella de la Playa está …"
+    const spot = (ns, x, z, nombre, ex) => { const n = cercaLibre(ns, x, z); n.tipo = 'azul'; n.sub = null; n.spot = nombre; Object.assign(n, ex); return n; };
+    const lugar = (ns, x, z, sub, clave) => { const n = cercaLibre(ns, x, z); n.tipo = 'lugar'; n.sub = sub; n.lugar = clave; return n; };
+
     /* LA PLAYA: un lazo largo por la bahía. Va por la orilla hacia el oeste y regresa por el paseo de palmeras. */
-    const P = lazo([[6, 63, 1.3], [-10, 64.5, 1.3], [-24, 62, 1.3], [-33, 55, 1.3], [-32, 46, 1.4], [-22, 40.5, 1.5], [-6, 39, 1.6], [10, 39.5, 1.6], [26, 41.5, 1.5], [36, 48, 1.4], [36, 57, 1.3], [24, 62.5, 1.3]], 28, 0, 'tabla');
+    const P = lazo([[6, 63, 1.3], [-10, 64.5, 1.3], [-24, 62, 1.3], [-33, 55, 1.3], [-32, 46, 1.4], [-22, 40.5, 1.5], [-6, 39, 1.6], [10, 39.5, 1.6], [26, 41.5, 1.5], [36, 48, 1.4], [36, 57, 1.3], [24, 62.5, 1.3]], 36, 0, 'tabla');
     pon(P[0], 'salida');
-    pon(cerca(P, -18, 63.5), 'trampa:ola'); pon(cerca(P, -33, 52), 'estrella'); pon(cerca(P, -12, 39.5), 'tienda'); pon(cerca(P, 16, 40), 'robo'); pon(cerca(P, 30, 61), 'trampa:ola');
-    // Isla de la Odisea: un desvío por dos puentes de madera
+    pon(cerca(P, -18, 63.5), 'trampa:ola'); pon(cerca(P, -12, 39.5), 'tienda'); pon(cerca(P, 16, 40), 'robo'); pon(cerca(P, 30, 61), 'trampa:ola');
+    // Isla de la Odisea: un desvío largo y rico por dos puentes de madera
     const oIn = cerca(P, 36, 48), oOut = cerca(P, 35.5, 57.5);
-    const O = tramo(oIn, [[45, 45, 1.5], [54, 42, 2.3], [63, 38, 2.3], [71, 33, 3], [80, 31, 4.6], [87, 37, 3.6], [86, 46, 2.6], [77, 50, 2.0], [67, 50, 1.9], [58, 53, 2.3], [48, 56, 1.6]], oOut, 17, 0, 'piedra');
-    pon(cerca(O, 71, 33), 'premio:caballo'); pon(cerca(O, 80, 31), 'estrella'); pon(cerca(O, 87.5, 39), 'trampa:ciclope'); pon(cerca(O, 80, 49.5), 'premio:tesoro'); pon(cerca(O, 67, 50), 'sorpresa');
+    const O = tramo(oIn, [[45, 45, 1.5], [54, 42, 2.3], [63, 38, 2.3], [71, 33, 3], [80, 31, 4.6], [87, 37, 3.6], [86, 46, 2.6], [77, 50, 2.0], [67, 50, 1.9], [58, 53, 2.3], [48, 56, 1.6]], oOut, 22, 0, 'piedra', ['azul', 'azul', 'azul', 'azul', 'sorpresa', 'azul', 'azul', 'azul', 'azul', 'sorpresa', 'azul', 'azul', 'azul', 'azul', 'azul', 'sorpresa', 'azul', 'azul', 'sorpresa', 'azul', 'azul', 'azul']);
+    pon(cerca(O, 71, 33), 'premio:caballo'); pon(cerca(O, 87.5, 39), 'trampa:ciclope'); pon(cerca(O, 80, 49.5), 'premio:tesoro'); pon(cerca(O, 62, 51.5), 'tienda');
     [oIn, oOut].forEach(n => pon(n, 'azul'));
 
     /* EL VALLE */
-    const V = lazo([[-36, 17, 9], [-50, 19, 9], [-63, 15, 9], [-70, 5, 9], [-66, -6, 9], [-54, -11, 9], [-40, -11.5, 9], [-27, -8, 9], [-19, 1, 9], [-22, 11, 9]], 22, 1, 'adoquin');
+    const V = lazo([[-36, 17, 9], [-50, 19, 9], [-63, 15, 9], [-70, 5, 9], [-66, -6, 9], [-54, -11, 9], [-40, -11.5, 9], [-27, -8, 9], [-19, 1, 9], [-22, 11, 9]], 28, 1, 'adoquin');
     const tr1 = cerca(V, -50, 19), tr2 = cerca(V, -42, -11.5); pon(tr1, 'trufi', { otro: tr2.id }); pon(tr2, 'trufi', { otro: tr1.id });
-    pon(cerca(V, -58, -10), 'estrella'); pon(cerca(V, -19.5, 3), 'tienda'); pon(cerca(V, -31, -10), 'robo'); pon(cerca(V, -24, 12.5), 'trampa:bloqueo'); pon(cerca(V, -69.5, 1), 'trampa:bloqueo');
+    pon(cerca(V, -19.5, 3), 'tienda'); pon(cerca(V, -31, -10), 'robo'); pon(cerca(V, -24, 12.5), 'trampa:bloqueo'); pon(cerca(V, -69.5, 1), 'trampa:bloqueo');
     // el camino del Cristo: sube el cerro y vuelve a bajar
     const cIn = cerca(V, -63, 15), cOut = cerca(V, -66, -6);
-    const CR = tramo(cIn, [[-73, 15, 11.5], [-81, 10, 14], [-86, 3, 16], [-80, -5, 13.5], [-72, -8, 11]], cOut, 8, 1, 'sendero');
-    pon(cerca(CR, -86, 3), 'premio:mirador'); pon(cerca(CR, -81, -4), 'estrella');
+    const CR = tramo(cIn, [[-73, 15, 11.5], [-81, 10, 14], [-86, 3, 16], [-80, -5, 13.5], [-72, -8, 11]], cOut, 10, 1, 'sendero', ['azul', 'sorpresa', 'azul', 'roja', 'azul', 'azul', 'azul', 'sorpresa', 'azul', 'azul']);
+    pon(cerca(CR, -86, 3), 'premio:mirador');
     [cIn, cOut].forEach(n => pon(n, 'azul'));
 
     /* LA ALTURA: el centro de oficinas al este y el barrio de ladrillo al oeste */
-    const A = lazo([[-18, -22, 18.6], [-4, -19, 18.2], [12, -18.5, 18.2], [26, -21, 18.2], [35, -29, 18.3], [34, -40, 18.8], [24, -47, 19.6], [8, -49, 20.6], [-8, -48.5, 21.4], [-22, -46, 22], [-31, -38, 21.5], [-29, -28, 20]], 28, 2, 'ciudad');
+    const A = lazo([[-18, -22, 18.6], [-4, -19, 18.2], [12, -18.5, 18.2], [26, -21, 18.2], [35, -29, 18.3], [34, -40, 18.8], [24, -47, 19.6], [8, -49, 20.6], [-8, -48.5, 21.4], [-22, -46, 22], [-31, -38, 21.5], [-29, -28, 20]], 36, 2, 'ciudad');
     const te1 = cerca(A, 35, -31), te2 = cerca(A, -31, -36); pon(te1, 'teleferico', { otro: te2.id }); pon(te2, 'teleferico', { otro: te1.id });
-    pon(cerca(A, 14, -18.5), 'premio:quincena'); pon(cerca(A, 27, -21.5), 'trampa:videollamada'); pon(cerca(A, 2, -18.8), 'tienda'); pon(cerca(A, 33, -42), 'estrella');
-    pon(cerca(A, -2, -49), 'robo'); pon(cerca(A, -15, -47.5), 'trampa:derrumbe'); pon(cerca(A, -29.5, -29), 'estrella'); pon(cerca(A, 14, -48.5), 'trampa:videollamada');
+    pon(cerca(A, 14, -18.5), 'premio:quincena'); pon(cerca(A, 27, -21.5), 'trampa:videollamada'); pon(cerca(A, 2, -18.8), 'tienda');
+    pon(cerca(A, -2, -49), 'robo'); pon(cerca(A, 12, -49), 'trampa:trading');
 
     /* las subidas con puerta */
     const f1 = cerca(P, -22, 40.5), f2 = cerca(V, -27, -8), f3 = cerca(A, 24, -47);
     [f1, f2, f3].forEach(n => pon(n, 'azul'));
-    const S1 = tramo(f1, [[-27, 35.5, 1.6], [-40, 31, 4.6], [-33, 25.5, 7.4]], V[0], 5, 1, 'escalera', ['puerta', 'azul', 'sorpresa', 'azul', 'roja']); S1[0].pide = 1;
-    const S2 = tramo(f2, [[-21, -10, 9.4], [-13, -9, 12.2], [-10, -15, 15.2]], A[0], 5, 2, 'escalera', ['puerta', 'azul', 'roja', 'sorpresa', 'azul']); S2[0].pide = 2;
+    const S1 = tramo(f1, [[-27, 35.5, 1.6], [-40, 31, 4.6], [-33, 25.5, 7.4]], V[0], 6, 1, 'escalera', ['puerta', 'azul', 'sorpresa', 'azul', 'azul', 'roja']); S1[0].pide = 1;
+    const S2 = tramo(f2, [[-21, -10, 9.4], [-13, -9, 12.2], [-10, -15, 15.2]], A[0], 6, 2, 'escalera', ['puerta', 'azul', 'roja', 'sorpresa', 'azul', 'azul']); S2[0].pide = 2;
     pon(V[0], 'azul'); pon(A[0], 'azul');
 
     /* EL VOLCÁN: la quebrada de las arañas y la espiral hasta la cima */
-    const Q0 = tramo(f3, [[27, -53, 20.8], [30, -60, 23.2]], null, 2, 3, 'canon', ['puerta', 'azul']); Q0[0].pide = 3;
-    const X1 = Q0[1];
-    const Qc = tramo(X1, [[27.5, -66, 25.2], [31, -72.5, 27.4], [38, -77, 29.5]], null, 3, 3, 'canon', ['trampa:telarana', 'sorpresa', 'azul']), X2 = Qc[2];   // corto y con telarañas
-    const Ql = tramo(X1, [[38, -60, 24.2], [44.5, -64.5, 25.8], [46, -71, 27.8]], X2, 4, 3, 'canon', ['azul', 'premio:tesoro', 'azul', 'roja']);                 // largo y tranquilo
-    const Q2 = tramo(X2, [[44.5, -77, 30.8], [50, -73, 32]], null, 2, 3, 'basalto', ['trampa:telarana', 'azul']), S0 = Q2[1];
+    const Q0 = tramo(f3, [[27, -53, 20.8], [30, -60, 23.2]], null, 3, 3, 'canon', ['puerta', 'azul', 'sorpresa']); Q0[0].pide = 3;
+    const X1 = Q0[Q0.length - 1];
+    const Qc = tramo(X1, [[27.5, -66, 25.2], [31, -72.5, 27.4], [38, -77, 29.5]], null, 4, 3, 'canon', ['trampa:telarana', 'sorpresa', 'azul', 'azul']), X2 = Qc[Qc.length - 1];   // corto y con telarañas
+    const Ql = tramo(X1, [[38, -60, 24.2], [44.5, -64.5, 25.8], [46, -71, 27.8]], X2, 5, 3, 'canon', ['azul', 'premio:tesoro', 'azul', 'azul', 'sorpresa']);                 // largo y tranquilo
+    const Q2 = tramo(X2, [[44.5, -77, 30.8], [50, -73, 32]], null, 3, 3, 'basalto', ['trampa:telarana', 'azul', 'azul']), S0 = Q2[Q2.length - 1];
     const t0 = Math.atan2(S0.z - VC[1], S0.x - VC[0]), r0 = Math.hypot(S0.x - VC[0], S0.z - VC[1]), esp = [];
     for (let i = 1; i <= 9; i++) { const t = i / 9, a = t0 - t * PI * 1.5, r = r0 + (9.6 - r0) * t; esp.push([VC[0] + Math.cos(a) * r, VC[1] + Math.sin(a) * r, 32 + 14.6 * t]); }
-    const SP = tramo(S0, esp, null, 13, 3, 'basalto', ['azul', 'roja', 'sorpresa', 'trampa:lava', 'azul', 'tienda', 'robo', 'azul', 'trampa:lava', 'sorpresa', 'roja', 'trampa:lava', 'azul']);
-    const borde = SP[12], CI = tramo(borde, [[(borde.x + VC[0]) / 2, (borde.z + VC[1]) / 2, 47.4], [VC[0], VC[1], 47.2]], null, 1, 3, 'piedra', ['cima'])[0];
-    /* ---------- etapa 3: lo nuevo se crea al final para que las casillas de antes conserven su número ---------- */
-    // Aeropuerto de la Playa: un desvío corto a la península del sur
+    const SP = tramo(S0, esp, null, 16, 3, 'basalto', ['azul', 'roja', 'sorpresa', 'trampa:lava', 'azul', 'azul', 'tienda', 'robo', 'azul', 'duelo', 'trampa:lava', 'sorpresa', 'azul', 'roja', 'trampa:lava', 'azul']);
+    const borde = SP[SP.length - 1], CI = tramo(borde, [[(borde.x + VC[0]) / 2, (borde.z + VC[1]) / 2, 47.4], [VC[0], VC[1], 47.2]], null, 1, 3, 'piedra', ['cima'])[0];
+    /* ---------- los desvíos de la etapa 3 ---------- */
+    // Aeropuerto de la Playa: un desvío por la península del sur (de aquí se vuela a La Altura)
     const aIn = cerca(P, -12, 64), aOut = cerca(P, -33, 56);
-    const AP = tramo(aIn, [[-16, 71, 1.4], [-24, 77, 1.5], [-34, 80, 1.55], [-44, 78, 1.55], [-49, 70, 1.5], [-43, 62, 1.4]], aOut, 11, 0, 'ciudad', ['azul', 'sorpresa', 'azul', 'premio:maleta', 'vuelo', 'azul', 'duelo', 'sorpresa', 'azul', 'roja', 'azul']);
+    const AP = tramo(aIn, [[-16, 71, 1.4], [-24, 77, 1.5], [-34, 80, 1.55], [-44, 78, 1.55], [-49, 70, 1.5], [-43, 62, 1.4]], aOut, 14, 0, 'ciudad', ['azul', 'sorpresa', 'azul', 'azul', 'azul', 'azul', 'azul', 'azul', 'sorpresa', 'azul', 'azul', 'roja', 'azul', 'azul']);
+    pon(cerca(AP, -29.2, 79.1), 'premio:maleta'); pon(cerca(AP, -45.9, 76.3), 'duelo');
     // Querétaro: un desvío por la pradera, entre los arcos y el centro histórico
     const qIn = cerca(P, 9, 39), qOut = cerca(P, 26, 42);
-    const QR = tramo(qIn, [[5, 32, 2.5], [3.2, 25, 2.5], [6, 18.8, 2.5], [13, 17.2, 2.5], [20, 20.5, 2.5], [25.5, 27.5, 2.5], [28.5, 34.5, 2.4]], qOut, 10, 0, 'adoquin', ['azul', 'sorpresa', 'roja', 'premio:ofrenda', 'azul', 'tienda', 'sorpresa', 'duelo', 'azul', 'sorpresa']);
+    const QR = tramo(qIn, [[5, 32, 2.5], [3.2, 25, 2.5], [6, 18.8, 2.5], [13, 17.2, 2.5], [20, 20.5, 2.5], [25.5, 27.5, 2.5], [28.5, 34.5, 2.4]], qOut, 13, 0, 'adoquin', ['azul', 'azul', 'sorpresa', 'azul', 'azul', 'azul', 'azul', 'sorpresa', 'azul', 'azul', 'roja', 'azul', 'sorpresa']);
+    pon(cerca(QR, 5.9, 18.8), 'premio:ofrenda'); pon(cerca(QR, 16.7, 18.4), 'tienda'); pon(cerca(QR, 24.6, 26.1), 'duelo');
     // El aeropuerto de El Alto: una lengua de la meseta con la pista al borde del barranco
     const eIn = cerca(A, 22, -20);
-    const EA = tramo(eIn, [[30, -17.5, 18.2], [39, -17.5, 18.2], [47, -19, 18.2], [47, -25.5, 18.25]], te1, 7, 2, 'ciudad', ['azul', 'sorpresa', 'azul', 'vuelo', 'azul', 'duelo', 'azul']);
+    const EA = tramo(eIn, [[30, -17.5, 18.2], [39, -17.5, 18.2], [47, -19, 18.2], [47, -25.5, 18.25]], te1, 9, 2, 'ciudad', ['azul', 'sorpresa', 'azul', 'azul', 'azul', 'azul', 'azul', 'azul', 'azul']);
+    pon(cerca(EA, 45.9, -26.5), 'duelo'); pon(cerca(EA, 34.5, -17.5), 'premio:maleta');   // también aquí se pierden maletas
     // La mina: del barrio de ladrillo a la bocamina, por dos puentes colgantes
     const mIn = cerca(A, -23, -46), mOut = cerca(A, -31, -32);
-    const MI = tramo(mIn, [[-31, -48.5, 22.2], [-40, -47.6, 22.6], [-49, -48, 22.6], [-57, -52, 25.1], [-58.5, -44, 23.6], [-52, -37, 21.8], [-43, -32.5, 20.9]], mOut, 11, 2, 'sendero', ['azul', 'sorpresa', 'azul', 'roja', 'azul', 'premio:veta', 'trampa:derrumbe', 'sorpresa', 'duelo', 'azul', 'azul']);
+    const MI = tramo(mIn, [[-31, -48.5, 22.2], [-40, -47.6, 22.6], [-49, -48, 22.6], [-57, -52, 25.1], [-58.5, -44, 23.6], [-52, -37, 21.8], [-43, -32.5, 20.9]], mOut, 14, 2, 'sendero', ['azul', 'sorpresa', 'azul', 'azul', 'roja', 'azul', 'azul', 'azul', 'azul', 'sorpresa', 'azul', 'azul', 'azul', 'azul']);
+    pon(cerca(MI, -58.2, -50.2), 'premio:veta'); pon(cerca(MI, -58.5, -44), 'trampa:derrumbe'); pon(cerca(MI, -49.6, -35.3), 'duelo');
     [aIn, aOut, qIn, qOut, eIn, mIn, mOut].forEach(n => pon(n, 'azul'));
-    pon(cerca(A, -17, -47), 'azul');                 // el derrumbe se mudó a la mina
-    pon(cerca(A, 12, -49), 'trampa:trading');        // junto a la Bolsa: la casilla de trading
-    const vu1 = AP[4], vu2 = EA[3]; vu1.otro = vu2.id; vu2.otro = vu1.id;
-    pon(cerca(V, -48, -12), 'duelo'); pon(SP[7], 'duelo');
-    pon(S0, 'atajo', { otro: SP[4].id });           // el túnel de lava: del pie de la espiral a media subida
+    const vu1 = cerca(AP, -35.1, 80), vu2 = cerca(EA, 44.4, -17.9); pon(vu1, 'vuelo', { otro: vu2.id }); pon(vu2, 'vuelo', { otro: vu1.id });
+    pon(cerca(V, -48, -12), 'duelo');
+    pon(S0, 'atajo', { otro: SP[5].id });           // el túnel de lava: del pie de la espiral a media subida
     // en el volcán cuenta qué tan arriba vas
     let k = 0; [...Q0, ...Qc, ...Ql, ...Q2, ...SP, CI].forEach(n => { n.rango = 3000 + (++k); }); Ql.forEach((n, i) => { n.rango = Qc[0].rango + i * .5; });
 
+    /* ---------- la estrella viajera: dónde se puede posar en cada zona (en los lazos y en los desvíos) ---------- */
+    const ePlaya = [
+      spot(P, -33, 52, 'en la plaza de la Playa', { plaza: 1 }), spot(P, 29, 43.5, 'en el paseo de las palmeras'), spot(P, 15.5, 63.2, 'junto al Tinto de verano'),
+      spot(AP, -40.5, 79.5, 'en el aeropuerto de la Playa'), spot(QR, 12, 17.2, 'en Querétaro, junto a los Arcos'), spot(O, 80, 31, 'en la isla de la Odisea')];
+    const eValle = [
+      spot(V, -58, -10, 'en la placita del Valle', { plaza: 1 }), spot(CR, -81, -4, 'en el cerro del Cristo'), spot(V, -21.5, 7, 'junto a la florería'), spot(V, -57, 18, 'junto a la laguna')];
+    const eAltura = [
+      spot(A, 33, -42, 'junto a la Green Tower', { plaza: 1 }), spot(A, -29.5, -29, 'junto a Level Up', { plaza: 1 }), spot(EA, 39, -17.5, 'en el aeropuerto de El Alto'),
+      spot(MI, -53.5, -50.5, 'en la mina'), spot(A, -7, -48.6, 'junto a la cancha de pádel'), spot(A, 7.5, -18.4, 'junto al café')];
+    /* ---------- casillas de lugar: junto a un rincón famoso de la isla (la clave es la de W.lugares, para la cámara) ---------- */
+    lugar(P, -13.3, 32.9, 'farmacia', 'farmacia'); lugar(QR, 0.5, 26.9, 'gorditas', 'gorditas'); lugar(V, -35.6, -16.4, 'cine', 'cine'); lugar(V, -61.7, -2.8, 'juegos', 'juegosMesa');
+    lugar(A, -21.6, -30.4, 'levelup', 'levelUp'); lugar(A, 17, -25.2, 'bolsa', 'bbv'); lugar(A, 28.3, -37.6, 'karaoke', 'karaoke');
+
     N.forEach(n => {
-      if (n.tipo === 'salida' || n.tipo === 'puerta') n.r = 1.45; if (n.tipo === 'cima') n.r = 1.9;
+      n.r = 1.1; if (n.tipo === 'salida' || n.tipo === 'puerta') n.r = 1.3; if (n.tipo === 'cima') n.r = 1.9;
       const b = N[n.next[0]]; n.dir = b ? Math.atan2(b.x - n.x, b.z - n.z) : 0;
     });
     // descansos: junto a cada casilla el camino se pone plano a su altura, para que la casilla no quede enterrada en la cuesta
@@ -210,7 +245,8 @@ const TABLERO = (() => {
       e.L = 0; for (let i = 1; i < e.pts.length; i++) e.L += e.pts[i].distanceTo(e.pts[i - 1]);
     }
     return {
-      N, E, P, V, A, O, CR, S1, S2, Q: [...Q0, ...Qc, ...Ql, ...Q2], SP, AP, QR, EA, MI, PUENTES, LLANOS, VC,
+      N, E, P, V, A, O, CR, S1, S2, Q: [...Q0, ...Qc, ...Ql, ...Q2], Q0, Qc, Ql, Q2, X1: X1.id, X2: X2.id, SP, AP, QR, EA, MI, PUENTES, LLANOS, VC,
+      spots: [ePlaya.map(n => n.id), eValle.map(n => n.id), eAltura.map(n => n.id)], lugares: N.filter(n => n.lugar).map(n => n.id),
       aeropuerto: [vu1.id, vu2.id], atajo: S0.id,
       inicio: P[0].id, cima: CI.id, entradaVolcan: S0.id, puertas: [S1[0].id, S2[0].id, Q0[0].id],
       teleferico: [te1.id, te2.id], trufi: [tr1.id, tr2.id]

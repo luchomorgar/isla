@@ -31,6 +31,7 @@ const FIG = (() => {
       { id: 'polo', n: 'Polo negro', top: { t: 'polo', c: NEGRO, c2: '#dcebf3', manga: .36 }, bot: { t: 'pant', c: '#9a9da6' }, pies: { t: 'tenis', c: BLANCO }, reloj: 1 },
       { id: 'sudadera', n: 'Sudadera gris', top: { t: 'sudadera', c: '#c6c8cd', c2: BLANCO, manga: 1 }, bot: { t: 'pant', c: '#272c3c' }, pies: { t: 'tenis', c: BLANCO }, reloj: 1, pulsera: 1 },
       { id: 'conferencia', n: 'De conferencia', top: { t: 'tee', c: '#232327', manga: .36, metido: 1 }, bot: { t: 'pant', c: '#19191d' }, pies: { t: 'zapato', c: '#1a1a1e' }, reloj: 1, pulsera: 1, gafete: 1, cinturon: '#0f0f12' },
+      { id: 'terno', n: 'Terno gris', top: { t: 'saco', c: '#41444b', c2: '#33363c', camisa: '#fbfaf6', corbata: '#1b2030', manga: .74, puno: '#fbfaf6' }, bot: { t: 'pant', c: '#41444b' }, pies: { t: 'zapato', c: '#141417' } },
       { id: 'yate', n: 'De yate', top: { t: 'camisa', c: '#26365a', manga: .56, botones: '#f4f1ea', arremangada: 1, abierta: 1 }, bot: { t: 'short', c: '#1b1c21', largo: .5 }, pies: { t: 'sandalia', c: '#4a3324', tiras: 1 }, reloj: 1, pulsera: 1 },
       { id: 'playa', n: 'De playa', top: { t: 'tee', c: '#1f2c4d', manga: .34, ribete: '#ffffff' }, bot: { t: 'short', c: '#a9b8d2', largo: .5, cordon: '#ffffff' }, pies: { t: 'chancla', c: '#2a2e38' }, gorra: { c: '#f2ebdd', c2: '#5d7fb3', parche: '#2f4a78' }, pulsera: 1, pulseraTela: '#ffd02e' },
       { id: 'gym', n: 'De gimnasio', top: { t: 'tee', c: '#1e2b4f', manga: .34, tono: '#2a3b67' }, bot: { t: 'short', c: '#17181c', largo: .36, ancho: 1.2 }, pies: { t: 'tenis', c: '#ffffff', c2: '#ffffff', franja: '#17181c', bajo: 1 }, medias: { c: '#ffffff', alto: .158 }, reloj: 1, pulsera: 1 }
@@ -38,11 +39,12 @@ const FIG = (() => {
     yorka: [
       { id: 'negro', n: 'Top negro y pantalón crema', top: { t: 'tank', c: NEGRO }, bot: { t: 'pant', c: CREMA, flare: 1.3 }, pies: { t: 'tenis', c: BLANCO }, collar: 1, aretes: 1 },
       { id: 'falda', n: 'Falda de flores', top: { t: 'tirantes', c: NEGRO, u0: .5, u1: .8 }, bot: { t: 'falda3' }, pies: { t: 'sandalia', c: BLANCO }, collar: 1, aretes: 1, pulseraOro: 1 },
+      { id: 'volantes', n: 'Falda de volantes', top: { t: 'halter', c: '#50533a' }, bot: { t: 'volantes', c: '#f4ead2' }, pies: { t: 'sandalia', c: BLANCO }, collar: 'dije', aretes: 1, pulseraOro: 1 },
       { id: 'rojo', n: 'Vestido rojo', top: { t: 'tirantes', c: '#c8102e', u0: .22, u1: .8, v: 1, fino: 1 }, bot: { t: 'midi', c: '#c8102e', c2: '#ff4d63', abertura: -.72 }, pies: { t: 'tacon', c: '#1d1b20' }, peinado: 'mono', collar: 'dije', aretes: 1, pulseras: 1 },
       { id: 'paseo', n: 'De paseo con sombrero', top: { t: 'tank', c: '#241f1e', v: 1, peplum: 1 }, bot: { t: 'pant', c: '#ece5d8', flare: 1.75 }, pies: { t: 'sandalia', c: '#b98a5a' }, aretes: 1, sombrero: 1 },
-      { id: 'marino', n: 'Top azul marino', top: { t: 'tank', c: '#252c44' }, bot: { t: 'pant', c: JEANS, flare: 1.15 }, pies: { t: 'tenis', c: BLANCO }, collar: 1, aretes: 1 },
-      { id: 'playa', n: 'De playa', top: { t: 'tank', c: '#ffffff' }, bot: { t: 'bikini', c: '#16161a', c2: '#ffffff' }, pies: { t: 'descalzo' }, gorra: { c: '#f2ebdd', c2: '#1d2742' }, collar: 'cadena', pulseraTela: '#ffd02e', aretes: 1 },
-      { id: 'gym', n: 'De gimnasio', top: { t: 'deportivo', c: '#b7cdf6' }, bot: { t: 'short', c: '#b7cdf6', largo: .28, licra: 1, alto: 1 }, pies: { t: 'tenis', c: '#ffffff', c2: '#ffffff', bajo: 1 }, medias: { c: '#ffffff', alto: .105 }, aretes: 1 }
+      { id: 'marino', n: 'Top azul marino', top: { t: 'tank', c: '#252c44' }, bot: { t: 'pant', c: JEANS, flare: 1.15 }, pies: { t: 'tenis', c: BLANCO }, collar: 'estrella', aretes: 1 },
+      { id: 'playa', n: 'De playa', top: { t: 'tank', c: '#ffffff', corto: .25 }, bot: { t: 'bikini', c: '#16161a', c2: '#ffffff' }, pies: { t: 'descalzo' }, gorra: { c: '#f2ebdd', c2: '#1d2742' }, collar: 'cadena', pulseraTela: '#ffd02e', aretes: 1 },
+      { id: 'gym', n: 'De gimnasio', top: { t: 'deportivo', c: '#b7cdf6' }, bot: { t: 'short', c: '#b7cdf6', largo: .2, licra: 1, alto: 1 }, pies: { t: 'tenis', c: '#ffffff', c2: '#ffffff', bajo: 1 }, medias: { c: '#ffffff', alto: .105 }, aretes: 1 }
     ],
     santi: [
       { id: 'verde', n: 'Playera verde y shorts', top: { t: 'tee', c: '#35a970', manga: .36 }, bot: { t: 'short', c: '#e3d2ac' }, pies: { t: 'tenis', c: BLANCO, c2: '#35a970' } },
@@ -111,14 +113,14 @@ const FIG = (() => {
       return afuera(mkGeo(pos, idx));
     });
   }
-  // falda: un torno con pliegues; prof = [[radio, y], ...] de arriba abajo, amp(v) = qué tanto se ondula
-  function faldaGeo(key, prof, seg, pliegues, amp, n = 22) {
+  // falda: un torno con pliegues; prof = [[radio, y], ...] de arriba abajo, amp(v) = qué tanto se ondula; ola(a, v) cambia la forma de la onda (por omisión, un seno)
+  function faldaGeo(key, prof, seg, pliegues, amp, n = 22, ola) {
     return geo('fa' + key, () => {
       const pos = [], idx = [], uv = [], m = prof.length - 1;
       const en = v => { const f = Math.min(m - 1e-6, v * m), i = Math.floor(f), s = f - i; return [lerp(prof[i][0], prof[i + 1][0], s), lerp(prof[i][1], prof[i + 1][1], s)]; };
       for (let i = 0; i <= n; i++) {
         const v = i / n, [r, y] = en(v), am = amp(v);
-        for (let j = 0; j <= seg; j++) { const a = j / seg * PI * 2, w = r * (1 + am * Math.sin(a * pliegues + v * 2.2)); pos.push(Math.sin(a) * w, y, Math.cos(a) * w); uv.push(j / seg, 1 - v); }
+        for (let j = 0; j <= seg; j++) { const a = j / seg * PI * 2, w = r * (1 + am * (ola ? ola(a, v) : Math.sin(a * pliegues + v * 2.2))); pos.push(Math.sin(a) * w, y, Math.cos(a) * w); uv.push(j / seg, 1 - v); }
       }
       for (let i = 0; i < n; i++) for (let j = 0; j < seg; j++) { const A = i * (seg + 1) + j, B = A + 1, C = A + seg + 1, D = C + 1; idx.push(A, C, B, B, C, D); }
       const g = mkGeo(pos, idx, uv); afuera(g);
@@ -164,6 +166,13 @@ const FIG = (() => {
     const g = new T.CylinderGeometry(1, 1, 1, 35, 1), p = g.attributes.position;
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), k = .6 + .4 * Math.pow(Math.abs(Math.cos(Math.atan2(x, z) * 2.5)), .7); p.setX(i, x * k); p.setZ(i, z * k); }
     g.rotateX(PI / 2); g.computeVertexNormals(); return g;
+  });
+  // estrella de cinco puntas, gordita y con el canto redondeado, de radio 1 (mirando hacia +z): el dije del collar
+  const estrellaGeo = () => geo('estrella', () => {
+    const sh = new T.Shape();
+    for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2, r = i % 2 ? .5 : 1; if (i) sh.lineTo(Math.sin(a) * r, Math.cos(a) * r); else sh.moveTo(0, 1); }
+    sh.closePath();
+    return new T.ExtrudeGeometry(sh, { depth: .12, bevelEnabled: true, bevelThickness: .1, bevelSize: .08, bevelSegments: 2, curveSegments: 1 }).translate(0, 0, -.06);
   });
   // torno con dibujo hecho con el color de los vértices (fn(x, y, z) da 0 = color, 1 = c2): telas con textura sin imágenes
   const latTono = (k, pts, seg, fn) => geo('lt' + k + '|' + seg + '|' + pts.map(p => p[0].toFixed(3) + '_' + p[1].toFixed(3)).join(), () => {
@@ -510,8 +519,8 @@ const FIG = (() => {
     const W = DEF[who], B = CUERPO[W.sexo], Rp = ROPAS[who].find(r => r.id === look.ropa), top = Rp.top, bot = Rp.bot, fem = W.sexo === 'm', skin = W.skin;
     const g = new T.Group(), pos = V(); g.add(pos); g.pos = pos;
     const hr = .43, sy = .94, topY = B.hipY + B.bh, headY = topY + .41, yU = u => B.hipY + B.bh * u, R = perfil(B.pf), zs = B.zs, lr = B.lr;
-    const conFalda = ['falda3', 'largo', 'corto', 'midi', 'pareo'].includes(bot.t), piernaLibre = conFalda || bot.t === 'bikini';
-    const gordo = top.t === 'sudadera' || top.t === 'sueter', dT = gordo ? .03 : .012, hawa = top.t === 'hawaiana';
+    const conFalda = ['falda3', 'largo', 'corto', 'midi', 'pareo', 'volantes'].includes(bot.t), piernaLibre = conFalda || bot.t === 'bikini';
+    const gordo = top.t === 'sudadera' || top.t === 'sueter', saco = top.t === 'saco', dT = gordo ? .03 : saco ? .02 : .012, hawa = top.t === 'hawaiana';
     const tramo = (u0, u1, d, n = 12) => { const p = []; for (let i = 0; i <= n; i++) { const u = lerp(u0, u1, i / n); p.push([R(u) + d, yU(u)]); } return p; };
     const torno = (pts, c, o, seg) => sc(P(lat(pts, seg), c, o), 1, 1, zs);
     const front = (u, d = 0) => (R(u) + d) * zs;
@@ -547,8 +556,9 @@ const FIG = (() => {
       const l = V(); l.position.set(s * B.lx, B.hipY - .02, 0); pos.add(l); g.legs.push(l);
       if (piernaLibre) l.add(at(cyl(lr * .9, lr * .78, largoP, skin, null, 14), 0, -largoP / 2, 0));
       else if (bot.t === 'short') {
-        const a = largoP * (bot.largo || .46), an = bot.licra ? 1.3 : (bot.ancho || 1.16), r0 = lr * an, r1 = lr * (bot.licra ? 1.12 : an + .04);
-        l.add(at(cyl(r0, r1, a, bot.c, null, 16), 0, -a / 2, 0), at(aro(r1 + lr * .02, r1 + lr * .02, bot.licra ? .014 : .02, mix(bot.c, '#000000', .08)), 0, -a, 0), at(cyl(lr * .92, lr * .8, largoP - a, skin, null, 14), 0, -a - (largoP - a) / 2, 0));
+        // el de licra va pegado al muslo (casi del grosor de la pierna) y con un ribete finito
+        const a = largoP * (bot.largo || .46), an = bot.licra ? 1.07 : (bot.ancho || 1.16), r0 = lr * an, r1 = lr * (bot.licra ? 1.0 : an + .04);
+        l.add(at(cyl(r0, r1, a, bot.c, null, 16), 0, -a / 2, 0), at(aro(r1 + lr * .01, r1 + lr * .01, bot.licra ? .007 : .02, mix(bot.c, '#000000', .08)), 0, -a, 0), at(cyl(lr * .92, lr * .8, largoP - a, skin, null, 14), 0, -a - (largoP - a) / 2, 0));
         if (bot.franja) l.add(at(box(.016, a * .9, .05, bot.franja, null, .4), s * (lerp(r0, r1, .5) + .004), -a * .5 + .004, 0));
       } else if (bot.licra) {
         const a = largoP * .42; l.add(at(cyl(lr * 1.3, lr * 1.0, a, bot.c, null, 16), 0, -a / 2, 0), at(cyl(lr * 1.0, lr * .86, largoP - a, bot.c, null, 16), 0, -a - (largoP - a) / 2, 0), at(aro(lr * .89, lr * .89, .012, mix(bot.c, '#000000', .12)), 0, -largoP + .022, 0));
@@ -559,19 +569,36 @@ const FIG = (() => {
       if (Rp.medias) { const hs = Rp.medias.alto, y0 = -largoP - .02; l.add(at(cyl(lr * .9, lr * .87, hs, Rp.medias.c, null, 14), 0, y0 + hs / 2, 0), at(aro(lr * .91, lr * .91, .016, Rp.medias.c), 0, y0 + hs - .004, 0)); }
       l.add(at(zapato(B, Rp.pies, skin, s), 0, piso, 0));
     }
-    g.paso = conFalda ? (bot.t === 'corto' || bot.t === 'pareo' ? .7 : bot.t === 'midi' ? .4 : .42) : 1;
+    g.paso = conFalda ? (bot.t === 'corto' || bot.t === 'pareo' || bot.t === 'volantes' ? .7 : bot.t === 'midi' ? .4 : .42) : 1;
+    // con la falda de volantes los brazos van un poquito abiertos, para que las manos no se hundan en el vuelo
+    g.abre = bot.t === 'volantes' ? .07 : 0;
 
     /* torso */
     const body = g.body = V(); pos.add(body);
-    const desnudo = top.t === 'tirantes' || top.t === 'deportivo', uh = top.metido ? .3 : (top.peplum ? .36 : .08), cT = hawa ? top.c2 : top.c;
+    // top.corto = hasta dónde llega la prenda (0 = cadera, 1 = cuello): la blusa cortita deja ver el ombligo
+    const desnudo = top.t === 'tirantes' || top.t === 'deportivo' || top.t === 'halter', uh = top.corto || (top.metido ? .3 : (top.peplum ? .36 : saco ? -.05 : .08)), cT = hawa ? top.c2 : top.c;
     if (desnudo) {
-      body.add(torno(tramo(.2, 1, 0, 12).concat([[.001, topY + .012]]), skin));
+      body.add(torno(tramo(bot.licra && bot.t === 'short' ? .36 : .2, 1, 0, 12).concat([[.001, topY + .012]]), skin));
       if (top.t === 'deportivo') {           // top deportivo: banda elástica abajo, escote redondo y tirantes anchos
         const u0 = .55, u1 = .86;
         body.add(torno([[R(u0) + .016, yU(u0) - .004]].concat(tramo(u0, u1, .016, 8), [[R(u1) + .02, yU(u1) + .008], [R(u1) + .004, yU(u1) + .013]]), top.c));
         body.add(at(aro(R(u0) + .021, (R(u0) + .021) * zs, .022, mix(top.c, '#ffffff', .5)), 0, yU(u0) + .01, 0));
         body.add(parche(.74, u1 + .004, u => .6 * ss(.73, u1 + .01, u) + .06, skin, { d: .022, n: 5, m: 6 }));
         for (const s of [1, -1]) { const st = tor(front(u1) + .008, .012, top.c, PI, null, 16, 6); st.rotation.y = -PI / 2; st.scale.set(1, .64, 2.6); body.add(at(st, s * R(u1) * .52, yU(u1) - .006, 0)); }
+      } else if (top.t === 'halter') {       // top de amarrar al cuello: dos triángulos que suben hacia el cuello, banda bajo el busto y la tira que da la vuelta por la nuca
+        const lin = pts => a => { a = Math.abs(a); let i = 0; while (i < pts.length - 2 && a > pts[i + 1][0]) i++; const p = pts[i], q = pts[i + 1]; return lerp(p[1], q[1], Math.min(1, (a - p[0]) / (q[0] - p[0]))); };
+        const u0 = .55, ap = .36, up = .93, u1f = lin([[0, .67], [.08, .7], [ap, up], [1.2, .68], [PI, .64]]);
+        body.add(banda(u0, u1f, .014, top.c, 96, 7));
+        body.add(torno([[R(u0 - .012) + .01, yU(u0 - .012) - .003]].concat(tramo(u0 - .012, u0 + .045, .021, 3), [[R(u0 + .045) + .01, yU(u0 + .045) + .003]]), mix(top.c, '#000000', .14)));
+        const rp = R(up) + .02, cue = B.cuello + .012, yc = topY + .012, tira = [];
+        for (const s of [-1, 1]) {
+          const pk = [s * Math.sin(ap) * rp, yU(up) + .004, Math.cos(ap) * rp * zs];
+          const pts = [pk, [s * cue * .86, yc - .004, cue * .5], [s * cue * .98, yc + .004, -cue * .2], [s * cue * .62, yc + .008, -cue * .82]];
+          tira.push(...(s < 0 ? pts : pts.reverse()));
+          if (s < 0) tira.push([0, yc + .008, -cue * 1.02]);
+        }
+        body.add(P(tubo('halter' + W.sexo, tira, () => .0085, 48, 6, .75, [0, 1, 0]), top.c));
+        body.add(at(E(.018, .016, .014, top.c, null, 0), 0, yc + .006, -cue * 1.06));
       } else if (top.v) {                    // de tirantes con escote en V
         const W0 = .5, u1f = a => top.u1 - .21 * Math.pow(Math.max(0, 1 - Math.abs(a) / W0), 1.1);
         body.add(banda(top.u0, u1f, .014, top.c));
@@ -582,8 +609,13 @@ const FIG = (() => {
       }
     } else {
       if (top.tono) { const m = sc(P(latTono('dep' + W.sexo + uh, tramo(uh, 1, dT, 30).concat([[B.cuello + .012, topY + .018]]), 64, (x, y, z) => { const r = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return .75 * (r - Math.floor(r)); }), cT), 1, 1, zs); m.userData.c2 = top.tono; body.add(m); }
-      else body.add(torno(tramo(uh, 1, dT, 12).concat([[B.cuello + .012, topY + .018]]), cT));
-      if (!top.peplum) body.add(at(aro(R(uh) + dT + .006, (R(uh) + dT + .006) * zs, gordo ? .05 : .022, gordo ? mix(cT, '#000000', .07) : cT), 0, yU(uh) + .008, 0));
+      else if (saco) {                       // el saco no se mete en la cadera: de la cintura para abajo cae recto
+        const rS = u => (u < .1 ? R(.1) + .008 * ss(.1, uh, u) : R(u)) + dT, pts = [];
+        for (let i = 0; i <= 14; i++) { const u = lerp(uh, 1, i / 14); pts.push([rS(u), yU(u)]); }
+        body.add(torno(pts.concat([[B.cuello + .012, topY + .018]]), cT));
+        body.add(at(aro(rS(uh) + .004, (rS(uh) + .004) * zs, .022, cT), 0, yU(uh) + .008, 0));
+      } else body.add(torno(tramo(uh, 1, dT, 12).concat([[B.cuello + .012, topY + .018]]), cT));
+      if (!top.peplum && !saco) body.add(at(aro(R(uh) + dT + .006, (R(uh) + dT + .006) * zs, gordo ? .05 : .022, gordo ? mix(cT, '#000000', .07) : cT), 0, yU(uh) + .008, 0));
       // escote
       if (top.v) body.add(parche(.7, .995, u => .34 * ss(.7, 1, u), skin, { d: dT + .004, n: 6 }));
       else if (top.t === 'tank' || hawa) body.add(parche(.9, .998, u => .5 * ss(.88, 1, u) + .15, skin, { d: dT + .004, n: 5, m: 6 }));
@@ -600,6 +632,21 @@ const FIG = (() => {
       for (const u of top.corbata ? [] : [.2, .37, .54, .71, .88]) if (u > uh && u < uA) body.add(at(E(.02, .02, .009, top.botones, null, 0), 0, yU(u), front(u, dT + .012)));
       for (const s of [1, -1]) body.add(parche(.9, 1.0, u => .2, mix(top.c, '#ffffff', .1), { d: dT + .014, n: 3, m: 3, c: () => s * (top.abierta ? .44 : .3) }));
       if (top.corbata) { body.add(parche(.3, .93, u => .05 + .06 * ss(.93, .42, u) * ss(.26, .4, u), top.corbata, { d: dT + .016, n: 10, m: 2 }), at(box(.07, .06, .04, mix(top.corbata, '#000000', .15)), 0, yU(.94), front(.94, dT + .012))); }
+    }
+    // saco de terno: la camisa blanca y la corbata en la V, solapas con su muesca, dos botones, bolsillos con tapa y un pañuelito
+    if (saco) {
+      const ub = .4, vw = u => .03 + .27 * Math.pow(ss(ub, 1, u), .8), lw = u => .04 + .036 * ss(ub, .78, u), osc = mix(top.c, '#000000', .3);
+      body.add(parche(ub, .998, vw, top.camisa, { d: dT + .004, n: 10, m: 6 }));
+      body.add(parche(ub + .035, .93, u => .036 + .036 * ss(.93, .6, u) * ss(ub + .03, ub + .12, u), top.corbata, { d: dT + .01, n: 10, m: 2 }), at(box(.058, .048, .026, mix(top.corbata, '#ffffff', .06), null, .5), 0, yU(.94), front(.94, dT + .009)));
+      body.add(at(aro(B.cuello + .026, (B.cuello + .026) * .96, .02, top.camisa), 0, topY + .012, -.004));
+      for (const s of [1, -1]) {
+        body.add(parche(ub - .03, .83, lw, top.c2, { d: dT + .012, n: 12, m: 3, c: u => s * (vw(u) + lw(u) - .01) }));
+        body.add(parche(.865, .995, u => .05 - .012 * ss(.87, 1, u), top.c2, { d: dT + .012, n: 4, m: 3, c: u => s * (vw(u) + .04) }));
+        body.add(parche(.15, .2, () => .19, top.c2, { d: dT + .006, n: 2, m: 3, c: () => s * .98 }));
+      }
+      body.add(parche(.7, .725, () => .13, top.c2, { d: dT + .006, n: 2, m: 3, c: () => .64 }), parche(.722, .77, u => .025 + .075 * ss(.78, .722, u), top.camisa, { d: dT + .009, n: 3, m: 3, c: () => .64 }));
+      body.add(parche(.1, ub - .02, () => .006, osc, { d: dT + .004, n: 6, m: 1 }));
+      for (const u of [ub - .045, .23]) body.add(at(E(.02, .02, .009, '#1a1b1f', GL, 0), 0, yU(u), front(u, dT + .012)));
     }
     if (top.t === 'polo') {
       body.add(parche(.66, .99, () => .085, top.c2, { n: 5, m: 2 }), parche(.66, .99, () => .06, top.c, { n: 5, m: 2, d: dT + .012 }));
@@ -646,9 +693,10 @@ const FIG = (() => {
         const ua = bot.alto ? .42 : .34, pts = [[.001, yU(-.25)]].concat(tramo(-.22, ua, .004, 10));
         if (bot.licra) {
           // la licra va pegada: abajo, entre las piernas, la cadera no se abomba hacia adelante ni atrás (si no, parece pañal)
-          const ge = geo('pelvisL' + W.sexo + ua, () => {
+          const corto = bot.t === 'short', ge = geo('pelvisL' + W.sexo + ua + (corto ? 'S' : ''), () => {
             const g2 = lat(pts, 32).clone(), p = g2.attributes.position;
-            for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = ss(yU(.1), yU(-.2), y), m = ss(yU(.19), yU(.09), y); p.setZ(i, p.getZ(i) * (1 - .26 * k - .04 * m)); p.setX(i, p.getX(i) * (1 - .05 * m)); }
+            for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = ss(yU(.1), yU(-.2), y), m = ss(yU(.19), yU(.09), y); p.setZ(i, p.getZ(i) * (1 - .26 * k - .04 * m)); p.setX(i, p.getX(i) * (1 - .05 * m));
+              if (corto) { const t = ss(yU(.38), yU(.2), y); p.setX(i, p.getX(i) * (1 - .06 * t - .08 * ss(yU(.16), yU(-.06), y))); p.setZ(i, p.getZ(i) * (1 - .12 * t - .05 * ss(yU(.18), yU(0), y))); if (y < yU(-.12)) p.setY(i, yU(-.12) + (y - yU(-.12)) * .55); } }
             g2.computeVertexNormals(); return g2;
           });
           body.add(sc(P(ge, bot.c), 1, 1, zs));
@@ -691,12 +739,22 @@ const FIG = (() => {
         fa.add(at(aro(w2 + .003, (w2 + .003) * zs, .016, bot.c), 0, y0 - .002, 0));
         const kn = new T.Group(), ky = lerp(y0, hem(as), .07); kn.position.set(Math.sin(as) * (w2 + .016), ky, Math.cos(as) * (w2 * zs + .016)); kn.rotation.y = Math.atan2(Math.sin(as), Math.cos(as) / zs); fa.add(kn);
         kn.add(E(.032, .027, .022, bot.c, null, 1), at(rt(E(.022, .066, .012, bot.c, null, 1), 0, 0, .25), .022, -.062, .004), at(rt(E(.02, .056, .012, bot.c, null, 1), 0, 0, -.3), -.02, -.054, .008));
+      } else if (bot.t === 'volantes') {      // minifalda de dos volantes con pretina alta fruncida (cada volante tiene grosor y dobladillo, así no se ve hueca)
+        const cP = mix(bot.c, '#c9b98f', .08), pre = [[R(.43) + .004, yU(.43) + .004]];
+        for (let i = 0; i <= 6; i++) { const u = lerp(.42, .17, i / 6); pre.push([R(u) + .015, yU(u)]); }
+        pre.push([R(.165) + .004, yU(.165) - .004]);
+        fa.add(sc(P(faldaGeo('VP' + W.sexo, pre, 64, 32, () => .014, 9), cP), 1, 1, zs));
+        for (const u of [.36, .3, .24]) { const m = tor(1, .05, mix(cP, '#8f7d58', .22), PI * 2, null, 40, 4); m.rotation.x = PI / 2; m.scale.set(R(u) + .017, (R(u) + .017) * zs, .09); fa.add(at(m, 0, yU(u), 0)); }
+        // los volantes: frunces anchos y suaves (con una segunda onda para que no se vean como pliegues de cartón)
+        const tier = (k, prof, pl, am, n, fs) => fa.add(sc(P(faldaGeo(k, prof, 96, pl, v => .006 + am * ss(0, .62, v), n, (a, v) => .8 * Math.sin(a * pl + v * 1.2 + fs) + .2 * Math.sin(a * Math.round(pl * 1.5 + 1) + fs * 3)), bot.c), 1, 1, .86));
+        tier('V1', [[.212, .497], [.236, .462], [.268, .42], [.292, .392], [.298, .382], [.29, .376], [.262, .4]], 15, .072, 14, 0);
+        tier('V2', [[.226, .44], [.258, .396], [.3, .342], [.336, .292], [.343, .279], [.333, .273], [.302, .304]], 18, .074, 14, 1.1);
       } else {
         const prof = [[w, yU(.36)], [w + .02, yU(.24)], [.26, .46], [.31, .36], [.335, .3], [.33, .292]];
         fa.add(sc(P(faldaGeo('C', prof, 56, 12, v => .06 * v, 14), bot.c), 1, 1, .94), at(aro(w + .008, (w + .008) * zs, .04, bot.c2), 0, yU(.36), 0));
       }
       // el vestido y el pareo se mecen desde la cintura (no desde el piso), así al correr no se despegan del cuerpo
-      if (bot.t === 'midi' || bot.t === 'pareo') { const piv = yU(bot.t === 'midi' ? .36 : .2); fa.children.forEach(ch => { ch.position.y -= piv; }); fa.position.y = piv; }
+      if (bot.t === 'midi' || bot.t === 'pareo' || bot.t === 'volantes') { const piv = yU(bot.t === 'midi' ? .36 : bot.t === 'pareo' ? .2 : .3); fa.children.forEach(ch => { ch.position.y -= piv; }); fa.position.y = piv; }
     }
 
     /* brazos */
@@ -708,9 +766,11 @@ const FIG = (() => {
       if (f) {
         const L = arm * f + ar * .2;
         a.add(at(ball(ar * cm * .99, top.c, null, 1), 0, 0, 0), at(cyl(ar * cm, ar * (f >= 1 ? cm * .9 : cm * 1.02), L, top.c, null, 14), 0, -L / 2, 0));
-        const bm = top.ribete || (top.t === 'polo' ? top.c2 : (f > .5 && f < 1 ? mix(top.c, '#ffffff', .1) : (gordo ? mix(top.c, '#000000', .07) : top.c)));
+        const bm = top.ribete || (top.t === 'polo' ? top.c2 : (f > .5 && f < 1 && !top.puno ? mix(top.c, '#ffffff', .1) : (gordo ? mix(top.c, '#000000', .07) : top.c)));
+        // el puño de la camisa que asoma bajo la manga del saco
+        if (top.puno) a.add(at(cyl(ar * 1.1, ar * 1.08, .03, top.puno, null, 14), 0, -L - .016, 0));
         if (top.arremangada) a.add(at(aro(ar * cm * 1.1, ar * cm * 1.1, .034, bm), 0, -L + .026, 0), at(aro(ar * cm * 1.07, ar * cm * 1.07, .022, mix(top.c, '#ffffff', .05)), 0, -L + .064, 0));
-        else a.add(at(aro(ar * cm * (f >= 1 ? .95 : 1.05), ar * cm * (f >= 1 ? .95 : 1.05), f > .5 ? .045 : (top.ribete ? .03 : .022), bm), 0, -L + .01, 0));
+        else a.add(at(aro(ar * cm * (f >= 1 ? .95 : 1.05), ar * cm * (f >= 1 ? .95 : 1.05), f > .5 && !top.puno ? .045 : (top.ribete ? .03 : .022), bm), 0, -L + .01, 0));
         if (hawa) for (const [yy, da, k] of [[.42, .15, 0], [.78, -.75, 1]]) { const an = s * PI / 2 + da, rs = ar * cm * 1.01 + .006, fl = flor(.03, k + (s > 0 ? 0 : 1)); fl.position.set(Math.sin(an) * rs, -L * yy, Math.cos(an) * rs); fl.rotation.set(0, an, s * 1.3, 'YXZ'); a.add(fl); }
       } else a.add(ball(ar * 1.1, skin, null, 1));
     }
@@ -724,9 +784,14 @@ const FIG = (() => {
     if (Rp.munequera) g.arms[1].add(at(cyl(ar * 1.2, ar * 1.2, .06, Rp.munequera, null, 16), 0, -arm * .86, 0));
     if (Rp.collar) {
       const dC = desnudo ? .008 : dT + .008, fino = Rp.collar !== 1, u0 = Rp.collar === 'cadena' ? .79 : .74;
-      for (const s of [1, -1]) body.add(parche(u0, 1.0, u => fino ? .0085 : .012, GOLD, { d: dC, n: 6, m: 1, c: u => s * .3 * ss(u0 + .02, 1, u), gl: 1 }));
+      for (const s of [1, -1]) body.add(parche(u0, 1.0, u => fino ? .0085 : .012, Rp.collar === 'estrella' ? SILVER : GOLD, { d: dC, n: 6, m: 1, c: u => s * .3 * ss(u0 + .02, 1, u), gl: 1 }));
       const zy = yU(u0 - .03), z = front(u0 - .03, dC + .004);
       if (Rp.collar === 1) body.add(at(box(.024, .08, .014, GOLD, GL), 0, zy, z), at(box(.06, .024, .014, GOLD, GL), 0, zy + .016, z));
+      else if (Rp.collar === 'estrella') {    // dije de estrella de plata con una piedrita brillante al centro (regalo de Lucho)
+        const re = .031, ye = yU(u0) - .008 - re, ze = front(u0 - .06, dC + .006);
+        body.add(at(sc(P(estrellaGeo(), SILVER, GL), re), 0, ye, ze), at(sc(P(geo('gema', () => new T.IcosahedronGeometry(1, 0)), '#f4f9ff', GL), .0085, .0085, .006), 0, ye - .001, ze + .0075));
+        body.add(at(rt(tor(.0065, .0022, SILVER, PI * 2, GL, 12, 5), 0, PI / 2, 0), 0, yU(u0) - .006, ze - .001));
+      }
       else if (Rp.collar === 'dije') body.add(at(E(.013, .019, .008, GOLD, GL, 0), 0, zy - .004, z), at(ball(.006, GOLD, GL, 0), 0, zy + .017, z));
     }
     // collar de conchitas: va por encima de los hombros y por enfrente queda sobre la camiseta
@@ -906,7 +971,7 @@ const FIG = (() => {
       const k = last === null ? 1 : 1 - Math.exp(-Math.min(.1, Math.max(0, t - last)) * 14), q = pose(t, modo, root.ix); last = t;
       for (const c in cur) cur[c] += (q[c] - cur[c]) * k;
       const A = g.arms, L = g.legs, p = g.paso;
-      A[0].rotation.x = cur.ax0; A[0].rotation.z = cur.az0; A[1].rotation.x = cur.ax1; A[1].rotation.z = -cur.az1;
+      A[0].rotation.x = cur.ax0; A[0].rotation.z = cur.az0 + g.abre; A[1].rotation.x = cur.ax1; A[1].rotation.z = -cur.az1 - g.abre;
       L[0].rotation.x = cur.lx0 * p; L[1].rotation.x = cur.lx1 * p;
       g.pos.rotation.x = cur.lean; g.pos.rotation.z = cur.roll; g.pos.position.y = cur.bob;
       g.head.rotation.x = cur.hx; g.head.rotation.z = cur.hz; g.head.rotation.y = cur.hy;

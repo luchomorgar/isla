@@ -168,7 +168,7 @@ MUNDO.zona('mascota', ctx => {
   for (const k in EE) { const e = EE[k]; ADJ[e.a].push({ to: e.b, k, L: TR[k].L }); ADJ[e.b].push({ to: e.a, k, L: TR[k].L }); }
   // caminos cerrados por un evento: la erupción cierra la quebrada corta y el monstruo toma el puente de la Odisea
   const cerrado = new Set(), cierra = (k, v) => { if (v) cerrado.add(k); else cerrado.delete(k); };
-  ctx.estado('erupcion', v => { if (tab.Q && tab.Q[2]) cierra(tab.Q[1].id + '>' + tab.Q[2].id, !!v); });
+  ctx.estado('erupcion', v => { if (tab.Qc && tab.Qc[0]) cierra(tab.X1 + '>' + tab.Qc[0].id, !!v); });
   ctx.estado('puenteCaido', v => { const o0 = tab.O && tab.O[0]; const a = o0 && N.find(n => n.next.includes(o0.id)); if (a) cierra(a.id + '>' + o0.id, !!v); });
   // el camino más corto (con un poco de azar, para que no repita siempre el mismo) de una casilla a otra, en cualquier sentido
   function camino(desde, hasta) {

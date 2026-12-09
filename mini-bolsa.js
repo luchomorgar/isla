@@ -1,51 +1,55 @@
 'use strict';
 /* Minijuego "Compra Barato, Vende Caro".
    Un piso de bolsa de juguete. Cada quien está detrás de su escritorio con un botón gigante y, al fondo, una pantalla enorme
-   muestra la gráfica del precio en vivo (velas), la cinta de cotizaciones y las noticias.
-   Todos empiezan con 100 monedas. Un solo botón: si estás fuera, compras con todo; si estás dentro, vendes todo
-   (cada operación cuesta 1 moneda y hay que esperar un instante entre una y otra).
-   El precio se mueve con rachas, ruido y noticias que salen un momento antes de moverlo; a veces es un rumor (puede ser falso)
-   y a veces hay un desplome relámpago. Son 3 sesiones de 15 segundos con productos distintos; al cerrar cada una se vende lo que quede.
-   Gana quien termine con más monedas; si empatan, quien hizo la mejor operación. */
+   muestra la gráfica del precio de la acción en vivo (velas), la cinta de cotizaciones y las noticias.
+   Todos empiezan con 100 monedas. Un solo botón: si tienes monedas, compras acciones con todo; si tienes acciones, las vendes todas
+   (hay que esperar un instante entre una operación y otra).
+   Son 3 rondas de 16 segundos, cada una con una empresa inventada (una mina de plata, una aerolínea, una de celulares…).
+   Las noticias son solo de bolsa (resultados, huelgas, el precio de la plata o del petróleo, la tasa del banco central…) y cada una
+   dice con una flecha si el precio va a subir o a bajar; después de una cuenta corta, el precio se mueve. Los rumores llevan "?"
+   y a los dos segundos se sabe si eran verdad o falsos. A veces hay pánico: todo se desploma de golpe y luego se calma.
+   Al cerrar cada ronda se vende lo que quede. Gana quien termine con más monedas; si empatan, quien hizo la mejor operación. */
 (() => {
   const T = THREE, PI = Math.PI, TAU = PI * 2, { clamp } = MINI;
-  const NS = 3, DS = 15, ENTRE = 2.8, PASO = 1 / 60, VELA = .5, NVE = Math.round(DS / VELA), NH = Math.ceil(DS / PASO) + 16;
-  const AVISO = 1.5, ESPERA = .7, COMI = 1, INI = 100;     // la noticia sale AVISO segundos antes de mover el precio; espera y comisión de cada operación
+  const NS = 3, DS = 16, ENTRE = 3, PASO = 1 / 60, VELA = .5, NVE = Math.round(DS / VELA), NH = Math.ceil(DS / PASO) + 16;
+  const AVISO = 2.2, AVR = 1.1, ESPERA = .6, INI = 100;      // la noticia sale AVISO segundos antes de mover el precio (AVR si se confirma un rumor o pasa el pánico); espera entre operaciones
   const TR = .075, SIG = .17, KR = 3.2, REV = .025;          // fuerza de las rachas, ruido, qué tan pronto se calma el ruido y regreso suave al precio de apertura
-  const ACT = {
-    plata: { n: 'PLATA', p0: 24 },
-    tacos: { n: 'TACOS', p0: 12 },
-    coquita: { n: 'COQUITA', p0: 8 },
-    charque: { n: 'CHARQUE', p0: 30 },
-    tiramisu: { n: 'TIRAMISÚ', p0: 45 }
+  // Las empresas (inventadas): su nombre en la bolsa, a qué se dedican y el precio de la acción al abrir.
+  const EMP = {
+    mina: { n: 'MINA', q: 'mina de plata', p0: 24 },
+    vuela: { n: 'VUELA', q: 'aerolínea', p0: 12 },
+    tecno: { n: 'TECNO', q: 'celulares', p0: 45 },
+    cacao: { n: 'CACAO', q: 'chocolates', p0: 8 },
+    litio: { n: 'LITIO', q: 'baterías', p0: 30 }
   };
-  // Noticias: [texto, hacia dónde mueve el precio]. Las de "todos" sirven para cualquier producto.
+  // Noticias: [texto, hacia dónde mueve el precio]. Las de "todos" son de la economía y valen para cualquier empresa.
   const NOT = {
-    plata: [['¡Encuentran una veta nueva en la mina!', 1], ['Las joyerías quieren más plata', 1], ['Piden plata para las medallas del campeonato', 1], ['Se inundó un túnel de la mina', -1], ['La plata pasó de moda', -1], ['Sobra plata en las bodegas', -1]],
-    tacos: [['Martes de tacos: ¡filas enormes!', 1], ['Un crítico dice que son los mejores', 1], ['Llegó un bus lleno de turistas con hambre', 1], ['Se acabaron las tortillas', -1], ['El limón está carísimo', -1], ['Abrieron una pizzería enfrente', -1]],
-    coquita: [['¡Hace un calor tremendo!', 1], ['Hay partido: todos quieren coquita', 1], ['Salen botellas de edición especial', 1], ['Empezó a granizar', -1], ['Se quedaron sin tapitas', -1], ['El doctor dice: menos azúcar', -1]],
-    charque: [['Feria de comida en la plaza', 1], ['El charque ganó un premio', 1], ['Todos quieren charque para el viaje', 1], ['Frida se comió el charque de la tienda', -1], ['Hoy todos están a dieta', -1], ['Llueve y nadie sale a comer', -1]],
-    tiramisu: [['Yorka pidió tiramisú para toda la oficina', 1], ['Baileys aprobó el tiramisú', 1], ['Hoy es el día de los postres', 1], ['Se acabó el café', -1], ['Se cortó la luz en la pastelería', -1], ['El queso subió de precio', -1]],
-    todos: [['¡Llegó la quincena!', 1], ['Seminario de Lucho y Yorka: ¡todos a invertir!', 1], ['¡Llegó el aguinaldo!', 1], ['Feriado largo: todos salen a pasear', 1], ['Se cayó el internet en la oficina', -1], ['Paro de trufis: nadie llega a comprar', -1], ['Fin de mes: a nadie le queda plata', -1], ['Llueve a cántaros: nadie sale de su casa', -1]]
+    mina: [['Sube el precio de la plata', 1], ['Encontró una veta nueva de plata', 1], ['Ganó más de lo esperado este año', 1], ['Huelga de mineros: la mina se para', -1], ['Baja el precio de la plata', -1], ['Se inundó un túnel: sacará menos plata', -1]],
+    vuela: [['Récord de pasajeros en vacaciones', 1], ['Baja el precio del combustible', 1], ['Abre vuelos nuevos a Madrid', 1], ['Sube el petróleo: volar le cuesta más', -1], ['Huelga de pilotos: cancela vuelos', -1], ['Ganó menos de lo esperado', -1]],
+    tecno: [['Su celular nuevo es un éxito', 1], ['Vendió más celulares que nunca', 1], ['Firma un contrato gigante', 1], ['Faltan chips: no puede fabricar', -1], ['Falla grave en sus celulares', -1], ['Le ponen una multa millonaria', -1]],
+    cacao: [['Ventas récord por Navidad', 1], ['Baja el precio del cacao', 1], ['Abre 50 tiendas nuevas', 1], ['El cacao está carísimo', -1], ['Paro en la fábrica', -1], ['Ganó menos de lo esperado', -1]],
+    litio: [['Sube el precio del litio', 1], ['Los autos eléctricos venden récord', 1], ['Firma un contrato con una fábrica de autos', 1], ['Baja el precio del litio', -1], ['Se atrasa su planta nueva', -1], ['Huelga en el salar', -1]],
+    todos: [['El banco central baja la tasa de interés', 1], ['La economía crece más de lo esperado', 1], ['Llegan inversionistas de otros países', 1], ['El banco central sube la tasa de interés', -1], ['Sube la inflación: todo está más caro', -1], ['Crisis en otros países: muchos venden', -1]]
   };
   const RUM = {
-    plata: [['¿Hay un tesoro escondido en el cerro?', 1], ['¿Encontraron plata falsa?', -1]],
-    tacos: [['¿La salsa pica demasiado?', -1], ['¿Un famoso viene a comer tacos?', 1]],
-    coquita: [['¿Van a cambiar la receta?', -1], ['¿Sale una coquita de sabor nuevo?', 1]],
-    charque: [['¿Van a vender charque en otros países?', 1], ['¿El charque viene muy salado?', -1]],
-    tiramisu: [['¿Descubren que no engorda?', 1], ['¿El chef se fue de vacaciones?', -1]],
-    todos: [['¿Lo va a comprar un millonario?', 1], ['¿Cierran por remodelación?', -1], ['¿Se viene un feriado?', 1]]
+    mina: [['¿Una empresa grande quiere comprar la mina?', 1], ['¿Se está acabando la plata de la mina?', -1]],
+    vuela: [['¿Se une con una aerolínea más grande?', 1], ['¿Problemas con sus aviones nuevos?', -1]],
+    tecno: [['¿Prepara un invento secreto?', 1], ['¿Sus baterías se calientan?', -1]],
+    cacao: [['¿La quiere comprar una empresa gigante?', 1], ['¿Plaga en los cultivos de cacao?', -1]],
+    litio: [['¿Encontró más litio en el salar?', 1], ['¿Le quitan el permiso del salar?', -1]],
+    todos: [['¿El banco central va a bajar la tasa?', 1], ['¿Se viene una crisis?', -1]]
   };
-  const LUCHO = ['Lucho dice que es buen momento', 1], YORKA = NOT.tiramisu[0];
-  /* Máquinas: fácil, normal y difícil. cada = cada cuánto deciden; lee = cuánto tardan en leer una noticia [media, ±]; ignora = a veces ni la leen;
-     mal = la entienden al revés; rumor = cuántas veces le creen a un rumor; crash = ganas de vender en pánico en un desplome;
-     fomo = compran cuando ya subió y venden en pánico; tf, tl, um = siguen la tendencia (promedios corto y largo y cuánto deben separarse);
-     stop = venden si pierden tanto; tp = venden si se cae tanto desde lo más alto; dip = ganas de comprar después de un desplome;
-     loco = a veces aprietan sin razón; tarde = ya no compran tan cerca del cierre; motor = lo que tarda el dedo [mínimo, extra]. */
+  const PANICO = '¡Pánico! Todos venden de golpe', CALMA = 'Pasó el susto: vuelven a comprar';
+  /* Máquinas: fácil, normal y difícil. cada = cada cuánto deciden; lee = cuánto tardan en reaccionar a una noticia [media, ±]; ignora = a veces ni la leen;
+     mal = la entienden al revés; rumor = cuántas veces le creen a un rumor sin esperar a saber si es verdad; crash = ganas de vender en el pánico;
+     toma = cuánto después de que empieza a moverse el precio venden lo que compraron por una noticia [media, ±] (la fácil vende tarde, cuando ya se devolvió un poco);
+     loco = a veces aprietan sin razón; tarde = ya no compran tan cerca del cierre; motor = lo que tarda el dedo [mínimo, extra].
+     Ajustadas con partidas simuladas contra una "persona" con guion: una persona buena le gana a 3 normales la mitad de las veces y a 3 difíciles un tercio;
+     una principiante le gana a 3 fáciles un poco más de lo que le toca, y una fácil a veces le gana a las normales. */
   const NIV = [
-    { cada: .5, lee: [2.5, .8], ignora: .42, mal: .24, rumor: 1, crash: .9, fomo: 1, tf: 0, tl: 0, um: 0, stop: 0, tp: 0, dip: 0, loco: .03, tarde: 0, motor: [.22, .4] },
-    { cada: .32, lee: [1.7, .45], ignora: .14, mal: .1, rumor: .85, crash: .5, fomo: 0, tf: .9, tl: 2.8, um: .03, stop: .13, tp: 0, dip: .25, loco: .012, tarde: .6, motor: [.12, .25] },
-    { cada: .25, lee: [1.3, .4], ignora: .12, mal: .1, rumor: .7, crash: .35, fomo: 0, tf: .9, tl: 2.8, um: .03, stop: .11, tp: 0, dip: .25, loco: .012, tarde: .9, motor: [.09, .16] }
+    { cada: .4, lee: [1.15, .4], ignora: .08, mal: .04, rumor: .65, crash: .8, toma: [2.9, 1], loco: .004, tarde: 0, motor: [.15, .3] },
+    { cada: .32, lee: [.95, .25], ignora: .03, mal: .02, rumor: .35, crash: .5, toma: [2, .5], loco: 0, tarde: .6, motor: [.12, .22] },
+    { cada: .25, lee: [.75, .15], ignora: .02, mal: .01, rumor: .25, crash: .3, toma: [1.75, .25], loco: 0, tarde: .9, motor: [.09, .15] }
   ];
   const suave = u => u * u * (3 - 2 * u);
   const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(TAU * Math.random());
@@ -58,7 +62,13 @@
     sube: '<svg viewBox="0 0 40 40"><rect x="4" y="4" width="32" height="32" rx="8" fill="#1d2a44"/><path d="M9 29l8-8 5 4 9-11" fill="none" stroke="#2ee08a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 13h8v8" fill="none" stroke="#2ee08a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     baja: '<svg viewBox="0 0 40 40"><rect x="4" y="4" width="32" height="32" rx="8" fill="#1d2a44"/><path d="M9 12l8 8 5-4 9 11" fill="none" stroke="#ff4f63" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 28h8v-8" fill="none" stroke="#ff4f63" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     noticia: '<svg viewBox="0 0 40 40"><rect x="5" y="8" width="26" height="25" rx="4" fill="#fffaf2" stroke="#43342c" stroke-width="2.6"/><path d="M31 15h4v14a4 4 0 0 1-4 4" fill="#fffaf2" stroke="#43342c" stroke-width="2.6" stroke-linejoin="round"/><rect x="9" y="12.5" width="18" height="5" rx="1.5" fill="#e2412f"/><path d="M9 22h18M9 27h12" stroke="#8a776b" stroke-width="2.6" stroke-linecap="round"/></svg>',
-    rumor: '<svg viewBox="0 0 40 40"><path d="M20 5c8.8 0 15 5.4 15 12.5S28.8 30 20 30c-1.5 0-3-.2-4.4-.5L8 34l1.6-7C6.8 24.8 5 21.4 5 17.5 5 10.4 11.2 5 20 5z" fill="#ffb21e" stroke="#9a6300" stroke-width="2.6" stroke-linejoin="round"/><path d="M16.2 13.6c.5-2.4 2.3-3.6 4.3-3.6 2.4 0 4.2 1.5 4.2 3.7 0 3.2-4.2 3-4.2 6.2" fill="none" stroke="#43342c" stroke-width="2.8" stroke-linecap="round"/><circle cx="20.5" cy="24.2" r="1.9" fill="#43342c"/></svg>'
+    rumor: '<svg viewBox="0 0 40 40"><path d="M20 5c8.8 0 15 5.4 15 12.5S28.8 30 20 30c-1.5 0-3-.2-4.4-.5L8 34l1.6-7C6.8 24.8 5 21.4 5 17.5 5 10.4 11.2 5 20 5z" fill="#ffb21e" stroke="#9a6300" stroke-width="2.6" stroke-linejoin="round"/><path d="M16.2 13.6c.5-2.4 2.3-3.6 4.3-3.6 2.4 0 4.2 1.5 4.2 3.7 0 3.2-4.2 3-4.2 6.2" fill="none" stroke="#43342c" stroke-width="2.8" stroke-linecap="round"/><circle cx="20.5" cy="24.2" r="1.9" fill="#43342c"/></svg>',
+    // la flecha gruesa de las noticias (toma el color del texto), la de la etiqueta del precio y las de la tarjeta de inicio
+    flecha: '<svg viewBox="0 0 30 30"><path d="M15 2.5L28 16.5h-7.6V28H9.6V16.5H2z" fill="currentColor" stroke="rgba(0,0,0,.18)" stroke-width="1.4" stroke-linejoin="round"/></svg>',
+    tri: '<svg viewBox="0 0 12 12"><path d="M6 1.2l5.2 9.2H.8z" fill="#fff"/></svg>',
+    buena: '<svg viewBox="0 0 40 40"><rect x="3" y="3" width="34" height="34" rx="9" fill="#17a35c"/><path d="M20 7.5l11.5 12.3h-6.7V32h-9.6V19.8H8.5z" fill="#fff"/></svg>',
+    mala: '<svg viewBox="0 0 40 40"><rect x="3" y="3" width="34" height="34" rx="9" fill="#e2412f"/><path d="M20 32.5L8.5 20.2h6.7V8h9.6v12.2h6.7z" fill="#fff"/></svg>',
+    gana: '<svg viewBox="0 0 40 40"><circle cx="17" cy="22" r="14" fill="#ffc93d" stroke="#b77700" stroke-width="3"/><circle cx="17" cy="22" r="8" fill="none" stroke="#fff3b0" stroke-width="2.4"/><circle cx="31" cy="9" r="7.5" fill="#17a35c"/><path d="M31 5.2v7.6M27.2 9h7.6" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>'
   };
   const CSS = `
 .bo-reloj { position: absolute; left: 50%; top: max(10px, env(safe-area-inset-top, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 12px; background: #2b3445; color: #fff; border-radius: 99px; padding: 7px 18px 8px 14px; box-shadow: 0 3px 0 #161c27, 0 8px 18px rgba(20, 25, 40, .3); font: 600 28px/1 Fredoka, Nunito, sans-serif; white-space: nowrap; animation: bo-baja .45s cubic-bezier(.2, 1.2, .4, 1) both; }
@@ -72,19 +82,34 @@
 .bo-reloj.bo-ult { background: linear-gradient(#ff7a5c, #e2412f); box-shadow: 0 3px 0 #a02416, 0 8px 22px rgba(226, 65, 47, .5); animation: bo-late .34s ease-in-out infinite; }
 .bo-reloj.bo-ult .bo-act { color: #fff; }
 .bo-nw { position: absolute; left: 50%; top: 0; width: 0; height: 0; }
-.bo-noti { position: absolute; left: 0; top: 0; display: flex; align-items: stretch; max-width: calc(100vw - 24px); border-radius: 14px; overflow: hidden; transform: translate(-50%, -50%); box-shadow: 0 4px 0 rgba(20, 25, 40, .35), 0 12px 28px rgba(20, 25, 40, .35); }
-.bo-noti .bo-tag { flex: none; display: flex; align-items: center; background: #e2412f; color: #fff; padding: 0 14px; font: 600 15px/1 Fredoka, Nunito, sans-serif; letter-spacing: .1em; text-transform: uppercase; }
-.bo-noti .bo-txt { background: #fffaf2; color: #2b2220; padding: 9px 20px 11px; font: 600 27px/1.1 Fredoka, Nunito, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bo-noti { position: absolute; left: 0; top: 0; display: flex; align-items: stretch; width: max-content; max-width: calc(100vw - 24px); border-radius: 14px; overflow: hidden; transform: translate(-50%, -50%); box-shadow: 0 4px 0 rgba(20, 25, 40, .35), 0 12px 28px rgba(20, 25, 40, .35); }
+.bo-noti .bo-tag { flex: none; display: flex; align-items: center; background: #2b3445; color: #fff; padding: 0 14px; font: 600 15px/1 Fredoka, Nunito, sans-serif; letter-spacing: .1em; text-transform: uppercase; }
+.bo-noti .bo-txt { background: #fffaf2; color: #2b2220; padding: 9px 18px 11px; font: 600 27px/1.1 Fredoka, Nunito, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.bo-noti .bo-fle { flex: none; display: flex; align-items: center; gap: 6px; padding: 0 16px 0 12px; color: #fff; background: #8a776b; font: 600 22px/1 Fredoka, Nunito, sans-serif; letter-spacing: .04em; }
+.bo-noti .bo-fle svg { display: block; width: 30px; height: 30px; flex: none; }
+.bo-noti .bo-cta { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: rgba(0, 0, 0, .12); }
+.bo-noti .bo-cta i { display: block; height: 100%; background: #ffd23f; transform-origin: left; animation: bo-cta var(--d, 1.8s) linear both; }
+.bo-noti.bo-sube .bo-fle { background: #17a35c; } .bo-noti.bo-baja .bo-fle { background: #e2412f; }
+.bo-noti.bo-sube .bo-cta i { background: #17a35c; } .bo-noti.bo-baja .bo-cta i { background: #e2412f; }
+.bo-noti.bo-eco .bo-tag { background: #3d6890; }
 .bo-noti.bo-rum .bo-tag { background: #ffb21e; color: #3b2a00; }
 .bo-noti.bo-rum .bo-txt { background: #fff5d9; }
-.bo-noti.bo-conf .bo-tag { background: #1fae64; }
+.bo-noti.bo-rum .bo-fle { background: #ffb21e; color: #3b2a00; }
+.bo-noti.bo-rum .bo-cta i { background: #ffb21e; }
+.bo-noti.bo-conf .bo-tag { background: #17a35c; }
 .bo-noti.bo-falso .bo-tag { background: #8a5cd6; }
+.bo-noti.bo-falso .bo-txt { color: #8a776b; text-decoration: line-through; text-decoration-thickness: 3px; text-decoration-color: #8a5cd6; }
+.bo-noti.bo-crash .bo-tag { background: #e2412f; }
 .bo-noti.bo-crash .bo-txt { background: #ffe1dc; color: #a3201a; }
+.bo-noti.bo-calma .bo-tag { background: #17a35c; }
+.bo-noti.bo-ya .bo-fle { animation: bo-ya .45s cubic-bezier(.2, 1.6, .4, 1); }
 .bo-noti.bo-entra { animation: bo-noti .5s cubic-bezier(.2, 1.3, .4, 1) both; }
-.bo-noti.bo-sale { animation: bo-notiSale .35s ease-in both; }
-.bo-precio { position: absolute; left: 0; top: 0; padding: 5px 11px 6px; border-radius: 10px; font: 600 21px/1 Fredoka, Nunito, sans-serif; color: #fff; background: #1fae64; box-shadow: 0 3px 0 rgba(0, 0, 0, .25); white-space: nowrap; font-variant-numeric: tabular-nums; will-change: transform; }
+.bo-noti.bo-sale { animation: bo-notiSale .2s ease-in both; z-index: -1; }
+.bo-precio { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 3px; padding: 5px 11px 6px 8px; border-radius: 10px; font: 600 21px/1 Fredoka, Nunito, sans-serif; color: #fff; background: #1fae64; box-shadow: 0 3px 0 rgba(0, 0, 0, .25); white-space: nowrap; font-variant-numeric: tabular-nums; will-change: transform; }
+.bo-precio svg { display: block; width: 15px; height: 15px; flex: none; }
 .bo-precio::before { content: ''; position: absolute; left: -7px; top: 50%; margin-top: -7px; border: 7px solid transparent; border-left: 0; border-right-color: #1fae64; }
 .bo-precio.bo-rojo { background: #e8414f; }
+.bo-precio.bo-rojo svg { transform: rotate(180deg); }
 .bo-precio.bo-rojo::before { border-right-color: #e8414f; }
 .bo-placa { position: absolute; left: 0; top: 0; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 8px; row-gap: 1px; min-width: 152px; padding: 6px 12px 9px 7px; background: #fffaf3; color: #43342c; border-radius: 17px; border: 3px solid var(--c); box-shadow: 0 4px 0 rgba(40, 25, 10, .22), 0 9px 18px rgba(40, 25, 10, .2); transition: background .2s, color .2s, box-shadow .25s; will-change: transform; pointer-events: none; }
 .bo-placa.bo-hum { pointer-events: auto; cursor: pointer; }
@@ -114,12 +139,17 @@
 .bo-placa.bo-gana { animation: bo-gana .5s cubic-bezier(.2, 1.6, .4, 1); }
 .bo-placa.bo-pierde { animation: bo-tiembla .45s; }
 .bo-placa.bo-no { animation: bo-no .3s; }
-.bo-flo { position: absolute; left: 0; top: 0; pointer-events: none; }
-.bo-flo span { display: block; transform: translate(-50%, -50%); font: 600 34px/1 Fredoka, Nunito, sans-serif; color: #ffd84a; -webkit-text-stroke: 8px #3b2414; paint-order: stroke fill; white-space: nowrap; opacity: 0; }
-.bo-flo.bo-va span { animation: bo-flo 1.25s cubic-bezier(.2, 1.3, .4, 1) both; }
-.bo-flo.bo-chico span { font-size: 24px; -webkit-text-stroke-width: 7px; }
+.bo-bol { position: absolute; left: 50%; bottom: calc(100% + 5px); display: grid; justify-items: center; pointer-events: none; opacity: 0; transform: translateX(-50%); }
+.bo-bol em { font: 600 19px/1.15 Fredoka, Nunito, sans-serif; font-style: normal; color: #fff; -webkit-text-stroke: 5px #2b2220; paint-order: stroke fill; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bo-bol em:empty { display: none; }
+.bo-bol span { font: 600 36px/1 Fredoka, Nunito, sans-serif; color: #ffd84a; -webkit-text-stroke: 8px #3b2414; paint-order: stroke fill; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bo-bol.bo-chico span { font-size: 25px; -webkit-text-stroke-width: 7px; }
+.bo-bol.bo-va { animation: bo-bol 2.3s cubic-bezier(.2, 1.3, .4, 1) both; }
+.bo-placa.bo-hint { animation: bo-hint .5s ease-in-out infinite alternate; }
+.bo-raiz .mn-emb.bo-hint { animation: bo-emb .5s ease-in-out infinite alternate; }
 .bo-cartel { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); text-align: center; font: 600 clamp(50px, 13vh, 118px)/1 Fredoka, Nunito, sans-serif; color: #ffd23f; -webkit-text-stroke: 10px #2b2220; paint-order: stroke fill; text-shadow: 0 9px 0 rgba(43, 34, 32, .3); white-space: nowrap; animation: bo-cartel 1.9s cubic-bezier(.2, 1.4, .4, 1) both; pointer-events: none; }
 .bo-cartel small { display: block; font-size: .42em; margin-bottom: .12em; color: #fff; -webkit-text-stroke-width: 7px; letter-spacing: .04em; }
+.bo-cartel.bo-chico { top: 60%; font-size: clamp(34px, 8.5vh, 76px); -webkit-text-stroke-width: 8px; }
 .bo-cartel.bo-verde { color: #3be08a; } .bo-cartel.bo-rojo { color: #ff6a55; } .bo-cartel.bo-blanco { color: #fff; }
 .bo-velo { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
 .bo-velo.bo-verde { box-shadow: inset 0 0 120px 30px rgba(46, 224, 138, .55); animation: bo-velo 1.1s ease-out both; }
@@ -136,33 +166,38 @@
 @keyframes bo-baja { from { opacity: 0; transform: translate(-50%, -22px); } }
 @keyframes bo-late { 0%, 100% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.08); } }
 @keyframes bo-noti { from { opacity: 0; transform: translate(-50%, -50%) scale(.6) rotate(-2deg); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
-@keyframes bo-notiSale { to { opacity: 0; transform: translate(-50%, -80%) scale(.9); } }
+@keyframes bo-notiSale { 40% { opacity: .15; } to { opacity: 0; transform: translate(-50%, -75%) scale(.9); } }
 @keyframes bo-gana { 0% { transform: var(--tr) scale(1); } 40% { transform: var(--tr) scale(1.16); } 100% { transform: var(--tr) scale(1); } }
 @keyframes bo-tiembla { 0%, 100% { transform: var(--tr) translateX(0); } 20% { transform: var(--tr) translateX(-6px); } 45% { transform: var(--tr) translateX(6px); } 70% { transform: var(--tr) translateX(-4px); } }
 @keyframes bo-no { 0%, 100% { transform: var(--tr) translateX(0); } 33% { transform: var(--tr) translateX(-4px); } 66% { transform: var(--tr) translateX(4px); } }
-@keyframes bo-flo { 0% { opacity: 0; transform: translate(-50%, -20%) scale(.4); } 14% { opacity: 1; transform: translate(-50%, -60%) scale(1.15); } 26% { transform: translate(-50%, -70%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -190%) scale(.95); } }
+@keyframes bo-bol { 0% { opacity: 0; transform: translate(-50%, 35%) scale(.4); } 9% { opacity: 1; transform: translate(-50%, -8%) scale(1.12); } 17% { transform: translate(-50%, 0) scale(1); } 82% { opacity: 1; transform: translate(-50%, -8%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -40%) scale(.95); } }
+@keyframes bo-cta { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes bo-ya { 0% { transform: scale(1); } 40% { transform: scale(1.22); } 100% { transform: scale(1); } }
+@keyframes bo-hint { from { box-shadow: 0 4px 0 rgba(40, 25, 10, .22), 0 0 0 0 var(--c); } to { box-shadow: 0 4px 0 rgba(40, 25, 10, .22), 0 0 0 5px #fff, 0 0 0 9px var(--c), 0 0 24px 10px var(--c); } }
+@keyframes bo-emb { from { box-shadow: 0 5px 0 rgba(0, 0, 0, .18), 0 8px 18px rgba(0, 0, 0, .25); } to { box-shadow: 0 5px 0 rgba(0, 0, 0, .18), 0 0 0 7px rgba(255, 255, 255, .8), 0 0 30px 12px var(--c); } }
 @keyframes bo-cartel { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.3) rotate(-6deg); } 16% { opacity: 1; transform: translate(-50%, -50%) scale(1.1) rotate(2deg); } 26% { transform: translate(-50%, -50%) scale(1) rotate(-1deg); } 78% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-1deg); } 100% { opacity: 0; transform: translate(-50%, -64%) scale(.92); } }
 @keyframes bo-velo { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: 0; } }
 @media (max-width: 900px) { .bo-placa { min-width: 128px; } .bo-l1 { font-size: 14px; } }
-.bo-placa, .bo-precio, .bo-noti, .bo-reloj, .bo-flo span { zoom: var(--bo-z, 1); }
+.bo-placa, .bo-precio, .bo-noti, .bo-reloj { zoom: var(--bo-z, 1); }
 @media (max-height: 520px) {
   .bo-reloj { top: max(6px, env(safe-area-inset-top, 0px)); font-size: 21px; gap: 9px; padding: 5px 14px 6px 11px; }
   .bo-act { font-size: 14px; } .bo-seg svg { width: 17px; height: 17px; } .bo-ses i { width: 9px; height: 9px; }
-  .bo-noti { border-radius: 11px; } .bo-noti .bo-tag { font-size: 11.5px; padding: 0 10px; } .bo-noti .bo-txt { font-size: 18px; padding: 6px 13px 7px; }
-  .bo-precio { font-size: 15px; padding: 4px 8px 5px; border-radius: 8px; }
+  .bo-noti { border-radius: 11px; } .bo-noti .bo-tag { font-size: 11.5px; padding: 0 10px; } .bo-noti .bo-txt { font-size: 18px; padding: 6px 11px 8px; }
+  .bo-noti .bo-fle { font-size: 15px; gap: 4px; padding: 0 10px 0 7px; } .bo-noti .bo-fle svg { width: 20px; height: 20px; } .bo-noti .bo-cta { height: 4px; }
+  .bo-precio { font-size: 15px; padding: 4px 8px 5px 6px; border-radius: 8px; } .bo-precio svg { width: 11px; height: 11px; }
   .bo-placa { min-width: 0; padding: 3px 9px 6px 5px; column-gap: 5px; border-radius: 13px; border-width: 2.5px; }
   .bo-pos { width: 24px; height: 24px; font-size: 12.5px; }
   .bo-l1 { font-size: 12px; } .bo-est { font-size: 9px; padding: 2px 5px; } .bo-val { font-size: 19px; } .bo-l2 svg { width: 15px; height: 15px; } .bo-gp { font-size: 12px; padding: 2px 5px 3px; }
   .bo-tecla { font-size: 11px; margin-top: 2px; } .bo-tecla kbd { font-size: 10px; padding: 2px 5px 3px; }
   .bo-cd { left: 10px; right: 10px; bottom: 2px; }
-  .bo-flo span { font-size: 25px; -webkit-text-stroke-width: 6px; } .bo-flo.bo-chico span { font-size: 18px; -webkit-text-stroke-width: 5px; }
+  .bo-bol { bottom: calc(100% + 3px); } .bo-bol span { font-size: 25px; -webkit-text-stroke-width: 6px; } .bo-bol.bo-chico span { font-size: 18px; -webkit-text-stroke-width: 5px; } .bo-bol em { font-size: 13.5px; -webkit-text-stroke-width: 4px; }
   .bo-cartel small { -webkit-text-stroke-width: 5px; }
-  .bo-cartel { -webkit-text-stroke-width: 7px; }
+  .bo-cartel { -webkit-text-stroke-width: 7px; } .bo-cartel.bo-chico { -webkit-text-stroke-width: 6px; }
   .bo-ley { gap: 6px; margin-bottom: 8px; max-width: none; } .bo-ley div { grid-template-columns: auto 1fr; justify-items: start; align-items: center; column-gap: 8px; padding: 4px 8px; border-radius: 12px; text-align: left; } .bo-ley svg { width: 28px; height: 28px; grid-row: 1 / 3; } .bo-ley b { font-size: 13.5px; } .bo-ley span { font-size: 11.5px; }
   .bo-raiz .mn-emb[data-t]::after { font-size: 13px; }
   .bo-raiz .mn-aviso { top: 46px; }
 }
-/* cuando los letreros no caben uno al lado del otro: sin la etiqueta FUERA/DENTRO (lo dice el color) y la ganancia como globito */
+/* cuando los letreros no caben uno al lado del otro: sin la etiqueta de lo que tienes (lo dice el color) y la ganancia como globito */
 .bo-apre .bo-placa { min-width: 0; padding-right: 8px; }
 .bo-apre .bo-est { display: none; }
 .bo-apre .bo-gp { position: absolute; right: -8px; top: -11px; margin: 0; box-shadow: 0 2px 0 rgba(40, 25, 10, .25); }
@@ -172,38 +207,40 @@
 `;
   let hoja = null, usos = 0;   // la hoja de estilos es una sola aunque se abra el juego varias veces
 
-  MINI.registra({ id: 'bolsa', n: 'Compra Barato, Vende Caro', d: 'Lee las noticias, compra antes de que suba y vende antes de que baje: gana quien junte más monedas.', crea });
+  MINI.registra({ id: 'bolsa', n: 'Compra Barato, Vende Caro', d: 'Compra acciones antes de que suban y véndelas antes de que bajen: cada noticia te avisa con una flecha.', crea });
 
   function crea(X) {
     const jug = X.jug, n = jug.length, pr = X.prueba;
     const esc = new T.Scene(), cam = new T.PerspectiveCamera(34, 16 / 9, .5, 500);
-    // los tres productos de esta partida, en qué sesión puede haber un desplome y en cuál habla Lucho
-    const SEL = baraja(Object.keys(ACT)).slice(0, NS), SCR = Math.random() < .7 ? 1 + Math.floor(Math.random() * (NS - 1)) : -1, SLU = Math.floor(Math.random() * NS);
+    // las tres empresas de esta partida y en qué ronda puede haber pánico
+    const SEL = baraja(Object.keys(EMP)).slice(0, NS), SCR = Math.random() < .7 ? 1 + Math.floor(Math.random() * (NS - 1)) : -1;
 
     /* ---------- jugadores ---------- */
     const P = jug.map((j, i) => ({
       j, i, hum: j.humano, niv: j.niv == null ? X.nivel : clamp(j.niv | 0, 0, 2),
-      cash: INI, sh: 0, dentro: false, costo: 0, pE: 0, tE: 0, kE: 0, pico: 0, cd: 0, pide: false, toque: false, ops: 0, mejor: 0, des: Math.random(),
-      ia: { t: Math.random() * .3, pAt: 0, pD: 0, act: 0, actAt: 0, hold: 0, veto: 0, ef: 0, es: 0, dip: false },
+      cash: INI, sh: 0, dentro: false, costo: 0, pE: 0, tE: 0, kE: 0, pS: 0, kS: -1, pico: 0, cd: 0, pide: false, toque: false, ops: 0, mejor: 0, des: Math.random(),
+      ia: { t: Math.random() * .3, pAt: 0, pD: 0, tm: 0, act: 0, actAt: 0, toma: 0 },
       e: { gan: 0, per: 0 }
     }));
     const valor = p => p.dentro ? p.sh * M.p : p.cash;
 
     /* ---------- el mercado ---------- */
     const M = { x: 0, x0: 0, p: 1, mu: 0, muObj: 0, tReg: 0, vn: 0, vol: 1, a: SEL[0] };
-    const IMP = []; for (let i = 0; i < 12; i++) IMP.push({ on: false, t0: 0, dur: 1, mag: 0 });
+    const IMP = []; for (let i = 0; i < 14; i++) IMP.push({ on: false, t0: 0, dur: 1, mag: 0 });
     const VE = { o: new Float32Array(NVE), h: new Float32Array(NVE), l: new Float32Array(NVE), c: new Float32Array(NVE), n: 0 };
-    const HX = new Float32Array(NH), EV = [], usadas = new Set(), S = { d12: 0, caida: false, fondo: 0, tc: 0, ban: -9 };
+    const HX = new Float32Array(NH), EV = [], usadas = new Set(), S = { d12: 0, ban: -9 };
     let ni = 0;
     let fase = pr || X.demo ? 'juego' : 'intro', sub = 'antes', ses = -1, ts = 0, tc = 0, t = 0, tv = 0, acum = 0, tRem = 0, hecho = false, orden = null, ganador = null, finOk, V = null, podioYa = false, pausa = false;
     const fin = new Promise(r => { finOk = r; });
     const hace = s => HX[Math.max(0, ni - 1 - Math.round(s / PASO))];
 
     function regimen() { const r = Math.random(); M.muObj = (r < .4 ? 1 : r < .7 ? -1 : 0) * TR * M.vol * (.7 + Math.random() * .6); M.tReg = 1.4 + Math.random() * 2.2; }
+    // mientras una noticia mueve el precio, la racha de fondo se calma para que se vea clarito lo que hizo la noticia
+    function calma(d) { M.muObj *= .15; M.mu *= .4; M.tReg = Math.max(M.tReg, d); }
     function mercado(s) {
-      const A = ACT[SEL[s]]; M.a = SEL[s]; M.x0 = M.x = Math.log(A.p0); M.p = A.p0; M.mu = M.muObj = 0; M.vn = 0; M.tReg = .5 + Math.random() * .8; M.vol = s === NS - 1 ? 1.22 : 1;
+      const A = EMP[SEL[s]]; M.a = SEL[s]; M.x0 = M.x = Math.log(A.p0); M.p = A.p0; M.mu = M.muObj = 0; M.vn = 0; M.tReg = .5 + Math.random() * .8; M.vol = s === NS - 1 ? 1.2 : 1;
       for (const q of IMP) q.on = false;
-      VE.n = 0; ni = 0; HX[ni++] = M.x; S.caida = false; S.ban = -9; S.d12 = 0;
+      VE.n = 0; ni = 0; HX[ni++] = M.x; S.ban = -9; S.d12 = 0;
     }
     mercado(0);
     function impulso(t0, dur, mag) { for (const q of IMP) if (!q.on) { q.on = true; q.t0 = t0; q.dur = dur; q.mag = mag; return; } }
@@ -227,67 +264,72 @@
     }
 
     /* ---------- noticias ---------- */
+    // e = { t: cuándo sale, tipo: 'not' | 'rum' | 'conf' | 'falso' | 'crash' | 'calma', d: hacia dónde mueve (1 sube, -1 baja), txt, tm: cuándo empieza a moverse el precio }
     function escoge(tab, a, d) {
       const ok = q => (!d || q[1] === d) && !usadas.has(q[0]);
       const l = tab[a].filter(ok), g = tab.todos.filter(ok);
-      let src = l.length && (!g.length || Math.random() < .62) ? l : g.length ? g : tab[a].concat(tab.todos).filter(q => !d || q[1] === d);
+      let src = l.length && (!g.length || Math.random() < .64) ? l : g.length ? g : tab[a].concat(tab.todos).filter(q => !d || q[1] === d);
       if (!src.length) src = tab[a].concat(tab.todos);
       const q = src[Math.floor(Math.random() * src.length)]; usadas.add(q[0]); return q;
     }
     function agenda(s) {
       EV.length = 0;
-      const slots = s === NS - 1 ? [1.7, 5.1, 8.5, 11.9] : [2.1, 6.5, 10.9], k = slots.length, a = SEL[s], dirs = [];
+      const ult = s === NS - 1, slots = ult ? [1.6, 5.1, 8.6, 12.1] : [2, 6.6, 11.2], k = slots.length, a = SEL[s], dirs = [];
       for (let i = 0; i < k; i++) dirs.push(Math.random() < .6 ? 1 : -1);
       if (dirs.every(d => d < 0)) dirs[Math.floor(Math.random() * k)] = 1;
       const crash = s === SCR ? 1 + Math.floor(Math.random() * (k - 2)) : -1;
-      const rum = Math.random() < .6 ? Math.floor(Math.random() * (k - 1)) : -1;
-      let caras = (a === 'tiramisu' && !usadas.has(YORKA[0]) ? [YORKA] : []).concat(s === SLU ? [LUCHO] : []);
+      let rum = Math.random() < .6 ? Math.floor(Math.random() * (k - 1)) : -1;
+      if (s === 0 && rum === 0) rum = 1;          // la primera noticia de la partida nunca es un rumor: primero se aprende lo sencillo
+      if (rum === crash) rum = -1;
       for (let i = 0; i < k; i++) {
-        const e = { t: slots[i] + (Math.random() * 2 - 1) * (k === 4 ? .35 : .6), tipo: 'not', d: 0, txt: '', falso: false, hecho: false };
-        if (i === crash) { e.tipo = 'crash'; e.d = -1; e.txt = '¡Alguien vendió todo de golpe!'; }
-        else if (i === rum) { const q = escoge(RUM, a, 0); e.tipo = 'rum'; e.txt = q[0]; e.d = q[1]; e.falso = Math.random() < .5; }
-        else if (dirs[i] > 0 && caras.length) { const q = caras.shift(); e.txt = q[0]; e.d = 1; usadas.add(q[0]); }
-        else { const q = escoge(NOT, a, dirs[i]); e.txt = q[0]; e.d = q[1]; }
+        const e = { t: slots[i] + (Math.random() * 2 - 1) * (ult ? .3 : .5), tipo: 'not', d: 0, txt: '', eco: false, falso: false, hecho: false, tm: 0, de: null };
+        if (i === crash) { e.tipo = 'crash'; e.d = -1; e.txt = PANICO; }
+        else if (i === rum) { const q = escoge(RUM, a, Math.random() < .65 ? 1 : -1); e.tipo = 'rum'; e.txt = q[0]; e.d = q[1]; e.eco = RUM.todos.includes(q); e.falso = Math.random() < .45; }
+        else { const q = escoge(NOT, a, dirs[i]); e.txt = q[0]; e.d = q[1]; e.eco = NOT.todos.includes(q); }
         EV.push(e);
       }
     }
-    function sigue(tt, tipo, txt, d) { EV.push({ t: tt, tipo, d, txt, falso: false, hecho: false }); }
+    function sigue(tt, tipo, txt, d, de) { const e = { t: tt, tipo, d, txt, eco: false, falso: false, hecho: false, tm: 0, de }; EV.push(e); return e; }
     function dispara(e) {
-      const A = (.15 + Math.random() * .09) * M.vol;
-      if (e.tipo === 'crash') { impulso(ts, .45, -.3 * M.vol); impulso(ts + 1, 2.4, .17 + Math.random() * .15); }
-      else if (e.tipo === 'not') { impulso(ts + AVISO, 1.3 + Math.random() * .6, e.d * A); impulso(ts + AVISO + 2.6, 2.6, -e.d * A * (.15 + Math.random() * .25)); }
-      else if (e.tipo === 'rum') {
-        if (!e.falso) { impulso(ts + AVISO, 1.5, e.d * A * .9); sigue(ts + AVISO + .75, 'conf', '¡Confirmado! El rumor era cierto', e.d); }
-        else { impulso(ts + AVISO, .9, e.d * (.06 + Math.random() * .03)); sigue(ts + AVISO + 1.25, 'falso', '¡Era falso! Nadie sabe quién lo inventó', -e.d); }
-      } else if (e.tipo === 'falso') impulso(ts + .3, 1.2, e.d * (.17 + Math.random() * .07));
+      const A = (.16 + Math.random() * .08) * M.vol;
+      if (e.tipo === 'not') { e.tm = ts + AVISO; calma(AVISO + 2.4); impulso(e.tm, 1.3 + Math.random() * .6, e.d * A); impulso(e.tm + 2.6, 2.6, -e.d * A * (.15 + Math.random() * .25)); }
+      else if (e.tipo === 'rum') {   // mientras nadie sabe, se mueve un poquito; a los 2 segundos se sabe si era verdad
+        e.tm = ts + .3; calma(3); impulso(e.tm, 1.7, e.d * (.04 + Math.random() * .03));
+        const txt = e.txt.replace(/[¿?]/g, '');
+        sigue(ts + 2, e.falso ? 'falso' : 'conf', txt, e.falso ? -e.d : e.d, e);
+      }
+      else if (e.tipo === 'conf') { e.tm = ts + AVR; calma(AVR + 2.4); impulso(e.tm, 1.5, e.d * A * .95); impulso(e.tm + 2.4, 2.4, -e.d * A * (.12 + Math.random() * .2)); }
+      else if (e.tipo === 'falso') { e.tm = ts + .35; impulso(e.tm, 1.2, e.d * (.15 + Math.random() * .07)); }
+      else if (e.tipo === 'crash') { e.tm = ts; calma(3); impulso(ts, .45, -.3 * M.vol); sigue(ts + 1.3, 'calma', CALMA, 1, e); }
+      else if (e.tipo === 'calma') { e.tm = ts + AVR; impulso(e.tm, 2.4, .17 + Math.random() * .15); }
       lee(e);
       if (V) V.noticia(e);
     }
-    // Cada máquina decide si lee el titular y cuándo (como una persona: tarda un poco y a veces lo entiende mal).
+    // Cada máquina decide si hace caso a la noticia y cuándo (como una persona: tarda un poco y a veces se equivoca).
     function lee(e) {
       for (const p of P) {
         if (p.hum) continue; const L = NIV[p.niv], ia = p.ia;
-        if (e.tipo === 'crash') { if (Math.random() < L.crash) { ia.pAt = ts + .25 + Math.random() * L.lee[0] * .5; ia.pD = -1; } continue; }
+        if (e.tipo === 'crash') { if (p.dentro && Math.random() < L.crash) { ia.pAt = ts + .2 + Math.random() * L.lee[0] * .5; ia.pD = -1; ia.tm = ts; } continue; }
         if (Math.random() < L.ignora) continue;
         if (e.tipo === 'rum' && Math.random() > L.rumor) continue;
-        ia.pAt = ts + Math.max(.3, L.lee[0] + (Math.random() * 2 - 1) * L.lee[1]); ia.pD = e.d * (Math.random() < L.mal ? -1 : 1);
+        ia.pAt = ts + Math.max(.3, L.lee[0] + (Math.random() * 2 - 1) * L.lee[1]); ia.pD = e.d * (Math.random() < L.mal ? -1 : 1); ia.tm = e.tipo === 'rum' ? e.t + 2 + AVR : e.tm;
       }
     }
 
-    /* ---------- comprar y vender ---------- */
+    /* ---------- comprar y vender (sin comisión: lo que ganas es justo la diferencia de precio) ---------- */
     function compra(p) {
-      const c = p.cash; p.sh = (c - COMI) / M.p; p.costo = c; p.cash = 0; p.dentro = true; p.pE = M.p; p.tE = ts; p.kE = Math.min(NVE - 1, Math.floor(ts / VELA)); p.pico = M.p; p.cd = ESPERA; p.ops++;
+      p.sh = p.cash / M.p; p.costo = p.cash; p.cash = 0; p.dentro = true; p.pE = M.p; p.tE = ts; p.kE = Math.min(NVE - 1, Math.floor(ts / VELA)); p.pico = M.p; p.cd = ESPERA; p.ops++;
       if (V) V.compra(p);
     }
     function vende(p, auto) {
-      const v = Math.max(0, p.sh * M.p - (auto ? 0 : COMI)), g = v - p.costo;
-      p.cash = v; p.sh = 0; p.dentro = false; if (!auto) { p.cd = ESPERA; p.ops++; }
+      const v = p.sh * M.p, g = v - p.costo;
+      p.cash = v; p.sh = 0; p.dentro = false; p.pS = M.p; p.kS = Math.min(NVE - 1, Math.floor(ts / VELA)); if (!auto) { p.cd = ESPERA; p.ops++; }
       if (g > p.mejor) p.mejor = g; if (g >= 0) p.e.gan += g; else p.e.per -= g;
       if (V) V.vende(p, g, auto);
     }
     function opera(p) {
       if (fase !== 'juego' || sub !== 'abierta' || p.cd > 0) return false;
-      if (p.dentro) vende(p, false); else if (p.cash > COMI + .5) compra(p); else return false;
+      if (p.dentro) vende(p, false); else if (p.cash > .5) compra(p); else return false;
       return true;
     }
     // Una persona apretó su botón: si todavía está esperando, solo se guarda si ya casi termina la espera.
@@ -299,38 +341,25 @@
     /* ---------- máquinas ---------- */
     function piensa(p, h) {
       const ia = p.ia, L = NIV[p.niv];
-      if (L.tf) { ia.ef += (M.x - ia.ef) * (1 - Math.exp(-h / L.tf)); ia.es += (M.x - ia.es) * (1 - Math.exp(-h / L.tl)); }
-      if (ia.act && ts >= ia.actAt) { if ((ia.act > 0) !== p.dentro) opera(p); ia.act = 0; }
+      // lo que ya decidió: si todavía está en la espera de la operación anterior, lo vuelve a intentar un ratito
+      if (ia.act && ts >= ia.actAt) { if ((ia.act > 0) === p.dentro) ia.act = 0; else if (p.cd <= 0) { opera(p); ia.act = 0; } else if (ts - ia.actAt > 1.2) ia.act = 0; }
       ia.t -= h; if (ia.t > 0 || ia.act) return;
       ia.t = L.cada * (.7 + Math.random() * .6);
       let q = 0;
-      if (ia.pAt && ts >= ia.pAt) { q = ia.pD; ia.pAt = 0; if (q > 0) ia.hold = ts + 2.4; else ia.veto = ts + 2.4; }
-      else {
-        if (L.fomo) {   // compra cuando ya subió mucho y vende asustada en cuanto baja
-          if (!p.dentro && S.d12 > .09 && Math.random() < .5) q = 1;
-          else if (p.dentro && M.p < p.pico * .94 && Math.random() < .65) q = -1;
-        }
-        if (L.tf) {     // sigue la tendencia con un poco de retraso
-          const df = ia.ef - ia.es;
-          if (!p.dentro && df > L.um && ts > ia.veto) q = 1;
-          else if (p.dentro && df < -L.um && ts > ia.hold) q = -1;
-        }
-        if (p.dentro && ts > ia.hold) {
-          if (L.stop && M.p < p.pE * (1 - L.stop)) q = -1;
-          if (L.tp && p.pico > p.pE * 1.08 && M.p < p.pico * (1 - L.tp)) q = -1;
-        }
-        if (L.dip && !p.dentro && S.caida && !ia.dip && M.x > S.fondo + .04) { ia.dip = true; if (Math.random() < L.dip) { q = 1; ia.hold = ts + 1.6; } }
-        if (L.loco && Math.random() < L.loco) q = p.dentro ? -1 : 1;
-      }
+      if (ia.pAt && ts >= ia.pAt) {   // reacciona a la noticia: si dice que sube, compra (y piensa vender cuando ya haya subido); si dice que baja, vende
+        q = ia.pD; ia.pAt = 0;
+        if (q > 0) ia.toma = ia.tm + Math.max(.7, L.toma[0] + (Math.random() * 2 - 1) * L.toma[1]); else ia.toma = 0;
+      } else if (p.dentro && ia.toma && ts >= ia.toma) { q = -1; ia.toma = 0; }   // ya subió: a cobrar
+      else if (L.loco && Math.random() < L.loco) q = p.dentro ? -1 : 1;
       if (q > 0 && ts > DS - L.tarde) q = 0;
       if (q && (q > 0) !== p.dentro) { ia.act = q; ia.actAt = ts + L.motor[0] + Math.random() * L.motor[1]; }
     }
 
-    /* ---------- sesiones ---------- */
+    /* ---------- rondas ---------- */
     function abre(s) {
       ses = s; ts = 0; sub = 'abierta'; if (s > 0) mercado(s);
       agenda(s);
-      for (const p of P) { const ia = p.ia; ia.pAt = 0; ia.act = 0; ia.hold = ia.veto = 0; ia.ef = ia.es = M.x; ia.dip = false; ia.t = Math.random() * .3; p.pide = false; }
+      for (const p of P) { const ia = p.ia; ia.pAt = 0; ia.act = 0; ia.toma = 0; ia.t = Math.random() * .3; p.pide = false; p.kS = -1; }
       if (V) V.abre(s);
     }
     function cierra() {
@@ -359,9 +388,6 @@
       mueve(h); velas();
       // señales que cualquiera puede ver en la gráfica
       S.d12 = M.x - hace(1.2);
-      const d15 = M.x - hace(1.5);
-      if (d15 < -.15 && !S.caida) { S.caida = true; S.fondo = M.x; S.tc = ts; }
-      if (S.caida) { if (M.x < S.fondo) S.fondo = M.x; if (ts - S.tc > 4.5) S.caida = false; }
       if (V && ts - S.ban > 4 && Math.abs(S.d12) > .17) { S.ban = ts; V.racha(S.d12 > 0 ? 1 : -1); }
       for (const p of P) {
         if (p.dentro && M.p > p.pico) p.pico = M.p;
@@ -512,14 +538,16 @@
         for (let i = 0; i <= 4; i++) rej.add(at(caja(X1 - X0, .025, .01, '#233a63'), (X0 + X1) / 2, Y0 + (Y1 - Y0) * i / 4, .01));
         const mr = new T.Mesh(fundeGeo(rej), new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false })); pan.add(mr);
       }
-      // encabezado: el nombre del producto y la sesión
+      // encabezado: el nombre de la empresa, a qué se dedica y la ronda
       const cvEnc = lienzo(512, 40), txEnc = textura(cvEnc), EW = SW - .5;
       const enc = new T.Mesh(new T.PlaneGeometry(EW, EW * 40 / 512), new T.MeshBasicMaterial({ map: txEnc, transparent: true, toneMapped: false })); enc.position.set(0, SH / 2 - .44, .02); pan.add(enc);
       function pintaEnc(s) {
         const c = cvEnc.getContext('2d'); c.clearRect(0, 0, 512, 40);
-        c.textBaseline = 'middle'; c.font = `600 27px ${FUENTE}`; c.fillStyle = '#ffffff'; c.textAlign = 'left'; c.fillText(ACT[SEL[s]].n, 30, 22);
+        const E = EMP[SEL[s]];
+        c.textBaseline = 'middle'; c.font = `600 27px ${FUENTE}`; c.fillStyle = '#ffffff'; c.textAlign = 'left'; c.fillText(E.n, 30, 22);
+        const w = c.measureText(E.n).width; c.font = `600 17px ${FUENTE}`; c.fillStyle = '#ffd98a'; c.fillText('· ' + E.q, 30 + w + 9, 23);
         c.fillStyle = '#ffd23f'; c.beginPath(); c.arc(14, 21, 7, 0, TAU); c.fill();
-        c.font = `600 16px ${FUENTE}`; c.textAlign = 'right'; c.fillStyle = '#8fb3ff'; c.fillText('SESIÓN ' + (s + 1) + ' DE ' + NS, 504, 22);
+        c.font = `600 16px ${FUENTE}`; c.textAlign = 'right'; c.fillStyle = '#8fb3ff'; c.fillText('RONDA ' + (s + 1) + ' DE ' + NS, 504, 22);
         txEnc.needsUpdate = true;
       }
       // cinta de cotizaciones de abajo
@@ -529,10 +557,10 @@
       function pintaCinta(s) {
         const c = cvCin.getContext('2d'); c.fillStyle = '#0a1224'; c.fillRect(0, 0, 512, 48);
         c.textBaseline = 'middle'; c.font = `600 22px ${FUENTE}`; let x = 10;
-        const l = Object.keys(ACT).filter(k => k !== SEL[s]);
+        const l = Object.keys(EMP).filter(k => k !== SEL[s]);
         for (const k of l.slice(0, 2)) {
-          const sube = rs() < .55; c.fillStyle = '#ffffff'; c.fillText(ACT[k].n, x, 25); x += c.measureText(ACT[k].n).width + 7;
-          c.fillStyle = sube ? '#2ee08a' : '#ff4f63'; const tx = (sube ? '▲ ' : '▼ ') + (ACT[k].p0 * (1 + (rs() - .45) * .3)).toFixed(1); c.fillText(tx, x, 25); x += c.measureText(tx).width + 22;
+          const sube = rs() < .55; c.fillStyle = '#ffffff'; c.fillText(EMP[k].n, x, 25); x += c.measureText(EMP[k].n).width + 7;
+          c.fillStyle = sube ? '#2ee08a' : '#ff4f63'; const tx = (sube ? '▲ ' : '▼ ') + (EMP[k].p0 * (1 + (rs() - .45) * .3)).toFixed(1); c.fillText(tx, x, 25); x += c.measureText(tx).width + 22;
         }
         // la marca va al final, y el hueco que sobra se reparte para que la cinta dé la vuelta sin saltos
         const mk = '★ BOLSA DE LA ISLA ★', wm = c.measureText(mk).width;
@@ -552,6 +580,15 @@
       for (let i = 0; i < NDA; i++) lin.setColorAt(i, col.set('#5c79ad')); lin.setColorAt(ILN, col.set('#ffffff'));
       pun.setColorAt(0, col.set('#ffffff'));
       P.forEach(p => { lin.setColorAt(IEN + p.i, col.set(p.j.col)); pun.setColorAt(1 + p.i, col.set(p.j.col)); });
+      // banderitas de las noticias: un triángulo arriba de la gráfica (verde si sube, rojo si baja, amarillo si es rumor) y una raya tenue hasta abajo,
+      // para que se vea qué noticia movió el precio; y un aro donde cada quien vendió por última vez
+      const NBA = 10, BAN = [], CBA = { 1: new T.Color('#2ee08a'), '-1': new T.Color('#ff4f63'), r: new T.Color('#ffc93d'), f: new T.Color('#b48cff') };
+      const ban = new T.InstancedMesh(new T.CircleGeometry(1, 3), new T.MeshBasicMaterial({ toneMapped: false }), NBA), pal = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial({ toneMapped: false, transparent: true, opacity: .3, depthWrite: false }), NBA);
+      const aro = new T.InstancedMesh(new T.TorusGeometry(1, .3, 6, 20), new T.MeshBasicMaterial({ toneMapped: false }), n);
+      for (const m of [ban, pal, aro]) { m.frustumCulled = false; m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.count = 0; pan.add(m); }
+      for (let i = 0; i < NBA; i++) { ban.setColorAt(i, CBA[1]); pal.setColorAt(i, CBA[1]); }
+      P.forEach(p => aro.setColorAt(p.i, col.set(p.j.col)));
+      aro.count = n;
       // escala de la gráfica (en logaritmo del precio), se acomoda suave
       const R = { lo: 0, hi: 1, lo0: 0, hi0: 1 };
       const xV = k => X0 + (k + .5) * (X1 - X0) / NVE, yP = x => Y0 + (x - R.lo) / (R.hi - R.lo) * (Y1 - Y0);
@@ -564,41 +601,45 @@
         if (inst) { R.lo = R.lo0; R.hi = R.hi0; }
       }
 
-      /* ---------- los íconos de cada producto (en la pantalla y en los escritorios) ---------- */
+      /* ---------- el ícono de cada empresa (en la pantalla y en los escritorios): todos de juguete y parados sobre y = 0 ---------- */
       function icono(a) {
         const g = new T.Group();
-        if (a === 'plata') {
+        if (a === 'mina') {   // lingotes de plata y unas monedas
           const L = (x, y, z, ry) => g.add(rt(at(G(caja(.62, .2, .3, '#cfd6df', .35), at(caja(.5, .06, .22, '#e9eef4', .4), 0, .11, 0)), x, y, z), 0, ry, 0));
           L(-.17, .1, 0, .1); L(.2, .1, .05, -.08); L(.02, .33, .02, .3);
-          for (let i = 0; i < 3; i++) g.add(at(rt(cil(.11, .11, .035, '#ffd23f', 16), 0, 0, 0), -.42 + i * .02, .02 + i * .04, .24));
-        } else if (a === 'tacos') {
-          for (const [x, ry] of [[-.2, .25], [.22, -.2]]) {
-            const tq = new T.Group(), sh = pz(new T.SphereGeometry(.34, 18, 10, 0, TAU, PI / 2, PI / 2), '#f2c062'); sh.scale.set(1, 1, .5); tq.add(sh);
-            tq.add(at(elip(.28, .08, .12, '#7a3f1f', 10), 0, -.02, 0));
-            for (let i = 0; i < 5; i++) tq.add(at(bola(.07, i % 2 ? '#5cc35a' : '#3fae4a', 8), -.22 + i * .11, .03 + (i % 2) * .03, (i % 2 ? .04 : -.04)));
-            for (let i = 0; i < 3; i++) tq.add(at(bola(.045, '#e2463c', 7), -.14 + i * .14, .08, .02), at(bola(.035, '#ffffff', 6), -.08 + i * .13, .1, -.03));
-            tq.position.set(x, .36, 0); tq.rotation.set(0, ry, 0); g.add(tq);
-          }
-          g.add(at(cil(.5, .44, .05, '#ffffff', 22), 0, .025, 0));
-        } else if (a === 'coquita') {
-          g.add(torno([[0, 0], [.17, 0], [.19, .04], [.19, .38], [.15, .5], [.08, .66], [.075, .78], [.085, .8], [0, .8]], '#4a1f12', 22));
-          g.add(at(cil(.195, .195, .16, '#fff6ea', 22), 0, .24, 0), at(cil(.197, .197, .05, '#e2412f', 22), 0, .24, 0), at(cil(.09, .09, .06, '#e2412f', 14), 0, .82, 0));
-          g.add(at(rt(cil(.016, .016, .55, '#ff6fa5', 6), 0, 0, -.25), .07, .98, 0));
-        } else if (a === 'charque') {
-          g.add(at(cil(.5, .44, .05, '#ffffff', 24), 0, .025, 0), at(cil(.42, .42, .052, '#f3ece0', 24), 0, .028, 0));
-          for (let i = 0; i < 3; i++) g.add(rt(at(caja(.52, .05, .1, i % 2 ? '#8a4a2b' : '#7a3f22', .4), -.08, .09 + i * .045, -.14 + i * .1), 0, .3 - i * .35, .08 * (i - 1)));
-          for (let i = 0; i < 9; i++) g.add(at(bola(.055, '#f6ecc6', 7), .18 + (i % 3) * .09, .08 + Math.floor(i / 3) * .03, -.05 + Math.floor(i / 3) * .08 - (i % 2) * .04));
-          g.add(at(elip(.16, .025, .14, '#ffffff', 12), -.1, .18, .2), at(elip(.06, .04, .06, '#ffc21a', 10), -.1, .2, .2), at(caja(.12, .1, .12, '#fff3c4', .2), .3, .12, .2));
-        } else {
-          const cs = ['#a86b3f', '#f6ebd5', '#9b6036', '#f6ebd5'];
-          for (let i = 0; i < 4; i++) g.add(at(caja(.62, .1, .62, cs[i], .12), 0, .07 + i * .1, 0));
-          g.add(at(caja(.63, .04, .63, '#5e341f', .3), 0, .44, 0));
-          for (let i = 0; i < 6; i++) g.add(at(bola(.03, '#3e2214', 6), -.2 + (i % 3) * .2, .47, -.12 + Math.floor(i / 3) * .24));
-          g.add(at(rt(elip(.1, .025, .05, '#4fb56c', 8), 0, .5, 0), .14, .48, .1), at(bola(.05, '#d93a3a', 8), .06, .49, .05));
+          for (let i = 0; i < 3; i++) g.add(at(cil(.11, .11, .035, '#ffd23f', 16), -.42 + i * .02, .02 + i * .04, .24));
+        } else if (a === 'vuela') {   // avioncito de escritorio sobre su palito
+          g.add(at(cil(.3, .34, .05, '#2b3445', 22), 0, .025, 0), at(cil(.025, .025, .36, '#2b3445', 8), 0, .2, 0));
+          const av = new T.Group();
+          av.add(elip(.5, .14, .14, '#f4f6fb', 18), at(elip(.47, .05, .143, '#3d6890', 16), -.02, -.03, 0), at(elip(.16, .1, .1, '#3d6890', 14), .4, -.01, 0));
+          av.add(at(caja(.3, .035, 1.12, '#f4f6fb', .4), .04, -.03, 0), at(caja(.3, .045, .14, '#e2412f', .4), .04, -.03, .52), at(caja(.3, .045, .14, '#e2412f', .4), .04, -.03, -.52));
+          av.add(rt(at(caja(.2, .27, .04, '#e2412f', .3), -.42, .15, 0), 0, 0, -.35), at(caja(.13, .03, .44, '#f4f6fb', .4), -.44, .03, 0));
+          for (let i = 0; i < 4; i++) for (const s of [-1, 1]) av.add(at(bola(.032, '#2b3445', 6), .22 - i * .12, .045, s * .124));
+          av.position.set(0, .46, 0); av.rotation.set(0, 0, .16); g.add(av);
+        } else if (a === 'tecno') {   // un celular parado en su soporte
+          const cel = new T.Group(), cs = ['#ffd23f', '#ec5f8f', '#2fbf6b', '#3b82f6', '#ff8a2e', '#9b5de5'];
+          cel.add(caja(.44, .8, .07, '#2b3445', .25), at(caja(.38, .68, .012, '#8fd3ff'), 0, .02, .037));
+          for (let i = 0; i < 6; i++) cel.add(at(caja(.09, .09, .014, cs[i], .3), -.11 + (i % 3) * .11, .2 - Math.floor(i / 3) * .12, .045));
+          cel.add(at(caja(.1, .02, .012, '#1a2130'), 0, .375, .045), at(caja(.24, .05, .014, '#ffffff', .4), 0, -.2, .045));
+          cel.position.set(0, .47, .02); cel.rotation.x = -.16; g.add(cel);
+          g.add(at(caja(.52, .06, .34, '#cfd6df', .3), 0, .03, -.02), at(rt(caja(.42, .3, .05, '#cfd6df', .3), .45, 0, 0), 0, .18, -.15));
+        } else if (a === 'cacao') {   // una barra de chocolate a medio abrir y una mazorca de cacao
+          g.add(at(caja(.86, .07, .52, '#5e341f', .3), 0, .035, 0));
+          for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) g.add(at(caja(.17, .06, .13, '#7a4526', .35), -.3 + i * .2, .095, -.16 + j * .16));
+          g.add(at(caja(.46, .15, .57, '#e2412f', .2), .22, .075, 0), at(caja(.026, .158, .575, '#ffd23f'), -.01, .075, 0), at(caja(.3, .02, .12, '#ffd23f', .3), .24, .155, 0));
+          g.add(rt(at(elip(.17, .1, .1, '#c8782f', 14), -.26, .22, .12), 0, .5, .35), rt(at(elip(.17, .02, .1, '#a35e22', 10), -.26, .23, .12), 0, .5, .35));
+        } else {   // litio: dos pilas, una parada y otra acostada, con su rayo
+          const pila = (x, y, z, rz) => {
+            const b = new T.Group();
+            b.add(cil(.17, .17, .56, '#2fbf6b', 20), at(cil(.173, .173, .15, '#2b3445', 20), 0, .2, 0), at(cil(.07, .07, .07, '#cfd6df', 12), 0, .31, 0));
+            b.add(rt(at(caja(.05, .15, .02, '#ffd23f'), .025, .03, .172), 0, 0, -.45), rt(at(caja(.05, .15, .02, '#ffd23f'), -.025, -.09, .172), 0, 0, -.45), at(caja(.09, .035, .02, '#ffd23f'), 0, -.03, .172));
+            b.position.set(x, y, z); b.rotation.z = rz; g.add(b);
+          };
+          pila(-.16, .28, 0, 0); pila(.27, .17, .1, -PI / 2);
         }
         return fundeGeo(g);
       }
-      const ICO = {}, matIco = a => a === 'plata' ? mPlata : a === 'tacos' ? mLiso2 : mLiso;
+      const ICO = {}, matIco = a => a === 'mina' ? mPlata : mLiso;
       for (const a of SEL) ICO[a] = icono(a);
       propios.push(...Object.values(ICO));
       // el ícono grande, encima del marco de la pantalla
@@ -715,24 +756,25 @@
       const gesto = (o, k) => { if (o.gesto !== k) { o.gesto = k; try { o.fig.gesto(k); } catch (e) { /* gesto que no existe */ } } };
 
       /* ---------- marcador, noticias, precio y letreros (no hay en la demostración del menú) ---------- */
-      let reloj = null, relojN = null, actN = null, puntos = [], nw = null, notiE = null, notiT = 0, notiV = 0, precioE = null, cartelE = null, velo = null;
-      const placas = [], flos = []; let iflo = 0;
+      let reloj = null, relojN = null, actN = null, puntos = [], nw = null, notiE = null, notiT = 0, notiV = 0, notiTm = -1, precioE = null, precioN = null, cartelE = null, velo = null, cartelT = 0;
+      const pista = { d: 0, hasta: -1 };    // lo que conviene hacer ahora según la noticia (para que los botones de las personas brillen)
+      const placas = [];
       const botones = []; let tBot = 0;
       if (conDom) {
         if (!usos++) { hoja = MINI.el('style', null, CSS, document.head); }
         X.dom.classList.add('bo-raiz');
         velo = MINI.el('div', 'bo-velo', null, X.dom);
-        precioE = MINI.el('div', 'bo-precio', '', X.dom); precioE.hidden = true;
+        precioE = MINI.el('div', 'bo-precio', '', X.dom); precioE.hidden = true; precioE.innerHTML = SVG.tri; precioN = MINI.el('b', null, '', precioE);
         nw = MINI.el('div', 'bo-nw', null, X.dom);
         reloj = MINI.el('div', 'bo-reloj', null, X.dom); reloj.hidden = true;
         const sp = MINI.el('div', 'bo-ses', null, reloj); for (let i = 0; i < NS; i++) puntos.push(MINI.el('i', null, null, sp));
-        actN = MINI.el('span', 'bo-act', ACT[SEL[0]].n, reloj);
+        actN = MINI.el('span', 'bo-act', EMP[SEL[0]].n, reloj);
         const sg = MINI.el('span', 'bo-seg', null, reloj); sg.innerHTML = SVG.reloj; relojN = MINI.el('b', null, String(DS), sg);
         P.forEach(p => {
           const e = MINI.el(p.hum ? 'button' : 'div', 'bo-placa' + (p.hum ? ' bo-hum' : ''), null, X.dom); if (p.hum) { e.type = 'button'; e.setAttribute('aria-label', 'Comprar o vender: ' + p.j.n); }
           e.style.setProperty('--c', p.j.col); e.hidden = true;
           const cor = MINI.el('i', 'bo-cor', null, e); cor.innerHTML = SVG.corona;
-          const pos = MINI.el('span', 'bo-pos', '1.º', e), l1 = MINI.el('div', 'bo-l1', null, e); MINI.el('b', null, p.j.n, l1); const est = MINI.el('span', 'bo-est', 'FUERA', l1);
+          const pos = MINI.el('span', 'bo-pos', '1.º', e), l1 = MINI.el('div', 'bo-l1', null, e); MINI.el('b', null, p.j.n, l1); const est = MINI.el('span', 'bo-est', 'MONEDAS', l1);
           const l2 = MINI.el('div', 'bo-l2', null, e); const ic = MINI.el('i', null, null, l2); ic.innerHTML = SVG.moneda; const val = MINI.el('b', 'bo-val', String(INI), l2), gp = MINI.el('span', 'bo-gp', '', l2);
           let tec = null, tecB = null;
           if (p.hum) {
@@ -743,21 +785,24 @@
             e.addEventListener('pointerdown', toca);
           }
           const cd = MINI.el('span', 'bo-cd', null, e), cdI = MINI.el('i', null, null, cd);
-          placas.push({ h: 0, e, pos, est, val, gp, tecB, cdI, x: -1e4, y: -1e4, k: -1, v: -1, g: null, dentro: null, rk: -1, lider: false, op: '' });
+          const bol = MINI.el('div', 'bo-bol', null, e), bolM = MINI.el('em', null, '', bol), bolS = MINI.el('span', null, '', bol);
+          placas.push({ h: 0, e, pos, est, val, gp, tecB, cdI, bol, bolM, bolS, x: -1e4, y: -1e4, k: -1, v: -1, g: null, dentro: null, rk: -1, lider: false, op: '' });
         });
-        for (let i = 0; i < 10; i++) { const f = MINI.el('div', 'bo-flo', null, X.dom), s = MINI.el('span', null, '', f); flos.push({ f, s }); }
       }
-      function flota(x, y, z, txt, color, chico) {
-        if (!conDom) return; const q = MINI.aPantalla(x, y, z, cam, W, Hh); if (!q[2]) return;
-        const f = flos[iflo]; iflo = (iflo + 1) % flos.length;
-        f.s.textContent = txt; f.s.style.color = color; f.f.className = 'bo-flo' + (chico ? ' bo-chico' : ''); f.f.style.transform = `translate(${q[0].toFixed(1)}px, ${q[1].toFixed(1)}px)`; void f.f.offsetWidth; f.f.classList.add('bo-va');
+      // la boleta de cada operación, encima del letrero de quien la hizo: arriba en chico lo que pasó (compró a…, 24.1 → 27.0) y abajo en grande el número
+      function boleta(p, txt, color, chico, arriba) {
+        const pl = placas[p.i]; if (!pl) return;
+        pl.bolM.textContent = arriba || ''; pl.bolS.textContent = txt; pl.bolS.style.color = color; pl.bol.className = 'bo-bol' + (chico ? ' bo-chico' : ''); void pl.bol.offsetWidth; pl.bol.classList.add('bo-va');
       }
       function cartel(txt, clase, sub) { if (!conDom) return; if (cartelE) cartelE.remove(); cartelE = MINI.el('div', 'bo-cartel' + (clase ? ' ' + clase : ''), null, X.dom); if (sub) MINI.el('small', null, sub, cartelE); cartelE.appendChild(document.createTextNode(txt)); }
       function destello(clase) { if (!velo) return; velo.className = 'bo-velo'; void velo.offsetWidth; velo.className = 'bo-velo ' + clase; }
-      function noticia(tag, txt, clase, dura) {
+      // La tarjeta de la noticia: etiqueta, titular, la flecha de lo que va a hacer el precio y una barrita que se acaba justo cuando se mueve.
+      function noticia(tag, txt, clase, d, fle, cuenta, dura) {
         if (!conDom) return;
-        if (notiE) { const v = notiE; v.classList.remove('bo-entra'); v.classList.add('bo-sale'); setTimeout(() => v.remove(), 360); }
-        notiE = MINI.el('div', 'bo-noti bo-entra ' + clase, null, nw); MINI.el('span', 'bo-tag', tag, notiE); MINI.el('span', 'bo-txt', txt, notiE);
+        if (notiE) { const v = notiE; v.classList.remove('bo-entra'); v.classList.add('bo-sale'); setTimeout(() => v.remove(), 220); }
+        notiE = MINI.el('div', 'bo-noti bo-entra ' + clase + (d > 0 ? ' bo-sube' : d < 0 ? ' bo-baja' : ''), null, nw); MINI.el('span', 'bo-tag', tag, notiE); MINI.el('span', 'bo-txt', txt, notiE);
+        const f = MINI.el('span', 'bo-fle', null, notiE); f.innerHTML = SVG.flecha; if (d < 0) f.firstChild.style.transform = 'rotate(180deg)'; MINI.el('b', null, fle, f);
+        if (cuenta > 0) { const b = MINI.el('i', 'bo-cta', null, notiE); MINI.el('i', null, null, b).style.setProperty('--d', cuenta + 's'); }
         notiT = dura;
       }
 
@@ -849,6 +894,16 @@
           ob.position.set(xe, ye, .24); ob.scale.setScalar(d ? .13 : 0); ob.updateMatrix(); pun.setMatrixAt(1 + p.i, ob.matrix);
         });
         lin.instanceMatrix.needsUpdate = pun.instanceMatrix.needsUpdate = true;
+        // banderitas de las noticias y aro de la última venta de cada quien
+        const yb = Y1 - .16;
+        for (let i = 0; i < BAN.length; i++) {
+          const b = BAN[i], x = xV(b.k), e = vis * (1 - suave(clamp(salir * 1.6 - b.k / NVE * .6, 0, 1))), sb = .17 * e * (1 + .25 * Math.max(0, 1 - (tv - b.t0) * 3));
+          ob.position.set(x, yb, .14); ob.rotation.set(0, 0, b.d > 0 ? PI / 2 : -PI / 2); ob.scale.set(sb, sb * 1.15, 1); ob.updateMatrix(); ban.setMatrixAt(i, ob.matrix);
+          ob.rotation.set(0, 0, 0); ob.position.set(x, (Y0 + yb) / 2, .02); ob.scale.set(.035 * e + .0001, yb - Y0, .01); ob.updateMatrix(); pal.setMatrixAt(i, ob.matrix);
+        }
+        ban.count = pal.count = BAN.length; ban.instanceMatrix.needsUpdate = pal.instanceMatrix.needsUpdate = true;
+        P.forEach(p => { const d = p.kS >= 0 && vis; ob.position.set(xV(Math.max(0, p.kS)), yP(Math.log(p.pS || 1)), .22); ob.scale.setScalar(d ? .1 : 0); ob.updateMatrix(); aro.setMatrixAt(p.i, ob.matrix); });
+        aro.instanceMatrix.needsUpdate = true;
         txCin.offset.x = (txCin.offset.x + dt * .09) % 1;
         if (abierta) relojes((ses + Math.min(1, ts / DS)) / NS);
         // escritorios: botones, luces, monedas y producto
@@ -928,7 +983,7 @@
             qq[1] = Math.min(qq[1], Hh - pl.h / 2 - 5);
             if (Math.abs(qq[0] - pl.x) > .4 || Math.abs(qq[1] - pl.y) > .4) { pl.x = qq[0]; pl.y = qq[1]; const tr = `translate(${(qq[0] / UIZ).toFixed(1)}px, ${(qq[1] / UIZ).toFixed(1)}px) translate(-50%, -50%)`; pl.e.style.transform = tr; pl.e.style.setProperty('--tr', tr); }
             const vv = Math.round(o.val); if (vv !== pl.v) { pl.v = vv; pl.val.textContent = vv; }
-            if (pl.dentro !== p.dentro) { pl.dentro = p.dentro; pl.e.classList.toggle('bo-in', p.dentro); pl.est.textContent = p.dentro ? 'DENTRO' : 'FUERA'; if (pl.tecB) pl.tecB.textContent = p.dentro ? 'vender' : 'comprar'; }
+            if (pl.dentro !== p.dentro) { pl.dentro = p.dentro; pl.e.classList.toggle('bo-in', p.dentro); pl.est.textContent = p.dentro ? EMP[SEL[Math.max(0, ses)]].n : 'MONEDAS'; if (pl.tecB) pl.tecB.textContent = p.dentro ? 'vender' : 'comprar'; }
             const g = p.dentro ? Math.round(valor(p) - p.costo) : null;
             if (g !== pl.g) { pl.g = g; pl.gp.textContent = g === null ? '' : (g > 0 ? '+' : g < 0 ? '−' : '±') + Math.abs(g); pl.gp.className = 'bo-gp' + (g === null ? '' : g >= 0 ? ' bo-sube' : ' bo-baja'); }
             let r = 0; const vp = Math.round(o.val); for (const q2 of P) if (Math.round(PV[q2.i].val) > vp) r++; if (r !== pl.rk) { pl.rk = r; pl.pos.textContent = (r + 1) + '.º'; }
@@ -938,16 +993,21 @@
           // precio junto a la gráfica
           if (precioE) {
             const vis2 = VE.n > 0 && (jg || fase === 'remate') && salir < .5;
-            if (vis2) { pan.updateMatrixWorld(); v3.set(X1 + .3, yn, .1); pan.localToWorld(v3); const q = MINI.aPantalla(v3.x, v3.y, v3.z, cam, W, Hh); precioE.style.transform = `translate(${(q[0] / UIZ).toFixed(1)}px, ${(q[1] / UIZ).toFixed(1)}px) translate(0, -50%)`; const txt = M.p.toFixed(1); if (precioE.textContent !== txt) precioE.textContent = txt; precioE.classList.toggle('bo-rojo', M.x < M.x0 - .002); }
+            if (vis2) { pan.updateMatrixWorld(); v3.set(X1 + .3, yn, .1); pan.localToWorld(v3); const q = MINI.aPantalla(v3.x, v3.y, v3.z, cam, W, Hh); precioE.style.transform = `translate(${(q[0] / UIZ).toFixed(1)}px, ${(q[1] / UIZ).toFixed(1)}px) translate(0, -50%)`; const txt = M.p.toFixed(1); if (precioN.textContent !== txt) precioN.textContent = txt; precioE.classList.toggle('bo-rojo', M.x < M.x0 - .002); }
             if (precioE.hidden === vis2) precioE.hidden = !vis2;
           }
           // la noticia vive un rato debajo del encabezado
           if (nw) { pan.updateMatrixWorld(); v3.set(0, SH / 2 - .45, .1); pan.localToWorld(v3); const q = MINI.aPantalla(v3.x, v3.y, v3.z, cam, W, Hh); if (Math.abs(q[1] - notiV) > .5) { notiV = q[1]; nw.style.top = q[1].toFixed(1) + 'px'; } }
-          if (notiE && notiT > 0) { notiT -= dt; if (notiT <= 0) { const v = notiE; notiE = null; v.classList.remove('bo-entra'); v.classList.add('bo-sale'); setTimeout(() => v.remove(), 360); } }
+          if (notiE && notiT > 0) { notiT -= dt; if (notiT <= 0) { const v = notiE; notiE = null; v.classList.remove('bo-entra'); v.classList.add('bo-sale'); setTimeout(() => v.remove(), 220); } }
+          // cuando se acaba la cuenta de la noticia, la flecha salta y suena: ahora se mueve el precio
+          if (notiE && notiTm >= 0 && abierta && ts >= notiTm) { notiTm = -1; notiE.classList.add('bo-ya'); const up = notiE.classList.contains('bo-sube'); son.tono(up ? 330 : 660, up ? 990 : 220, .28, 'triangle', .07); son.ruido(.22, up ? 900 : 2600, up ? 3200 : 500, .04, 1.2); }
+          if (cartelT > 0) { cartelT -= dt; if (cartelT <= 0 && abierta && ses === 0) cartel(EMP[SEL[0]].n, 'bo-blanco', 'Ronda 1 · ' + EMP[SEL[0]].q); }
+          // los botones de las personas brillan cuando la noticia dice que conviene apretar (comprar si va a subir, vender si va a bajar)
+          P.forEach((p, q) => { if (!p.hum) return; const on = abierta && pista.d !== 0 && ts < pista.hasta && (pista.d > 0) !== p.dentro && p.cd <= .14; const pl = placas[q]; if (pl.hint !== on) { pl.hint = on; pl.e.classList.toggle('bo-hint', on); } });
           // los botones redondos del celular dicen qué hacen
           tBot -= dt;
           if (tBot <= 0 && botones.length < Math.min(2, hum.length)) { tBot = .4; const l = X.dom.querySelectorAll('.mn-emb'); for (let i = botones.length; i < l.length && i < hum.length; i++) botones.push({ b: l[i], p: hum[i], op: '' }); }
-          for (const bt of botones) { const op = !abierta ? 'espera' : bt.p.dentro ? 'vende' : 'compra'; if (op !== bt.op) { bt.op = op; bt.b.dataset.op = op; bt.b.dataset.t = op === 'espera' ? '…' : op === 'vende' ? 'VENDER' : 'COMPRAR'; } }
+          for (const bt of botones) { const op = !abierta ? 'espera' : bt.p.dentro ? 'vende' : 'compra'; if (op !== bt.op) { bt.op = op; bt.b.dataset.op = op; bt.b.dataset.t = op === 'espera' ? '…' : op === 'vende' ? 'VENDER' : 'COMPRAR'; } const h = !!placas[bt.p.i].hint; if (bt.h !== h) { bt.h = h; bt.b.classList.toggle('bo-hint', h); } }
         }
         // sonido del mercado: una nota por vela, más aguda cuanto más alto está el precio
         if (abierta && VE.n - 1 !== kBlip) {
@@ -1006,10 +1066,10 @@
         abre(s) {
           pintaEnc(s); pintaCinta(s); rango(true); kBlip = -1;
           icoG.geometry = ICO[SEL[s]]; icoG.material = matIco(SEL[s]); icoG.scale.setScalar(.01); PV.forEach((o, i) => { icoD[i].geometry = ICO[SEL[s]]; icoD[i].material = matIco(SEL[s]); });
-          if (actN) actN.textContent = ACT[SEL[s]].n;
+          if (actN) actN.textContent = EMP[SEL[s]].n;
           puntos.forEach((e, i) => { e.className = i < s ? 'bo-ya' : i === s ? 'bo-on' : ''; });
-          campana(); papeles = Math.max(papeles, .6);
-          if (s > 0) cartel(ACT[SEL[s]].n, 'bo-blanco', s === NS - 1 ? '¡Última sesión!' : 'Sesión ' + (s + 1));
+          campana(); papeles = Math.max(papeles, .6); BAN.length = 0; pista.d = 0; notiTm = -1;
+          if (s > 0) cartel(EMP[SEL[s]].n, 'bo-blanco', (s === NS - 1 ? '¡Última ronda! · ' : 'Ronda ' + (s + 1) + ' · ') + EMP[SEL[s]].q); else cartelT = .8;
         },
         cierra(s) {
           campana(); papeles = 1.2;
@@ -1017,24 +1077,38 @@
         },
         final() { cartel('¡Cierra la bolsa!', 'bo-blanco'); papeles = 3; todoAncho = true; dijo = false; if (reloj) { reloj.classList.remove('bo-ult'); relojN.textContent = '0'; } son.notas([784, 659, 523, 784, 1047], .1, 'triangle', .08); },
         noticia(e) {
-          const tag = e.tipo === 'rum' ? 'Rumor' : e.tipo === 'conf' ? 'Confirmado' : e.tipo === 'falso' ? 'Falso' : e.tipo === 'crash' ? '¡Desplome!' : 'Noticia', cl = e.tipo === 'not' ? '' : 'bo-' + e.tipo;
-          noticia(tag, e.txt, cl, e.tipo === 'rum' ? 3 : 3.6);
-          for (let i = 0; i < 3; i++) son.tono(1500, 1500, .045, 'square', .028, i * .075);
+          const up = e.d > 0;
+          let tag = 'Noticia', cl = 'bo-' + e.tipo, fle = up ? 'SUBE' : 'BAJA', cuenta = 0, dura = 3.6;
+          if (e.tipo === 'not') { tag = e.eco ? 'Economía' : 'Noticia'; cl = e.eco ? 'bo-eco' : ''; cuenta = AVISO; dura = AVISO + 1.9; }
+          else if (e.tipo === 'rum') { tag = 'Rumor'; fle = up ? '¿SUBE?' : '¿BAJA?'; cuenta = 2; dura = 2.6; }
+          else if (e.tipo === 'conf') { tag = '¡Es verdad!'; cuenta = AVR; dura = AVR + 2; }
+          else if (e.tipo === 'falso') { tag = '¡Era falso!'; dura = 2.6; }
+          else if (e.tipo === 'crash') { tag = '¡Pánico!'; dura = 1.8; }
+          else { tag = 'Se calma'; cuenta = AVR; dura = AVR + 2; }
+          noticia(tag, e.txt, cl, e.d, fle, cuenta, dura);
+          notiTm = cuenta > 0 && e.tipo !== 'rum' ? e.tm : -1;
+          if (e.tipo === 'rum') pista.d = 0; else { pista.d = e.d; pista.hasta = e.tm + (e.tipo === 'crash' ? 1.2 : .8); }
+          // la banderita en la gráfica, en la vela donde salió la noticia
+          if (BAN.length < NBA) { const k = Math.min(NVE - 1, Math.floor(ts / VELA)), c = e.tipo === 'rum' ? CBA.r : e.tipo === 'falso' ? CBA.f : CBA[up ? 1 : -1], i = BAN.length; BAN.push({ k, d: e.d, t0: tv }); ban.setColorAt(i, c); pal.setColorAt(i, c); ban.instanceColor.needsUpdate = pal.instanceColor.needsUpdate = true; }
+          if (e.tipo === 'rum') { son.tono(880, 880, .07, 'triangle', .05); son.tono(988, 988, .09, 'triangle', .05, .11); }
+          else if (e.tipo === 'conf') son.notas([659, 880, 1175], .07, 'triangle', .08);
+          else if (e.tipo === 'falso') { son.tono(220, 180, .3, 'square', .045); son.tono(196, 150, .35, 'square', .04, .16); }
+          else for (let i = 0; i < 3; i++) son.tono(1500, 1500, .045, 'square', .028, i * .075);
           if (e.tipo === 'crash') { sac = Math.max(sac, 1); destello('bo-rojo'); osoS = 2.4; perroS = 1.2; papeles = 2; son.tono(600, 80, .8, 'sawtooth', .07); son.ruido(.7, 1400, 200, .12, .7); }
         },
         racha(d) {
-          if (d > 0) { cartel('¡Rally!', 'bo-verde'); destello('bo-verde'); toroS = 2.2; perroS = 1; son.notas([523, 659, 784, 1047], .06, 'triangle', .1); }
-          else { cartel('¡Desplome!', 'bo-rojo'); destello('bo-rojo'); osoS = 2.2; sac = Math.max(sac, .6); papeles = Math.max(papeles, 1.4); son.tono(500, 110, .6, 'sawtooth', .06); son.ruido(.5, 1200, 300, .08, .7); }
+          if (d > 0) { cartel('¡Se dispara!', 'bo-verde bo-chico'); destello('bo-verde'); toroS = 2.2; perroS = 1; son.notas([523, 659, 784, 1047], .06, 'triangle', .1); }
+          else { cartel('¡Se desploma!', 'bo-rojo bo-chico'); destello('bo-rojo'); osoS = 2.2; sac = Math.max(sac, .6); papeles = Math.max(papeles, 1.4); son.tono(500, 110, .6, 'sawtooth', .06); son.ruido(.5, 1200, 300, .08, .7); }
         },
         compra(p) {
           const o = PV[p.i]; o.dom = 1; o.golpe = GOLPE; o.vs -= 2.2; o.cabeza = 0;
-          ch.emite(XD[p.i] + .26, 1.05, .12, PRESS); flota(XD[p.i], o.alto + .45, ZF, '¡Compra!', p.j.col, true);
+          ch.emite(XD[p.i] + .26, 1.05, .12, PRESS); boleta(p, p.pE.toFixed(1), p.j.col, true, 'compró a');
           if (nSon++ < 2) { const v = p.hum ? 1 : .5; son.notas([523, 784], .055, 'triangle', .09 * v); son.ruido(.05, 3200, 2200, .05 * v, 2); }
         },
         vende(p, g, auto) {
           const o = PV[p.i], x = XD[p.i]; if (!auto) { o.dom = 1; o.golpe = GOLPE; } o.vs += 2.6;
           const r = Math.round(g), txt = (r > 0 ? '+' : r < 0 ? '−' : '±') + Math.abs(r);
-          flota(x, o.alto + .45, ZF, txt, g >= 0 ? '#ffd84a' : '#ff6a55');
+          boleta(p, txt, g >= 0 ? '#ffd84a' : '#ff6a55', false, (auto ? 'cierre: ' : '') + p.pE.toFixed(1) + ' → ' + p.pS.toFixed(1));
           const pl = placas[p.i]; if (pl) { pl.e.classList.remove('bo-gana', 'bo-pierde'); void pl.e.offsetWidth; pl.e.classList.add(g >= 0 ? 'bo-gana' : 'bo-pierde'); }
           if (g >= 0) { o.fiesta = g > p.costo * .08 ? 1.4 : .7; o.cabeza = 0; o.vy = 3.4; ch.emite(x - .36, 1.2, .22, GANA); if (nSon++ < 2) { const v = p.hum ? 1 : .55; son.ruido(.09, 5200, 8000, .06 * v, 3); son.notas([1318.5, 1760, 2093], .05, 'triangle', .09 * v); } }
           else { o.cabeza = g < -p.costo * .06 ? 1.5 : .9; o.fiesta = 0; ch.emite(x - .36, 1.2, .22, PIERDE); if (nSon++ < 2) { const v = p.hum ? 1 : .55; son.tono(392, 185, .45, 'triangle', .1 * v); } }
@@ -1042,7 +1116,7 @@
         espera(p) { const pl = placas[p.i]; if (pl) { pl.e.classList.remove('bo-no'); void pl.e.offsetWidth; pl.e.classList.add('bo-no'); } son.tono(170, 150, .08, 'square', .03); },
         cierraTodo() {
           ch.cierra(); texs.forEach(x => x.dispose()); propios.forEach(x => x.dispose()); esc.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); MINI.suelta(esc);
-          if (conDom) { [reloj, precioE, nw, cartelE, velo].forEach(e => e && e.remove()); placas.forEach(pl => pl.e.remove()); flos.forEach(f => f.f.remove()); X.dom.classList.remove('bo-raiz', 'bo-apre'); X.dom.style.removeProperty('--bo-z'); if (!--usos && hoja) { hoja.remove(); hoja = null; } }
+          if (conDom) { [reloj, precioE, nw, cartelE, velo].forEach(e => e && e.remove()); placas.forEach(pl => pl.e.remove()); X.dom.classList.remove('bo-raiz', 'bo-apre'); X.dom.style.removeProperty('--bo-z'); if (!--usos && hoja) { hoja.remove(); hoja = null; } }
         }
       };
     }
@@ -1050,16 +1124,16 @@
     if (!pr) {
       V = vista(); V.prepara(0);
       if (!X.demo) {
-        X.ui.intro({ titulo: 'Compra Barato, Vende Caro', regla: 'Empiezas con 100 monedas. Toca tu botón para comprar y otra vez para vender: gana quien termine con más.', accion: 'comprar / vender', pista: 'Las noticias salen justo antes de que el precio se mueva. Ojo: los rumores pueden ser falsos. Cada operación cuesta 1 moneda.', espera: 3800 })
+        X.ui.intro({ titulo: 'Compra Barato, Vende Caro', regla: 'Empiezas con 100 monedas. Toca tu botón para comprar acciones y otra vez para venderlas. Gana quien termine con más monedas.', accion: 'comprar / vender', pista: 'Cada noticia te dice con una flecha si el precio va a subir o a bajar, y te da 2 segundos antes de moverlo. Son 3 rondas, una empresa por ronda.', espera: 4200 })
           .then(() => { if (hecho) return; fase = 'cuenta'; V.muestra(); return X.ui.cuenta(); })
           .then(() => { if (hecho) return; X.ent.limpia(); fase = 'juego'; });
         const cj = X.dom.querySelector('.mn-caja'), rg = cj && cj.querySelector('.mn-regla');
         if (rg) {
           const ley = MINI.el('div', 'bo-ley'); rg.after(ley);
-          [['sube', 'Si sube', 'y estás dentro, ganas'], ['baja', 'Si baja', 'mejor estar fuera'], ['noticia', 'Noticias', 'avisan antes del cambio'], ['rumor', 'Rumores', 'a veces son falsos']].forEach(([ic, a, b]) => { const d = MINI.el('div', null, null, ley); d.innerHTML = SVG[ic]; MINI.el('b', null, a, d); MINI.el('span', null, b, d); });
+          [['buena', 'Va a subir', 'compra antes'], ['mala', 'Va a bajar', 'vende antes'], ['rumor', 'Rumor', 'a veces es falso'], ['gana', 'Compra barato', 'vende caro y ganas']].forEach(([ic, a, b]) => { const d = MINI.el('div', null, null, ley); d.innerHTML = SVG[ic]; MINI.el('b', null, a, d); MINI.el('span', null, b, d); });
           // aquí no hay que moverse: se quita la fila de "moverte" y se ajusta lo del dedo y el mando
           cj.querySelectorAll('.mn-teclas').forEach(d => { const f = d.querySelector('.mn-fila'); if (f && d.querySelectorAll('.mn-fila').length > 1) f.remove(); });
-          cj.querySelectorAll('.mn-nota').forEach(nt => { nt.textContent = nt.textContent.replace('palanca y botón A', 'botón A').replace('arrastra y toca el botón', 'toca el botón redondo'); });
+          cj.querySelectorAll('.mn-nota').forEach(nt => { for (const e of nt.children.length ? nt.children : [nt]) e.textContent = e.textContent.replace('palanca y botón A', 'botón A').replace('arrastra y toca el botón', 'toca el botón redondo'); });   // pedacito por pedacito: así en el celular se ve «toca el botón» y no las teclas
         }
       } else V.muestra();
     }
@@ -1069,7 +1143,7 @@
       tam(w, h) { if (V) V.tam(w, h); else { cam.aspect = w / h; cam.updateProjectionMatrix(); } },
       cierra() { hecho = true; if (V) V.cierraTodo(); },
       dev: {
-        P, M, EV, VE, SEL, NIV, cam, get fase() { return fase; }, get t() { return t; }, get ts() { return ts; }, get ses() { return ses; }, get sub() { return sub; }, get orden() { return orden; }, get hecho() { return hecho; },
+        P, M, EV, VE, SEL, NIV, EMP, AVISO, AVR, DS, cam, get fase() { return fase; }, get t() { return t; }, get ts() { return ts; }, get ses() { return ses; }, get sub() { return sub; }, get orden() { return orden; }, get hecho() { return hecho; },
         get pausa() { return pausa; }, set pausa(v) { pausa = !!v; }, get marca() { return P.map(p => Math.round(valor(p))); },
         opera(i) { return opera(P[i]); }, salta(s) { ts = clamp(s, 0, DS - .05); }
       }

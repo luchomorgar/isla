@@ -661,7 +661,7 @@ MUNDO.zona('horizonte', ctx => {
        Miran hacia el oeste-suroeste, que es donde se pone la cámara de Explorar para verla de cerca (desde ahí se ve la isla al fondo);
        las dos mantas, detrás de ellos, se leen por los dos lados. */
     const GLc = { x: 1, z: 46 }, GW = { x: EX + GLc.x, z: EZ + GLc.z }, FOC = { x: -126, z: GW.z - 22 }, gux = GW.x - FOC.x, guz = GW.z - FOC.z, gL = hyp(gux, guz), GA = Math.atan2(gux, guz), GY = Y0 + .3;
-    const ALUM = [[-6.0, -1.3, 1], [-3.1, -1.4, 0], [-.2, -1.2, 3], [2.8, -1.4, 2], [5.8, -1.3, 1], [-6.9, 1.4, 0], [-4.5, 1.6, 2], [-1.6, 1.5, 1], [1.3, 1.6, 0], [4.3, 1.5, 3]];
+    const ALUM = [[-6.0, -1.3, 1], [-3.1, -1.4, 0], [-.2, -1.2, 3], [2.8, -1.4, 4], [5.8, -1.3, 5], [-6.9, 1.4, 0], [-4.5, 1.6, 2], [-1.6, 1.5, 1], [1.3, 1.6, 0], [4.3, 1.5, 3]];   // variante 4 y 5: ver «los graduados»
     {
       const s = new T.Group(); s.add(at(K.box(16.5, .3, 11.5, '#7fcf62', { r: .15 }), 0, Y0 + .15, 0), at(K.box(16.5, .7, .8, '#4fae5a', { r: .4 }), 0, Y0 + .5, -5.4));
       for (const x of [-8, 0, 8]) s.add(at(cil(.12, .14, 6.6, '#fffaf0', 8), x, GY + 3.3, -4.6), at(bola(.24, ORO, GL, 0), x, GY + 6.7, -4.6));
@@ -707,11 +707,15 @@ MUNDO.zona('horizonte', ctx => {
     // los graduados: toga negra, beca de color y birrete. Cada tanto levantan los brazos, brincan, lanzan los birretes al aire y los atrapan
     {
       const TOGA = '#1c1d24', S = 1.45;
-      const cuerpo = (piel, pelo, largo, beca) => {
+      const toga = beca => {
         const s = new T.Group();
         s.add(torno([[.46, 0], [.44, .3], [.39, .75], [.34, 1.1], [.31, 1.28], [.14, 1.36], [.001, 1.38]], TOGA, 14), at(elip(.36, .2, .27, TOGA, null, 1), 0, 1.27, 0));
         for (const k of [1, -1]) s.add(at(rot(caja(.11, .62, .05, beca), 0, 0, -k * .3), k * .12, 1.06, .36), at(elip(.11, .07, .17, '#2a2228', null, 0), k * .15, .05, .2));
-        s.add(at(rot(K.torus(.2, .04, '#f6efe0'), PI / 2), 0, 1.38, .02), at(bola(.33, piel, null, 1), 0, 1.68, 0), at(elip(.345, .25, .35, pelo, null, 1), 0, 1.79, -.04));
+        s.add(at(rot(K.torus(.2, .04, '#f6efe0'), PI / 2), 0, 1.38, .02)); return s;
+      };
+      const cuerpo = (piel, pelo, largo, beca) => {
+        const s = toga(beca);
+        s.add(at(bola(.33, piel, null, 1), 0, 1.68, 0), at(elip(.345, .25, .35, pelo, null, 1), 0, 1.79, -.04));
         if (largo) s.add(at(K.box(.58, .62, .22, pelo, { r: .4 }), 0, 1.5, -.22));
         for (const k of [1, -1]) s.add(at(bola(.045, '#2a2228', null, 0), k * .12, 1.7, .3));
         s.add(at(rot(K.torus(.08, .022, '#a05a48', PI), 0, 0, PI), 0, 1.6, .325));
@@ -721,6 +725,12 @@ MUNDO.zona('horizonte', ctx => {
       const brazo = (() => { const s = new T.Group(); s.add(at(cil(.12, .19, .56, TOGA, 8), 0, -.28, 0), at(bola(.1, '#e3ad80', null, 0), 0, -.62, 0)); return funde(s).children[0]; })();
       const gorro = (() => { const s = new T.Group(); s.add(at(cil(.3, .33, .2, TOGA, 12), 0, .1, 0), at(rot(caja(.8, .05, .8, TOGA), 0, PI / 4, 0), 0, .22, 0), at(bola(.045, ORO, null, 0), 0, .26, 0), barra([0, .25, 0], [.4, .25, .2], .02, ORO), at(cil(.025, .025, .28, ORO, 5), .4, .12, .2), at(bola(.05, ORO, null, 0), .4, -.03, .2)); return funde(s).children[0]; })();
       const gr = new T.Group(); gr.userData.siempre = true; vivo.add(gr);
+      // dos de ellos son Lucho y Yorka, con la cara de su ficha: los lentes y el copete de él, el pelo largo y las argollas doradas de ella.
+      // Van en la fila de atrás, sin nada que los distinga de lejos (es un secreto: no se anuncian en ninguna parte)
+      const ellos = [['lucho', '#2f7fd6'], ['yorka', '#e8554e']].map(([quien, beca]) => {
+        const f = FIG.make(K, quien); f.anim(0, false); const h = f.fig.head; h.removeFromParent(); h.position.set(0, 1.68, 0); h.rotation.set(0, 0, 0); h.scale.setScalar(.33 / .43);
+        const s = toga(beca); s.add(h); const q = funde(s); q.matrixAutoUpdate = false; gr.add(q); return q;
+      });
       const im = (m0, n) => { const q = new T.InstancedMesh(m0.geometry, m0.material, n); q.castShadow = q.receiveShadow = false; q.boundingSphere = new T.Sphere(V(GW.x, 6, GW.z), 13); q.boundingBox = new T.Box3(V(GW.x - 10, 0, GW.z - 10), V(GW.x + 10, 13, GW.z + 10)); gr.add(q); return q; };
       const cuerpos = VAR.map((v, k) => im(cuerpo(...v), ALUM.filter(a => a[2] === k).length)), brazos = im(brazo, ALUM.length * 2), gorros = im(gorro, ALUM.length);
       const marco = new T.Object3D(); marco.position.set(GW.x, 0, GW.z); marco.rotation.y = GA; marco.updateMatrix();
@@ -732,10 +742,10 @@ MUNDO.zona('horizonte', ctx => {
           const u = ((t + q.fase) % PER + PER) % PER, k = (u - T0) / VUELO, vuela = k > 0 && k < 1;
           const arriba = ss(T0 - .45, T0 - .05, u) * (1 - ss(T0 + VUELO + .2, T0 + VUELO + .8, u)), brinco = u > T0 && u < T0 + .62 ? sin((u - T0) / .62 * PI) * .3 : 0;
           o.position.set(q.x, GY + brinco, q.z); o.rotation.set(0, q.ry + .07 * sin(t * .8 + i * 1.7), 0); o.scale.setScalar(S); o.updateMatrix(); mb.multiplyMatrices(marco.matrix, o.matrix);
-          cuerpos[q.v].setMatrixAt(cnt[q.v]++, mb);
+          if (q.v > 3) { const e = ellos[q.v - 4]; e.matrix.copy(mb); e.matrixWorldNeedsUpdate = true; } else cuerpos[q.v].setMatrixAt(cnt[q.v]++, mb);
           for (const sd of [1, -1]) { oa.position.set(sd * .38, 1.26, 0); oa.rotation.set(-.2 * arriba, 0, sd * (.12 + arriba * (2.5 + .14 * sin(t * 7 + i + sd)))); oa.scale.setScalar(1); oa.updateMatrix(); mt.multiplyMatrices(mb, oa.matrix); brazos.setMatrixAt(i * 2 + (sd > 0 ? 0 : 1), mt); }
           if (vuela) { const sk = sin(k * PI); oa.position.set(q.dx * .9 * sk, 1.84 + 4 * q.alto * k * (1 - k), q.dz * .9 * sk); oa.rotation.set(-.12 + q.gx * k * PI * 2, .3 + 1.4 * sk, q.gz * k * PI * 2); }
-          else { oa.position.set(0, 1.84, 0); oa.rotation.set(-.12, .3, 0); }
+          else { oa.position.set(0, q.v === 4 ? 1.9 : 1.84, 0); oa.rotation.set(-.12, .3, 0); }   // a él el birrete le queda un poco más alto, por el copete
           oa.updateMatrix(); mt.multiplyMatrices(mb, oa.matrix); gorros.setMatrixAt(i, mt);
         });
         for (const q of [...cuerpos, brazos, gorros]) q.instanceMatrix.needsUpdate = true;

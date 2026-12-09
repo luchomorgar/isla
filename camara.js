@@ -6,7 +6,11 @@
      'lugar'   un punto fijo G.lugar = { x, z, d, az, el, dy, giro } (paseos por la isla)
      'isla'    toda la isla desde arriba (mapa)
      'vuelo'   vista libre para explorar: gira alrededor de un punto del suelo G.v = { x, z, dy, az, el, d } que se mueve a gusto
-   Arrastrar con el ratón gira; la rueda acerca y aleja. La cámara nunca se mete bajo el terreno.
+     'dado'    la tirada: de frente al muñeco y a los dados G.dado = { x, y, z, az, el, d } (busca sola un ángulo sin estorbos)
+   Mirar alrededor (G.ojo): en cualquier modo del juego, arrastrar (un dedo o el ratón), pellizcar o la rueda giran y acercan la cámara alrededor
+   del muñeco o de lo que se está viendo. Se queda así mientras se mira y vuelve sola, con suavidad, cuando el muñeco echa a andar,
+   cuando le toca a otro o tras unos segundos sin tocar. Las cartas con botones no estorban: se puede arrastrar por fuera de la carta.
+   La cámara nunca se mete bajo el terreno.
    CAMARA.crea(S, W, view) devuelve { G, tick(dt, ya), corta(), foco, P, L }. */
 const CAMARA = (() => {
   const T = THREE, PI = Math.PI;
@@ -22,10 +26,18 @@ const CAMARA = (() => {
       az: .5, elIsla: .6, zoomIsla: 1, gira: .035,  // vista de toda la isla
       evAz: 2.25, evD: 13, evEl: .3,               // vista de evento
       v: { x: -2, z: -16, dy: 0, az: .5, el: .6, d: 170 },   // vista libre
-      mano: false, libre: true                     // mano: el jugador está arrastrando; libre: se le deja mover la cámara
+      mano: false, libre: true,                    // mano: el jugador está arrastrando; libre: se le deja mover la cámara
+      ojo: null, dado: null                        // ojo: el jugador está mirando alrededor { az, el, d, … }; dado: a dónde mira la tirada
     };
+    const TAB = { sigue: 1, frente: 1, evento: 1, lugar: 1, dado: 1 }, ESPERA = 5, S0 = new T.Vector3();
+    function abreOjo() {
+      if (G.ojo) return G.ojo;
+      const dx = P.x - L.x, dy = P.y - L.y, dz = P.z - L.z, d = Math.hypot(dx, dy, dz) || 10;
+      return G.ojo = { az: Math.atan2(dx, dz), el: clamp(Math.asin(clamp(dy / d, -1, 1)), .12, 1.45), d: clamp(d, 3.5, 70), quieto: 0, parado: G.foco && G.foco.anda ? 0 : 1, foco: G.foco, modo: G.modo, cx: L.x, cy: L.y, cz: L.z };
+    }
+    const sueltaOjo = () => { if (G.ojo) { G.ojo = null; ritmo = Math.min(ritmo, 1.4); } };
     const CEN = [-2, 10, 4];
-    let rum = 0, foco = 200, ritmo = 2.2, modoAnt = '', deriva = 0;
+    let rum = 0, foco = 200, ritmo = 2.2, modoAnt = '', deriva = 0, selDa = null, dadoAnt = null;
 
     // sube la cámara lo necesario para que el terreno no tape lo que mira
     // cuánto habría que subir la cámara `b` para que el terreno no tape la línea que va de `a` a `b`
@@ -82,7 +94,8 @@ const CAMARA = (() => {
 
     function meta(dt) {
       const m = G.modo, f = G.foco;
-      if (m !== modoAnt || f !== focoAnt) { if (m !== modoAnt) { ritmo = 1.9; deriva = 0; } modoAnt = m; focoAnt = f; libs.fill(Infinity); nodoEv = null; selFr = null; evX = 1e9; evI = -1; }
+      if (m !== modoAnt || f !== focoAnt) { if (m !== modoAnt) { ritmo = 1.9; deriva = 0; } modoAnt = m; focoAnt = f; libs.fill(Infinity); nodoEv = null; selFr = null; selDa = null; evX = 1e9; evI = -1; }
+      if (G.dado !== dadoAnt) { dadoAnt = G.dado; selDa = null; }
       let obj = 2.4;
       if (m === 'sigue' && f) {
         const F = f.position, base = f.base ?? F.y;
@@ -130,6 +143,10 @@ const CAMARA = (() => {
         const o = G.lugar; deriva += dt * (o.vaiven ? .22 : (o.giro ?? .035)); const az = o.vaiven ? o.az + Math.sin(deriva) * o.vaiven : o.az + deriva;
         Ld.set(o.x, Math.max(0, W.alto(o.x, o.z)) + (o.dy || 0), o.z);
         esf(Pd, az, o.el, o.d).add(Ld); libra(); obj = o.ritmo || 1.6;
+      } else if (m === 'dado' && G.dado) {
+        const o = G.dado; Ld.set(o.x, o.y, o.z);
+        if (!selDa) selDa = elige(Ld, o.az, o.el, o.d, 9, PI / 5);
+        esf(Pd, selDa.az, selDa.el, selDa.d).add(Ld); libra(.4); obj = o.ritmo || 3;
       } else if (m === 'vuelo') {
         const o = G.v; o.x = clamp(o.x, -126, 126); o.z = clamp(o.z, -114, 124);
         Ld.set(o.x, Math.max(0, W.alto(o.x, o.z)) + (o.dy || 0) + 1, o.z); esf(Pd, o.az, o.el, o.d).add(Ld); libra(.5); obj = 7.5;
@@ -137,6 +154,27 @@ const CAMARA = (() => {
         if (!G.mano) G.az += dt * G.gira;
         const tv = Math.tan(cam.fov * PI / 360), th = tv * cam.aspect, d = Math.max(124 / th, 124 / tv) * G.zoomIsla;
         Ld.set(CEN[0], CEN[1], CEN[2]); esf(Pd, G.az, G.elIsla, d).add(Ld); obj = 2.2;
+      }
+      // mirar alrededor: la cámara orbita alrededor del muñeco (o de lo que mira el modo) con los ángulos que dejó el jugador
+      const o = G.ojo;
+      if (o) {
+        // el juego cambia de vista (tirada, evento, otro jugador): vuelve sola, salvo si el dedo sigue puesto
+        if (!TAB[m]) sueltaOjo();
+        else if (o.foco !== G.foco || o.modo !== m) { if (G.mano) { o.foco = G.foco; o.modo = m; } else sueltaOjo(); }
+      }
+      if (G.ojo) {
+        if ((m === 'sigue' || m === 'frente') && f) S0.set(f.position.x, (f.base ?? f.position.y) + 1.15, f.position.z); else S0.copy(Ld);
+        const kc = dt ? 1 - Math.exp(-dt * (f && f.anda ? 10 : 5)) : 1; o.cx += (S0.x - o.cx) * kc; o.cy += (S0.y - o.cy) * kc; o.cz += (S0.z - o.cz) * kc;
+        Ld.set(o.cx, o.cy, o.cz); esf(Pd, o.az, o.el, o.d).add(Ld);
+        // si algo grande tapa al muñeco desde ahí, la cámara se acerca (un rayo cada dos cuadros)
+        if ((par ^= 1) || dt === 0) o.lib = despejado(Ld, Pd);
+        const D = Ld.distanceTo(Pd), va = o.lib < D - .3 ? clamp((o.lib - .6) / D, .2, 1) : 1; o.ac = (o.ac ?? 1) + (va - (o.ac ?? 1)) * (1 - Math.exp(-dt * (va < (o.ac ?? 1) ? 7 : 1.3)));
+        if (o.ac < .995) Pd.sub(Ld).multiplyScalar(o.ac).add(Ld);
+        libra(.5); obj = G.mano ? 12 : 7;
+        if (!G.mano) o.quieto += dt;
+        const anda = !!(f && f.anda && (m === 'sigue' || m === 'frente'));
+        if (anda) { if (o.parado > .45 && !G.mano) sueltaOjo(); o.parado = 0; } else o.parado += dt;
+        if (o.quieto > ESPERA) sueltaOjo();
       }
       ritmo += (obj - ritmo) * Math.min(1, dt * 1.6);
     }
@@ -165,31 +203,38 @@ const CAMARA = (() => {
     }
     view.addEventListener('contextmenu', e => e.preventDefault());
     // acercar o alejar (k > 1 aleja): la rueda del ratón y el pellizco con dos dedos
-    const zum = k => { if (G.modo === 'isla') G.zoomIsla = clamp(G.zoomIsla * k, .35, 1.35); else if (G.modo === 'vuelo') G.v.d = clamp(G.v.d * k, 4, 340); else G.zoom = clamp(G.zoom * k, .55, 2.8); };
+    const zum = k => { if (G.modo === 'isla') G.zoomIsla = clamp(G.zoomIsla * k, .35, 1.35); else if (G.modo === 'vuelo') G.v.d = clamp(G.v.d * k, 4, 340); else if (TAB[G.modo]) { const o = abreOjo(); o.d = clamp(o.d * k, 3.5, 70); o.quieto = 0; } else G.zoom = clamp(G.zoom * k, .55, 2.8); };
     // en el celular: un dedo gira; dos dedos pellizcan para acercar y, en la vista libre, mueven la vista
     const dedos = new Map(); let pin = null;
     const mide2 = () => { const [a, b] = [...dedos.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2 }; };
-    view.addEventListener('pointerdown', e => {
-      if (!G.libre) return; dedos.set(e.pointerId, [e.clientX, e.clientY]); G.mano = true; try { view.setPointerCapture(e.pointerId); } catch (er) { }
+    const baja = (e, el) => {
+      if (!G.libre) return; dedos.set(e.pointerId, [e.clientX, e.clientY]); G.mano = true; try { el.setPointerCapture(e.pointerId); } catch (er) { }
       if (dedos.size === 2) { ult = null; pin = mide2(); } else if (dedos.size === 1) { ult = [e.clientX, e.clientY]; boton = e.shiftKey ? 2 : e.button; pin = null; }
-    });
-    view.addEventListener('pointermove', e => {
+    };
+    view.addEventListener('pointerdown', e => baja(e, view));
+    const mueve = e => {
       if (dedos.has(e.pointerId)) dedos.set(e.pointerId, [e.clientX, e.clientY]);
       if (pin && dedos.size >= 2) { const m = mide2(); zum(pin.d / m.d); if (G.modo === 'vuelo') arrastra(m.mx - pin.mx, m.my - pin.my); pin = m; return; }
       if (!ult) return; const dx = e.clientX - ult[0], dy = e.clientY - ult[1]; ult = [e.clientX, e.clientY];
       if (G.modo === 'isla') { G.az -= dx * .005; G.elIsla = clamp(G.elIsla + dy * .004, .2, 1.35); }
-      else if (G.modo === 'sigue') { G.yaw -= dx * .006; G.el = clamp(G.el + dy * .004, .05, 1.2); }
+      else if (TAB[G.modo]) { if (Math.abs(dx) + Math.abs(dy) < .5 && !G.ojo) return; const o = abreOjo(); o.az -= dx * .006; o.el = clamp(o.el + dy * .004, .12, 1.45); o.quieto = 0; }
       else if (G.modo === 'vuelo') { if (boton) arrastra(dx, dy); else { G.v.az -= dx * .005; G.v.el = clamp(G.v.el + dy * .004, .06, 1.5); } }
-    });
+    };
     const suelta = e => {
       dedos.delete(e.pointerId);
       if (dedos.size === 1) { pin = null; ult = [...dedos.values()][0].slice(); boton = 0; }   // queda un dedo: sigue girando sin saltos
       else if (!dedos.size) { ult = null; pin = null; G.mano = false; }
     };
-    view.addEventListener('pointerup', suelta); view.addEventListener('pointercancel', suelta);
+    view.addEventListener('pointermove', mueve); view.addEventListener('pointerup', suelta); view.addEventListener('pointercancel', suelta);
+    // las cartas con botones oscurecen la pantalla: arrastrar por fuera de la carta también mira alrededor
+    const velo = document.getElementById('carta');
+    if (velo) { velo.addEventListener('pointerdown', e => { if (e.target === velo) baja(e, velo); }); velo.addEventListener('pointermove', e => { if (dedos.has(e.pointerId)) mueve(e); }); velo.addEventListener('pointerup', suelta); velo.addEventListener('pointercancel', suelta); velo.addEventListener('wheel', e => { if (e.target === velo) { e.preventDefault(); zum(Math.exp(e.deltaY * .001)); } }, { passive: false }); }
     view.addEventListener('wheel', e => { e.preventDefault(); zum(Math.exp(e.deltaY * .001)); }, { passive: false });
 
-    return { G, tick, corta, P, L, despejado, elige, get acerca() { return acerca; }, get yawAuto() { return yawAuto; }, get foco() { return foco; }, get rumbo() { return rum; }, arrastra, gira(d) { if (G.modo === 'isla') G.az += d; else if (G.modo === 'vuelo') G.v.az += d; else G.yaw += d; } };
+    return {
+      G, tick, corta, P, L, despejado, elige, arrastra, sueltaOjo, get acerca() { return acerca; }, get yawAuto() { return yawAuto; }, get foco() { return foco; }, get rumbo() { return rum; }, get mirando() { return !!G.ojo; },
+      gira(d) { if (G.modo === 'isla') G.az += d; else if (G.modo === 'vuelo') G.v.az += d; else if (TAB[G.modo]) { const o = abreOjo(); o.az += d; o.quieto = 0; } else G.yaw += d; }
+    };
   }
   return { crea, angdif };
 })();

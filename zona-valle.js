@@ -7,7 +7,7 @@ MUNDO.zona('valle', ctx => {
   const G = P.G, L = ter.LAGUNA, TAU = PI * 2, f2 = v => +v.toFixed(2);
   const CHK = typeof location !== 'undefined' && /chk=1/.test(location.search);
   const nTrufi = tab.V.filter(n => n.tipo === 'trufi'), nTienda = tab.V.find(n => n.tipo === 'tienda'), nRobo = tab.V.find(n => n.tipo === 'robo'), nMirador = tab.CR.find(n => n.sub === 'mirador');
-  const nEstrellas = [...tab.V, ...tab.CR].filter(n => n.tipo === 'estrella');
+  const nEstrellas = [...tab.V, ...tab.CR].filter(n => n.plaza);   // las placitas donde se posa la estrella viajera
 
   /* ---------- medidas del terreno ---------- */
   // distancia al camino más cercano (lo alto se queda a 5 o más para no tapar al jugador)
@@ -27,8 +27,8 @@ MUNDO.zona('valle', ctx => {
   // solares de lo nuevo (cine, parrilla, casita de Frida, estudio, gimnasio, tacos y letreros): ahí no se siembran árboles ni matas al azar
   const LOTES = [[-35.8, -18.4, 4.6], [-36.0, -5.2, 4.1], [-31.0, -5.0, 1.3], [-26.6, 21.4, 3.0], [-45.4, 26.2, 3.0], [-29.8, -15.7, 1.4], [-24.8, -13.6, 1.5], [-66.3, -13.4, 1.2], [-37.7, 22.5, 1.9]];
   const reservado = (x, z, r = 0) => LOTES.some(l => Math.hypot(x - l[0], z - l[1]) < l[2] + r);
-  // casillas 55 a 59 (el lado norte del lazo): lo alto que quede cerca tapaba al muñeco desde el sur
-  const nNorte = tab.V.filter(n => n.id >= 55 && n.id <= 59), tapaNorte = (x, z) => nNorte.some(n => Math.hypot(n.x - x, n.z - z) < 7.4);
+  // las casillas del lado norte del lazo: lo alto que quede cerca tapaba al muñeco desde el sur
+  const nNorte = tab.V.filter(n => n.z < -8 && n.x > -62 && n.x < -33), tapaNorte = (x, z) => nNorte.some(n => Math.hypot(n.x - x, n.z - z) < 7.4);
 
   /* ---------- piezas baratas (pocos triángulos) ---------- */
   const ICO = new T.IcosahedronGeometry(1, 1), OCT = new T.OctahedronGeometry(1, 0), geos = {};
@@ -357,8 +357,8 @@ MUNDO.zona('valle', ctx => {
   {
     const rot = P.rotulo('TRUFI', 1.6, .46, '#ff8a3c', '#ffffff');
     nTrufi.forEach((n, i) => {
-      // la de la casilla 58 va más afuera y un poco atrás: su techo tapaba al muñeco desde el norte
-      const lejos = n.id === 58, q = lejos ? afuera(n, 4.7, -3.9) : afuera(n, 3.7), g = new T.Group(), c = '#ff8a3c';
+      // la del lado norte va más afuera y un poco atrás: su techo tapaba al muñeco desde el norte
+      const lejos = n.z < 0, q = lejos ? afuera(n, 4.7, -3.9) : afuera(n, 3.7), g = new T.Group(), c = '#ff8a3c';
       g.add(at(K.box(2.9, .16, 1.4, c, { r: .4 }), 0, 2.3, 0), at(caja(2.6, 1.5, .06, '#bfe6f5'), 0, 1.45, -.6), at(caja(2.3, .1, .5, '#dba96c'), 0, .5, -.3), at(caja(.1, .5, .46, '#4a5061'), .9, .25, -.3), at(caja(.1, .5, .46, '#4a5061'), -.9, .25, -.3), at(caja(3.0, .12, 1.5, '#e3d8c2'), 0, .0, 0));
       for (const s of [-1, 1]) g.add(at(cil(.06, .06, 2.3, '#ffffff', 6), s * 1.3, 1.15, -.6), at(cil(.06, .06, 2.3, '#ffffff', 6), s * 1.3, 1.15, .55));
       g.add(at(new T.Mesh(rot.geometry, rot.material), 0, 2.62, .66), at(caja(1.7, .56, .08, c), 0, 2.62, .6));

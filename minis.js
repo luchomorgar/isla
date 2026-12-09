@@ -109,7 +109,7 @@ const MINI = (() => {
       for (const t of e.changedTouches) {
         const q = toques.get(t.identifier); if (!q) continue;
         let x = (t.clientX - q.x0) / 46, y = (t.clientY - q.y0) / 46; const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
-        est[q.j.i].tx = x; est[q.j.i].ty = y; const p = palos[q.h]; if (p) p.firstChild.style.transform = `translate(${(x * 34).toFixed(1)}px, ${(y * 34).toFixed(1)}px)`;
+        est[q.j.i].tx = x; est[q.j.i].ty = y; const p = palos[q.h]; if (p) p.firstChild.style.transform = `translate(${(x * 26).toFixed(1)}px, ${(y * 26).toFixed(1)}px)`;
       }
     }, { passive: true });
     const suelta = e => { for (const t of e.changedTouches) { const q = toques.get(t.identifier); if (!q) continue; toques.delete(t.identifier); est[q.j.i].tx = est[q.j.i].ty = 0; if (palos[q.h]) palos[q.h].hidden = true; } };
@@ -170,13 +170,16 @@ const MINI = (() => {
         const f = el('div', 'mn-ctrl', null, l); f.style.setProperty('--c', j.col); el('b', 'mn-quien', j.n, f);
         const d = el('div', 'mn-teclas', null, f);
         if (!j.humano) { el('span', 'mn-maq', 'Máquina', d); return; }
-        const t = ent.textos(j.i), fila = () => el('div', 'mn-fila', null, d);
-        let r = fila(); t.esq.forEach((q, k) => { if (k) el('span', 'mn-o', 'o', r); const gk = el('span', 'mn-grupo', null, r); q.mov.forEach(m => el('kbd', 'mn-k', m, gk)); }); el('span', 'mn-que', 'moverte', r);
-        r = fila(); t.esq.forEach((q, k) => { if (k) el('span', 'mn-o', 'o', r); el('kbd', 'mn-k mn-kl', q.acc, r); }); el('span', 'mn-que', o.accion || 'acción', r);
+        const t = ent.textos(j.i), fila = () => el('div', 'mn-fila', null, d); if (t.tactil) f.classList.add('mn-tac');
+        let r = fila(); el('span', 'mn-dedo', 'arrastra el dedo', r); t.esq.forEach((q, k) => { if (k) el('span', 'mn-o', 'o', r); const gk = el('span', 'mn-grupo', null, r); q.mov.forEach(m => el('kbd', 'mn-k', m, gk)); }); el('span', 'mn-que', 'moverte', r);
+        r = fila(); el('span', 'mn-dedo mn-dbot', 'toca el botón', r); t.esq.forEach((q, k) => { if (k) el('span', 'mn-o', 'o', r); el('kbd', 'mn-k mn-kl', q.acc, r); }); el('span', 'mn-que', o.accion || 'acción', r);
         const notas = []; if (t.esq[0].nota) notas.push(t.esq[0].nota); if (t.pad) notas.push('o tu mando: palanca y botón A'); if (t.tactil) notas.push('o con el dedo: arrastra y toca el botón');
-        if (notas.length) el('div', 'mn-nota', notas.join(' · '), d);
+        // cada nota va en su pedacito (el texto entero queda igual); la del dedo (mn-nt) se esconde en el celular porque ahí ya la dicen las filas
+        if (notas.length) { const nd = el('div', 'mn-nota', null, d); notas.forEach((x, k) => el('span', t.tactil && k === notas.length - 1 ? 'mn-nt' : null, (k ? ' · ' : '') + x, nd)); }
       });
       if (o.pista) el('p', 'mn-pista', o.pista, c);
+      // si el minijuego reescribió la nota del dedo, en el celular esa nota queda sola: que no empiece con «o con el dedo»
+      if (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) requestAnimationFrame(() => c.querySelectorAll('.mn-tac .mn-nota').forEach(n => { if (!n.querySelector('.mn-nt')) n.textContent = n.textContent.replace(/(^|· )o con el dedo: /, '$1Con el dedo: '); }));
       const b = el('button', 'mn-btn', hayHum ? '¡Listos!' : 'Empezando…', c); b.type = 'button';
       const fin = () => { if (hecho) return; hecho = true; son.tono(520, 780, .12, 'triangle', .12); v.classList.add('mn-sale'); setTimeout(() => v.remove(), 280); ok(); };
       if (!hayHum) { b.disabled = true; setTimeout(fin, o.espera || 2400); } else { b.onclick = fin; ent.confirma(fin, 500); }
@@ -287,7 +290,25 @@ const MINI = (() => {
   /* libera lo que una escena dejó en la tarjeta gráfica (también el mapa de sombras de cada luz, que es lo más pesado) */
   function suelta(o) { o.traverse(m => { if (m.isLight && m.dispose) m.dispose(); if (m.geometry) m.geometry.dispose(); const ms = Array.isArray(m.material) ? m.material : m.material ? [m.material] : []; ms.forEach(x => { if (x.map) x.map.dispose(); x.dispose(); }); }); }
 
+  // Lo del celular en la presentación y la perilla del dedo. Va aquí (y no en minis.css) para que llegue junto con este archivo.
+  // En pantalla táctil (pointer: coarse, como .solo-tactil del tablero) las filas muestran «arrastra el dedo» y «toca el botón» en vez de
+  // las teclas. Si el minijuego reescribió la nota para explicar su propio control táctil (ya no tiene .mn-nt), se esconden las filas y
+  // la nota pasa al frente. Si el navegador no entiende :has, se queda todo como antes (con teclas).
+  const CSS_TAC = `
+.mn-dedo { display: none; }
+@media (pointer: coarse) {
+  .mn-tac:has(.mn-nt) .mn-fila > .mn-k, .mn-tac:has(.mn-nt) .mn-fila > .mn-grupo, .mn-tac:has(.mn-nt) .mn-fila > .mn-o, .mn-tac:has(.mn-nt) .mn-nt, .mn-tac:not(:has(.mn-nt)) .mn-fila { display: none; }
+  .mn-tac:has(.mn-nt) .mn-dedo { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px 0 7px; border-radius: 99px; background: #fff8ef; border: 1.5px solid #e2cfbf; box-shadow: 0 2px 0 #e2cfbf; font-size: 13.5px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+  .mn-dedo::before { content: ''; width: 16px; height: 16px; box-sizing: border-box; border-radius: 50%; border: 2.5px solid var(--c); background: radial-gradient(circle, var(--c) 0 2.5px, transparent 3px); }
+  .mn-dbot::before { background: var(--c); border-color: #fff; box-shadow: 0 0 0 1.5px var(--c); }
+  .mn-tac:not(:has(.mn-nt)) .mn-nota { font-size: 14px; font-weight: 700; color: var(--ink); }
+}
+.mn-palo { width: 84px; height: 84px; margin: -42px 0 0 -42px; border-width: 3px; border-color: rgba(255, 255, 255, .5); background: rgba(255, 255, 255, .08); }
+.mn-palo i { width: 36px; height: 36px; margin: -18px 0 0 -18px; border-width: 2.5px; opacity: .72; }`;
+  function hojaTac() { if (typeof document === 'undefined' || document.getElementById('mn-tac-css')) return; const h = document.createElement('style'); h.id = 'mn-tac-css'; h.textContent = CSS_TAC; document.head.appendChild(h); }
+
   function abre(id, o) {
+    hojaTac();
     const def = reg[id]; if (!def) throw new Error('No existe el minijuego "' + id + '"');
     const jug = gente(o.jugadores), dom = el('div', 'mn', null, o.capa), K = KIT.make(KIT.estilo(22)), son = audio(o.mudo || o.prueba || o.demo), ent = entrada(jug, dom), ui = pantallas(dom, jug, ent, son, !!(o.prueba || o.demo));
     const X = { T, renderer: o.renderer, jug, K, env: o.renderer ? env(o.renderer) : null, dom, ui, ent, son, nivel: o.nivel == null ? 1 : clamp(o.nivel | 0, 0, 2), prueba: !!o.prueba, demo: !!o.demo, figura: j => figura(K, j) };   // prueba = sin dibujar nada (para simular); demo = se ve pero sin pantallas ni sonido

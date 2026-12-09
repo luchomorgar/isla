@@ -1,6 +1,7 @@
 'use strict';
 /* La isla completa: junta el terreno, el tablero (caminos, casillas, puentes, puertas) y la decoración de cada zona.
-   MUNDO.build(K, { solo }) devuelve { g, nodos, E, tab, ter, anim, alto, inicio, cima, entradaVolcan, puertas }.
+   MUNDO.build(K, { solo }) devuelve { g, nodos, E, tab, ter, anim, alto, inicio, cima, entradaVolcan, puertas, viajera }.
+   viajera: las tres estrellas viajeras (Playa, Valle, Altura): viajera.pon(z, id), viajera.vuela(z, id) → segundos, viajera.ver(z, v).
    Cada zona se decora en su propio archivo con MUNDO.zona('nombre', ctx => { ... }); abajo está lo que trae ctx. */
 const MUNDO = (() => {
   const T = THREE, PI = Math.PI, { mix } = KIT, { TIPOS, ZONAS, SUBS, icono } = TABLERO;
@@ -184,13 +185,15 @@ void main(){
 
     /* casillas */
     const AROS = { duelo: '#ff6b6b', vuelo: '#eaf6ff', atajo: '#ff9a3d' };   // las casillas nuevas llevan su aro de color, para verlas de lejos
-    const padGeo = new T.CylinderGeometry(1.2, 1.27, .24, 40), topGeo = new T.CylinderGeometry(1.06, 1.06, .1, 40), icoGeo = new T.CircleGeometry(1.0, 40).rotateX(-PI / 2), aroGeo = new T.TorusGeometry(1.14, .07, 6, 40).rotateX(PI / 2), icoMats = {};
+    const sGeoC = estrellaGeo(.24, .05), padGeo = new T.CylinderGeometry(1.2, 1.27, .24, 40), topGeo = new T.CylinderGeometry(1.06, 1.06, .1, 40), icoGeo = new T.CircleGeometry(1.0, 40).rotateX(-PI / 2), aroGeo = new T.TorusGeometry(1.14, .07, 6, 40).rotateX(PI / 2), icoMats = {};
     const icoMat = n => { const key = n.tipo + (n.pide || '') + (n.sub || ''); if (!icoMats[key]) { const tx = new T.CanvasTexture(icono(n.tipo, n.pide, n.sub)); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 8; icoMats[key] = new T.MeshPhysicalMaterial({ map: tx, roughness: .38, clearcoat: .7, clearcoatRoughness: .25, envMapIntensity: .5 }); } return icoMats[key]; };
     N.forEach(n => {
       const p = new T.Group(), ic = new T.Mesh(icoGeo, icoMat(n)), k = n.r / 1.25; ic.receiveShadow = true;
       p.add(at(M(padGeo, C.pad), 0, .12, 0), at(M(topGeo, TIPOS[n.tipo].c), 0, .27, 0), at(ic, 0, .325, 0));
       if (n.tipo === 'trampa') p.add(at(M(aroGeo, '#ffd43b', { noShadow: 1 }), 0, .3, 0)); else if (n.tipo === 'estrella' || n.tipo === 'cima' || n.tipo === 'premio') p.add(at(M(aroGeo, C.oro, { noShadow: 1, gloss: 1 }), 0, .3, 0));
       else if (AROS[n.tipo]) p.add(at(M(aroGeo, AROS[n.tipo], { noShadow: 1, gloss: 1 }), 0, .3, 0));
+      // donde se puede posar la estrella viajera: una corona de estrellitas doradas alrededor de la casilla
+      if (n.spot) for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + .26, e = M(sGeoC, C.oro, { gloss: 1, noShadow: 1 }); e.rotation.set(-PI / 2, 0, a); p.add(at(e, Math.cos(a) * 1.52, .1, Math.sin(a) * 1.52)); }
       p.scale.set(k, 1, k); fijo.add(at(p, n.x, n.y, n.z));
     });
     // punto al lado de una casilla: d metros a la derecha (s = 1) o izquierda (s = -1) del sentido del camino
@@ -214,13 +217,58 @@ void main(){
     for (const e of Object.values(tab.E)) e.pts.forEach((p, i) => { if (e.aire[i] && i % 3 === 0) ocupa(p.x, p.z, 2.2); });
     const libre = (x, z, r = 1) => !enCamino(x, z, r) && !choca(x, z, r);
 
-    /* postes de estrella: giran junto a su casilla */
-    N.filter(n => n.tipo === 'estrella').forEach((n, i) => {
-      const a = lado(n, 2.7, 1), b = lado(n, 2.7, -1), q = Math.abs(a.y - n.y) < Math.abs(b.y - n.y) ? a : b, p = new T.Group();
-      p.add(at(K.cyl(.7, .8, .3, C.pad), 0, .15, 0), at(K.cyl(.5, .56, .2, C.oro), 0, .4, 0), at(K.cyl(.13, .17, 3.4, '#ffffff'), 0, 2.1, 0), at(K.ball(.24, C.oro, { gloss: 1 }), 0, 3.8, 0));
-      fijo.add(at(p, q.x, q.y, q.z)); ocupa(q.x, q.z, 1.1);
-      const s = M(sGeoG, C.oro, { gloss: 1, glow: .25 }); vivo.add(s); anim.push(t => { s.position.set(q.x, q.y + 5.0 + .16 * Math.sin(t * 2 + i), q.z); s.rotation.y = t * 1.4 + i; });
-    });
+    /* la estrella viajera: una por zona (Playa, Valle y Altura). Flota sobre su casilla con un haz de luz que se ve desde toda la isla;
+       la casilla se pinta de dorado mientras está ahí. Cuando alguien la compra, vuela a otro lugar de su zona. */
+    const viajera = (() => {
+      const lienzo = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; };
+      const txHaz = lienzo(8, 128, (x, w, h) => { const gr = x.createLinearGradient(0, h, 0, 0); gr.addColorStop(0, 'rgba(255,236,170,1)'); gr.addColorStop(.18, 'rgba(255,214,110,.75)'); gr.addColorStop(.6, 'rgba(255,200,90,.28)'); gr.addColorStop(1, 'rgba(255,200,90,0)'); x.fillStyle = gr; x.fillRect(0, 0, w, h); });
+      const txBrillo = lienzo(128, 128, (x, w) => { const gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,246,200,1)'); gr.addColorStop(.25, 'rgba(255,214,100,.7)'); gr.addColorStop(1, 'rgba(255,190,60,0)'); x.fillStyle = gr; x.fillRect(0, 0, w, w); });
+      const aditivo = map => ({ map, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: true });
+      const gHaz = new T.CylinderGeometry(1.1, .5, 1, 20, 1, true); gHaz.translate(0, .5, 0);   // el rayo sale de la estrella hacia arriba (así la estrella no se pierde en su luz)
+      const mHaz = new T.MeshBasicMaterial(Object.assign(aditivo(txHaz), { side: T.DoubleSide, opacity: .55, fog: false })), mBri = new T.SpriteMaterial(Object.assign(aditivo(txBrillo), { opacity: .8 }));
+      const mSue = new T.MeshBasicMaterial(Object.assign(aditivo(txBrillo), { opacity: .9 })), gSue = new T.CircleGeometry(2.6, 32).rotateX(-PI / 2);
+      const txIco = new T.CanvasTexture(icono('estrella')); txIco.colorSpace = T.SRGBColorSpace; txIco.anisotropy = 8;
+      const mDisco = new T.MeshPhysicalMaterial({ map: txIco, roughness: .3, clearcoat: .8, clearcoatRoughness: .2, emissive: new T.Color('#ffab0f'), emissiveIntensity: .35 }), gDisco = new T.CircleGeometry(1.0, 40).rotateX(-PI / 2);
+      const gEst = estrellaGeo(1.15, .36), gChica = estrellaGeo(.2, .06), ZN = tab.spots.length, est = [];
+      for (let z = 0; z < ZN; z++) {
+        const raiz = new T.Group(); raiz.userData.siempre = true; raiz.visible = false; vivo.add(raiz);
+        const s = M(gEst, C.oro, { gloss: 1, glow: .55 }); s.castShadow = true;
+        const bri = new T.Sprite(mBri); bri.scale.set(4.6, 4.6, 1);
+        const haz = new T.Mesh(gHaz, mHaz); haz.renderOrder = 3; haz.frustumCulled = false;
+        const sue = new T.Mesh(gSue, mSue); sue.renderOrder = 2;
+        const dis = new T.Mesh(gDisco, mDisco); dis.receiveShadow = true;
+        const chicas = Array.from({ length: 4 }, () => { const c = M(gChica, C.oro, { gloss: 1, glow: .6, noShadow: 1 }); raiz.add(c); return c; });
+        raiz.add(s, bri, haz, sue, dis);
+        est.push({ z, raiz, s, bri, haz, sue, dis, chicas, nodo: -1, x: 0, y: 0, z0: 0, vuelo: null, tAt: 0, hazK: 1 });
+      }
+      const sitio = (e, n) => { e.nodo = n.id; e.x = n.x; e.y = n.y; e.z0 = n.z; e.k = n.r / 1.25; };
+      // pon: la deja quieta en la casilla id (o la esconde con id < 0)
+      const pon = (z, id) => { const e = est[z]; if (!e) return; if (id == null || id < 0) { e.raiz.visible = false; e.nodo = -1; return; } sitio(e, N[id]); e.vuelo = null; e.raiz.visible = true; e.hazK = 1; };
+      // vuela: sale de donde está, hace un arco alto y se posa en la casilla id. Devuelve cuánto dura.
+      const vuela = (z, id, dur = 2.6) => { const e = est[z]; if (!e) return 0; if (e.nodo < 0) { pon(z, id); return 0; } const a = { x: e.x, y: e.y, z: e.z0 }; sitio(e, N[id]); e.vuelo = { a, t: 0, dur }; e.raiz.visible = true; return dur; };
+      const ver = (z, v) => { const e = est[z]; if (e) e.raiz.visible = !!v && e.nodo >= 0; };
+      const pos = z => { const e = est[z]; return e && e.nodo >= 0 ? { x: e.raiz.position.x + e.s.position.x, y: e.raiz.position.y + e.s.position.y, z: e.raiz.position.z + e.s.position.z } : null; };
+      anim.push((t, dt) => {
+        for (const e of est) {
+          if (!e.raiz.visible) continue;
+          let x = e.x, y = e.y, zz = e.z0, enVuelo = 0;
+          if (e.vuelo) {
+            const v = e.vuelo; v.t += Math.min(.1, dt || .016); const k = Math.min(1, v.t / v.dur), u = k * k * (3 - 2 * k), d = Math.hypot(e.x - v.a.x, e.z0 - v.a.z);
+            x = v.a.x + (e.x - v.a.x) * u; zz = v.a.z + (e.z0 - v.a.z) * u; y = v.a.y + (e.y - v.a.y) * u + Math.sin(k * PI) * (12 + d * .22); enVuelo = 1 - Math.abs(k * 2 - 1);
+            if (k >= 1) { e.vuelo = null; e.hazK = 0; }
+          }
+          e.hazK = Math.min(1, e.hazK + (dt || .016) * .8);
+          e.raiz.position.set(x, y, zz);
+          const fl = 4.3 + Math.sin(t * 1.7 + e.z) * .22, aire = e.vuelo ? 1 : 0;
+          e.s.position.set(0, fl, 0); e.s.rotation.y = t * 1.6 + e.z; e.s.scale.setScalar(1 + enVuelo * 1.1);   // en el aire crece para que se vea desde la cámara lejana
+          e.bri.position.set(0, fl, 0); const pl = (1 + Math.sin(t * 3.1 + e.z) * .08) * (1 + enVuelo * 1.4); e.bri.scale.set(4.6 * pl, 4.6 * pl, 1);
+          e.haz.visible = !aire; e.haz.scale.set(1, 66 * e.hazK * e.hazK, 1); e.haz.position.y = fl + 1.25; mHaz.opacity = .4 + Math.sin(t * 2) * .06;
+          e.sue.visible = e.dis.visible = !aire; e.sue.position.y = .37; e.dis.position.y = .36; e.dis.scale.set(e.k, 1, e.k); e.sue.scale.setScalar(.85 + .15 * Math.sin(t * 2.4 + e.z));
+          e.chicas.forEach((c, i) => { const a = t * 1.3 + i * PI / 2 + e.z; c.position.set(Math.cos(a) * 1.9, fl + Math.sin(t * 2 + i) * .5, Math.sin(a) * 1.9); c.rotation.y = -a; c.visible = !aire; });
+        }
+      });
+      return { pon, vuela, ver, pos, get nodos() { return est.map(e => e.nodo); } };
+    })();
 
     /* aguas dulces: laguna, poza, río y la cascada de la altura */
     {
@@ -404,7 +452,7 @@ void main(){
       }
     }
     console.log('isla lista en ' + Math.round(performance.now() - t0) + ' ms');
-    return { g, nodos: N, E: tab.E, tab, ter, anim, alto, lado, efectos, lugares, estado, estados, alEstado: ctx.estado, poda, podables, tapan, inicio: tab.inicio, cima: tab.cima, entradaVolcan: tab.entradaVolcan, puertas: tab.puertas };
+    return { g, nodos: N, E: tab.E, tab, ter, anim, alto, lado, efectos, lugares, estado, estados, alEstado: ctx.estado, poda, podables, tapan, viajera, inicio: tab.inicio, cima: tab.cima, entradaVolcan: tab.entradaVolcan, puertas: tab.puertas };
   }
   return { zona, build, icono, estrellaGeo, fusionar, flujo, cintaGeo, TIPOS, ZONAS, SUBS, C };
 })();

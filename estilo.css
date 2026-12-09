@@ -120,9 +120,44 @@ kbd { font: 700 .68em/1 Nunito, sans-serif; display: inline-block; min-width: 1.
 .obj kbd { position: absolute; top: -.6em; right: -.4em; background: var(--ink); color: #fff; box-shadow: none; }
 .obj:hover { transform: translateY(-2px); }
 .obj[aria-pressed=true] { border-color: var(--oro2); background: #fff3c4; transform: translateY(-.4em); }
-#numero { position: absolute; left: 50%; top: 24%; transform: translate(-50%, -50%); font: 700 7em/1 Fredoka, sans-serif; color: #fff; -webkit-text-stroke: .13em var(--ink); paint-order: stroke fill; text-shadow: 0 .09em 0 rgba(61, 47, 40, .25); animation: sale .45s cubic-bezier(.2, 1.6, .4, 1); pointer-events: none !important; }
-@keyframes sale { from { transform: translate(-50%, -50%) scale(.2); opacity: 0; } }
-#pasos { position: absolute; left: 0; top: 0; width: 2.5em; height: 2.5em; margin: -1.25em 0 0 -1.25em; border-radius: 50%; background: #fff; display: grid; place-items: center; font-size: 1.35em; box-shadow: 0 .18em 0 var(--borde), var(--sombra2); pointer-events: none !important; will-change: transform; }
+/* el número del dado sale sobre la cabeza del que tiró y luego se encoge hacia el contador de pasos */
+#numero { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none !important; will-change: transform; }
+#numero b { position: absolute; left: 0; bottom: 0; translate: -50% 0; display: block; font: 700 5.4em/1 Fredoka, sans-serif; color: #fff; -webkit-text-stroke: .13em var(--ink); paint-order: stroke fill; text-shadow: 0 .09em 0 rgba(61, 47, 40, .25); white-space: nowrap; transform-origin: 50% 100%; animation: salta .5s cubic-bezier(.2, 1.6, .4, 1); }
+#numero b i { font-style: normal; font-size: .62em; color: #8ff0a8; margin-left: .05em; }
+#numero.seis b { color: #ffd84d; font-size: 6.4em; text-shadow: 0 0 .3em rgba(255, 200, 40, .85), 0 .09em 0 rgba(61, 47, 40, .25); }
+#numero.uno b { color: #bcd3ff; }
+#numero.centro { left: 50%; top: 30%; transform: none !important; }
+#numero.entra b { animation: entra .27s ease-in forwards; }
+@keyframes salta { from { transform: translateY(.5em) scale(.2); opacity: 0; } }
+@keyframes entra { to { transform: translateY(.55em) scale(.28); opacity: 0; } }
+/* los pasos que le quedan: globito del color del jugador */
+#pasos { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none !important; will-change: transform; --c: var(--ink); }
+#pasos b { position: absolute; left: 0; top: 0; translate: -50% -50%; width: 1.85em; height: 1.85em; border-radius: 50%; background: #fff; border: .14em solid var(--c); display: grid; place-items: center; font: 700 1.55em/1 Fredoka, sans-serif; color: var(--ink); box-shadow: 0 .12em 0 rgba(61, 47, 40, .22), var(--sombra2); }
+#pasos small { position: absolute; left: 0; top: 1.25em; translate: -50% 0; font: 800 .78em/1.2 Nunito, sans-serif; color: #fff; background: var(--c); border-radius: 99px; padding: .1em .55em; white-space: nowrap; box-shadow: var(--sombra2); }
+/* «Turno de …» */
+#turno { position: absolute; left: 50%; top: calc(max(1em, var(--st)) + 3.5em); translate: -50% 0; display: flex; align-items: center; gap: .75em; padding: .3em 1.7em .3em .3em; background: var(--pan); border-radius: 99px; box-shadow: var(--sombra); animation: turnoE .55s cubic-bezier(.2, 1.3, .4, 1); pointer-events: none !important; white-space: nowrap; }
+#turno img { width: 3.5em; height: 3.5em; border-radius: 50%; border: .22em solid var(--c); background: #fff; }
+#turno small { display: block; font: 800 .78em/1.2 Nunito, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+#turno b { display: block; font: 700 2em/1.05 Fredoka, sans-serif; }
+#turno b::after { content: ''; display: block; height: .16em; border-radius: 99px; background: var(--c); margin-top: .08em; }
+#turno.va { animation: turnoS .26s ease-in forwards; }
+@keyframes turnoE { from { transform: translateX(-55vw) skewX(-14deg); opacity: 0; } 70% { transform: translateX(.8em) skewX(3deg); opacity: 1; } }
+@keyframes turnoS { to { transform: translateX(45vw) skewX(10deg); opacity: 0; } }
+#evento:not([hidden]) ~ #turno { top: calc(max(1em, var(--st)) + 5.7em); }
+/* el número de cada dado, pegado a él */
+#flota .peg b { display: block; translate: -50% -100%; transform-origin: 50% 100%; animation: salta .4s cubic-bezier(.2, 1.6, .4, 1); }
+#flota .peg.va b { animation: entra .25s ease-in forwards; }
+/* mirar alrededor: el botón y la vista libre */
+#bMirar { position: absolute; right: max(1.4em, var(--sr)); bottom: max(1.4em, var(--sb)); display: flex; align-items: center; gap: .45em; min-height: 3.1em; padding: 0 1em 0 .85em; border-radius: 1.2em; background: var(--pan); box-shadow: 0 .2em 0 var(--borde), var(--sombra2); font: 600 1.05em Fredoka, Nunito, sans-serif; backdrop-filter: blur(6px); }
+#bMirar:active { transform: translateY(2px); }
+#tiro:not([hidden]) ~ #bMirar { bottom: calc(max(1.4em, var(--sb)) + 5.6em); }
+#hud.mirando > :not(#mapa):not(#mirar) { display: none !important; }
+#hud > #mirar { position: absolute; inset: 0; pointer-events: none; }
+#mirar > #bVolver { pointer-events: auto; position: absolute; right: max(1.4em, var(--sr)); bottom: max(1.4em, var(--sb)); min-height: 3.4em; padding: 0 1.4em; border-radius: 1.2em; font-size: 1.35em; background: linear-gradient(#ffd75e, #ffc02e); box-shadow: 0 .26em 0 var(--oro2), var(--sombra); }
+#bVolver:active { transform: translateY(.2em); box-shadow: 0 .06em 0 var(--oro2); }
+.mi-cab { position: absolute; top: max(1em, var(--st)); left: 50%; translate: -50% 0; display: grid; gap: .15em; justify-items: center; text-align: center; width: max-content; max-width: min(46em, 86vw); padding: .5em 1.2em .55em; background: var(--pan); border-radius: 1em; box-shadow: var(--sombra2); backdrop-filter: blur(6px); }
+.mi-cab b { font-size: 1.2em; }
+.mi-cab span { font: 600 .78em/1.35 Nunito, sans-serif; color: var(--dim); }
 #flota { position: absolute; inset: 0; pointer-events: none !important; overflow: hidden; }
 #flota span { position: absolute; left: 0; top: 0; font: 700 2.3em Fredoka, Nunito, sans-serif; color: #fff; -webkit-text-stroke: .16em var(--ink); paint-order: stroke fill; white-space: nowrap; will-change: transform, opacity; }
 #flota span.mas { color: #ffd84d; } #flota span.menos { color: #ff8f86; }
@@ -200,7 +235,8 @@ kbd { font: 700 .68em/1 Nunito, sans-serif; display: inline-block; min-width: 1.
 /* ----- celular acostado: lo que es de teclado no se muestra y el marcador ocupa menos ----- */
 .solo-tactil { display: none; }
 @media (pointer: coarse) {
-  .chip kbd, #bDado kbd, .obj kbd, .btn kbd, #bFull kbd, .op kbd { display: none; }
+  .chip kbd, #bDado kbd, .obj kbd, .btn kbd, #bFull kbd, .op kbd, #bMirar kbd, #bVolver kbd { display: none; }
+  #bMirar { min-width: 3.7em; min-height: 3.7em; font-size: 1.1em; padding: 0 .9em; }
   .sinFull #bFull, .sinFull #mFull { display: none; }
   .solo-raton { display: none; }
   .solo-tactil { display: inline; }
@@ -215,6 +251,10 @@ kbd { font: 700 .68em/1 Nunito, sans-serif; display: inline-block; min-width: 1.
   #ronda { font-size: .88em; }
   #bDado { font-size: 1.2em; min-height: 3.1em; }
   #mapa { width: 8.4em; height: 6.9em; }
+  #tiro:not([hidden]) ~ #bMirar { bottom: calc(max(1.4em, var(--sb)) + 4.3em); }
+  #numero b { font-size: 4.2em; } #numero.seis b { font-size: 5em; }
+  #turno { font-size: .85em; top: calc(max(.6em, var(--st)) + 3em); }
+  .mi-cab { font-size: .9em; }
 }
 
 /* ----- explorar la isla (opción de desarrollador) ----- */

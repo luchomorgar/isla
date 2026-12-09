@@ -1,8 +1,9 @@
 'use strict';
 /* Minijuego "Lluvia de Monedas".
    Una plaza chica de La Altura, la ciudad alta de la isla. Las cabinas del teleférico pasan por arriba y van soltando cosas:
-   monedas (valen 1), bolsas (valen 5) y macetas (te marean y se te caen 3 monedas). Las macetas caen solas, en ráfagas, en filas
-   que barren la plaza o en cerco alrededor de una bolsa, y cada una avisa con su marca roja en el piso dónde va a caer.
+   monedas (valen 1), bolsas (valen 5) y macetas (te marean y se te caen 3 monedas). Las macetas son pocas (unas 45 por partida, antes
+   eran casi 100): caen sueltas, en ráfagas, en filas con huecos que barren la plaza o en cerco alrededor de una bolsa, y cada una
+   avisa con su marca roja en el piso casi dos segundos antes de caer.
    Tres veces por partida una cabina se detiene y baja una piñata mexicana de siete picos colgada de una cuerda: se columpia
    bajito sobre la plaza y se le pega con el botón. Cada tantos golpes se le cae un pico (con una moneda) y al último revienta en
    monedas y dulces; quien da el golpe final se lleva 3 monedas más.
@@ -19,7 +20,7 @@
   const DUR = 45, ORO = 10;                             // segundos de partida; los últimos ORO son la lluvia dorada
   const PASO = 1 / 120;
   const MONEDA = 0, BOLSA = 1, MACETA = 2;
-  const CAE = [{ T: 1.85, g: 6 }, { T: 1.4, g: 10 }, { T: 1.5, g: 8 }];   // cuánto tarda en caer cada cosa (lo que dura su marca) y con qué gravedad
+  const CAE = [{ T: 1.85, g: 6 }, { T: 1.4, g: 10 }, { T: 1.7, g: 7 }];   // cuánto tarda en caer cada cosa (lo que dura su marca) y con qué gravedad
   const HA = 1.75, RA = .82;                            // una moneda se atrapa en el aire cuando baja de HA y estás a menos de RA
   const RG = .78;                                       // a esta distancia se recoge lo que está en el suelo
   const HM = 1.95, RM = .74;                            // lo mismo para el golpe de una maceta
@@ -38,7 +39,7 @@
   // empujón y otro; botin = monedas que debe traer el rival; desvia = empujan a quien les va a ganar una bolsa; salto = usan el empujón para llegar antes;
   // pinV = ganas de ir a la piñata; ritmo = cada cuánto le pegan; alc = qué tan lejos creen que la alcanzan.
   const NIV = [
-    { react: .3, punt: .5, var: .8, torpe: .12, pausa: .1, calc: 1, mira: .3, ojo: .55, antes: .75, emb: .1, calma: 8, botin: 3, desvia: 0, salto: 0, pinV: .8, ritmo: .85, alc: .35 },
+    { react: .3, punt: .5, var: .7, torpe: .1, pausa: .07, calc: 1, mira: .3, ojo: .68, antes: .8, emb: .15, calma: 7, botin: 3, desvia: 0, salto: 0, pinV: .8, ritmo: .8, alc: .35 },
     { react: .24, punt: .3, var: .35, torpe: .05, pausa: .03, calc: 1, mira: .6, ojo: .82, antes: 1.05, emb: .25, calma: 5.5, botin: 4, desvia: .18, salto: .3, pinV: 1, ritmo: .62, alc: 0 },
     { react: .2, punt: .16, var: .18, torpe: 0, pausa: 0, calc: 1, mira: .8, ojo: .93, antes: 1.3, emb: .4, calma: 4.5, botin: 3, desvia: .35, salto: .6, pinV: 1.1, ritmo: .52, alc: -.05 }
   ];
@@ -151,12 +152,12 @@
     });
 
     let fase = pr || X.demo ? 'juego' : 'intro', t = 0, tv = 0, acum = 0, tRem = 0, hecho = false, orden = null, ganador = null, finOk, V = null, podioYa = false, oro = false, pausa = false;
-    let tSig = 1, tMac = 2.4, nid = 0, rot = 0, kPin = 0, kPat = 0;
+    let tSig = 1, tMac = 3, nid = 0, rot = 0, kPin = 0, kPat = 0;
     const rec = [Math.random() * 40, Math.random() * 40], vl = [1, 1];     // cuánto ha avanzado cada cable y a qué velocidad va (1 = normal)
     const fin = new Promise(r => { finOk = r; }), IT = [], libres = [], pend = [], ra = (a, b) => a + (b - a) * Math.random();
     // el guion de la partida: cuándo baja cada piñata y cuándo viene cada racha de macetas (si toca con piñata, espera a que reviente)
     const PINT = [ra(7.4, 8.6), ra(17.4, 18.8), ra(27, 28.2)];      // la última revienta antes de la lluvia dorada
-    const PAT = [[ra(3.8, 4.8), 'fila'], [ra(13.4, 14.6), 'rafaga'], [ra(15.6, 16.4), 'cerco'], [ra(24.2, 25.4), 'fila2'], [ra(33.6, 34.6), 'rafaga'], [ra(37.6, 38.8), 'fila'], [ra(41, 42), 'cerco']];
+    const PAT = [[ra(3.8, 4.8), 'fila'], [ra(13.4, 14.6), 'rafaga'], [ra(23.4, 24.8), 'cerco'], [ra(33.4, 34.6), 'fila'], [ra(40.2, 41.4), Math.random() < .5 ? 'cerco' : 'rafaga']];
     const pin = { est: 0, cab: null, x: 0, y: PIN_Y, z: LIN[PL].z, ox: 0, oz: 0, vx: 0, vz: 0, L: 2, t: 0, gol: 0, nec: PIN_G[nk], picos: 0, ult: -1, num: 0, roto: false };
     const pinViva = () => pin.est === 1 || pin.est === 2;
 
@@ -227,13 +228,18 @@
     // monedas y bolsas
     function evento() {
       const r = Math.random(), pb = oro ? .15 : .12, pf = oro ? .18 : .15;
-      if (r < pb) { punto(.7); suelta(BOLSA, Q.x, Q.z); }
+      if (r < pb) {   // en la lluvia dorada, la mitad de las bolsas caen cerca de quien va último: así siempre se puede remontar
+        const q = oro && Math.random() < .5 ? colero() : null;
+        if (q) { const a = Math.random() * TAU, rr = 1.5 + Math.random() * 1.5; mete(q.x + Math.sin(a) * rr, q.z + Math.cos(a) * rr, .7); } else punto(.7);
+        suelta(BOLSA, Q.x, Q.z);
+      }
       else if (r < pb + pf) {   // una fila de monedas, como si la cabina las fuera dejando caer al pasar
         punto(1); const x0 = clamp(Q.x, -AX + 2.4, AX - 2.4), z0 = clamp(Q.z, -AZ + 1.1, AZ - 1.1), s = Math.random() < .5 ? 1 : -1;
         for (let i = 0; i < 3; i++) pend.push({ tt: t + i * .17, tipo: MONEDA, x: x0 + (i - 1) * 1.15 * s, z: z0 + (Math.random() - .5) * .3, T: 0 });
       } else { punto(.5); suelta(MONEDA, Q.x, Q.z); }
     }
     // quien va ganando (si hay empate, uno de ellos al azar: así ningún lugar sale perjudicado)
+    function colero() { let m = null, c = 0; for (const q of P) { if (!m || q.mon < m.mon) { m = q; c = 1; } else if (q.mon === m.mon && Math.random() * ++c < 1) m = q; } return m; }
     function puntero() { let m = null, c = 0; for (const q of P) { if (!m || q.mon > m.mon) { m = q; c = 1; } else if (q.mon === m.mon && Math.random() * ++c < 1) m = q; } return m; }
     // una maceta suelta: a donde va alguien (a quien va ganando le tocan más), sobre una moneda o a cualquier lado
     function maceta() {
@@ -247,33 +253,32 @@
       suelta(MACETA, Q.x, Q.z);
     }
     // Rachas de macetas. fila: una hilera que cruza la plaza (van cayendo una tras otra, como si la cabina las fuera soltando al pasar);
-    // fila2: dos hileras, una de ida y otra de vuelta; rafaga: varias juntas donde está la bola; cerco: una bolsa con macetas alrededor y una en medio que cae al último.
+    // (entre maceta y maceta de la fila queda un hueco donde cabe uno); rafaga: varias juntas donde está la bola; cerco: una bolsa con macetas alrededor y una en medio que cae al último.
     function fila(z0, dir, desde, T0) {
-      const hw = mediaX(z0, .35), k = Math.max(4, Math.round(hw * 2 / 1.42) + 1), pa = hw * 2 / (k - 1);
-      for (let i = 0; i < k; i++) pend.push({ tt: t + desde + i * .085, tipo: MACETA, x: dir * (-hw + i * pa), z: z0 + (Math.random() - .5) * .16, T: T0 });
+      const hw = mediaX(z0, .35), k = Math.max(4, Math.round(hw * 2 / 2.3) + 1), pa = hw * 2 / (k - 1);
+      for (let i = 0; i < k; i++) pend.push({ tt: t + desde + i * .1, tipo: MACETA, x: dir * (-hw + i * pa), z: z0 + (Math.random() - .5) * .16, T: T0 });
     }
     function patron(tipo) {
       const s = Math.random() < .5 ? 1 : -1;
-      if (tipo === 'fila' || tipo === 'fila2') {
-        // la primera hilera pasa cerca de alguien, para que de veras haya que moverse
+      if (tipo === 'fila') {
+        // la hilera pasa cerca de alguien, para que de veras haya que moverse
         const q = P[Math.floor(Math.random() * n)], z1 = clamp(q.z + (Math.random() - .5) * 1.4, -AZ + .9, AZ - .9);
-        fila(z1, s, 0, 1.6);
-        if (tipo === 'fila2') { const z2 = clamp(z1 + (z1 > 0 ? -1 : 1) * ra(3.1, 4.2), -AZ + .6, AZ - .6); fila(z2, -s, .7, 1.6); }
+        fila(z1, s, 0, 1.8);
       } else if (tipo === 'rafaga') {
         // donde hay más gente (o sobre quien va ganando)
         let cx = 0, cz = 0; const lid = puntero(); for (const p of P) { cx += p.x / n; cz += p.z / n; }
         if (Math.random() < .5) { cx = lid.x; cz = lid.z; }
         const pts = [];
-        for (let k = 0; k < 40 && pts.length < 6; k++) {
+        for (let k = 0; k < 40 && pts.length < 5; k++) {
           const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * 2.7; mete(cx + Math.sin(a) * r, cz + Math.cos(a) * r, .3);
           if (pts.every(q => Math.hypot(q[0] - Q.x, q[1] - Q.z) > 1.3)) pts.push([Q.x, Q.z]);
         }
-        pts.forEach((q, i) => pend.push({ tt: t + i * .13, tipo: MACETA, x: q[0], z: q[1], T: 1.45 }));
+        pts.forEach((q, i) => pend.push({ tt: t + i * .15, tipo: MACETA, x: q[0], z: q[1], T: 1.65 }));
       } else if (tipo === 'cerco') {
         punto(2.3); const bx = clamp(Q.x, -AX + 2.3, AX - 2.3), bz = clamp(Q.z, -AZ + 2, AZ - 2), a0 = Math.random() * TAU;
         suelta(BOLSA, bx, bz);
-        for (let i = 0; i < 6; i++) { const a = a0 + i / 6 * TAU; pend.push({ tt: t + .45 + i * .04, tipo: MACETA, x: bx + Math.sin(a) * 1.3, z: bz + Math.cos(a) * 1.3, T: 1.55 }); }
-        pend.push({ tt: t + 1.05, tipo: MACETA, x: bx, z: bz, T: 1.6 });
+        for (let i = 0; i < 5; i++) { const a = a0 + i / 5 * TAU; pend.push({ tt: t + .45 + i * .05, tipo: MACETA, x: bx + Math.sin(a) * 1.35, z: bz + Math.cos(a) * 1.35, T: 1.7 }); }
+        pend.push({ tt: t + 1.1, tipo: MACETA, x: bx, z: bz, T: 1.75 });
       }
       if (V) V.patron(tipo);
     }
@@ -287,7 +292,8 @@
       for (let k = pend.length - 1; k >= 0; k--) if (t >= pend[k].tt) { const q = pend[k]; pend.splice(k, 1); mete(q.x, q.z, .1); suelta(q.tipo, Q.x, Q.z, q.T); }
       tSig -= h * (viva ? .6 : 1);
       while (tSig <= 0) { evento(); tSig += (oro ? .21 : .55 - .12 * Math.min(1, t / 12)) / fN * (.72 + Math.random() * .56); }
-      if (t > 1.5) { tMac -= h * (viva ? .5 : 1); while (tMac <= 0) { maceta(); tMac += (t < 7 ? 2.2 : oro ? 1.3 : 1.45) / fN * (.75 + Math.random() * .5); } }
+      // las sueltas: pocas (una cada 2.5 a 3 segundos con 4 jugadores) y menos cuando hay piñata
+      if (t > 1.5) { tMac -= h * (viva ? .5 : 1); while (tMac <= 0) { maceta(); tMac += (t < 7 ? 3.2 : oro ? 2.4 : 2.8) / fN * (.75 + Math.random() * .5); } }
     }
 
     // el jugador más cercano que puede agarrar algo en ese punto

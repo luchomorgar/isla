@@ -34,10 +34,12 @@
   //   atento = oyen la bocina del cambio de sentido · alta = confunden la barra alta con la baja y la saltan · loco = saltos porque sí
   //   ojo = ven que se va a caer un pedazo · r = dónde les gusta pararse · mov = cada cuánto se cambian de lugar · giro = qué tanto se mueven alrededor
   //   evita = se apartan de los demás · aire = cuando vuelan por un golpe, jalan hacia el centro
+  //   pres = cuánto se equivocan según qué tan rápido va la barra (una por cada subida de velocidad): las fáciles casi no fallan con la barra lenta
+  //          y se ponen nerviosas cuando acelera, así la partida no se acaba antes de tiempo (antes una partida de fáciles duraba 38 s, y de dos, 28 s)
   const NIV = [
-    { reac: .34, sig: .06, mal: .05, atento: .2, alta: .06, loco: .05, planta: .75, ojo: .5, r: [2.8, 5], mov: [1.1, 2.2], giro: 2.6, evita: 0, aire: 0 },
-    { reac: .24, sig: .045, mal: .03, atento: .5, alta: .035, loco: 0, planta: .9, ojo: .85, r: [2.3, 4.4], mov: [1.5, 2.4], giro: 1.8, evita: .6, aire: .55 },
-    { reac: .16, sig: .03, mal: .012, atento: .85, alta: .012, loco: 0, planta: 1, ojo: 1, r: [2.2, 3.6], mov: [1.8, 2.6], giro: 1.4, evita: 1, aire: 1 }
+    { reac: .34, sig: .06, mal: .05, atento: .2, alta: .045, loco: .05, planta: .75, ojo: .8, r: [2.6, 4.5], mov: [1.1, 2.2], giro: 2.6, evita: 0, aire: .3, pres: [.45, .6, .8, 1.05, 1.4, 2, 2.6, 3.2] },
+    { reac: .24, sig: .045, mal: .03, atento: .5, alta: .035, loco: 0, planta: .9, ojo: .85, r: [2.3, 4.4], mov: [1.5, 2.4], giro: 1.8, evita: .6, aire: .55, pres: [.4, .5, .6, .75, .95, 1.25, 1.6, 1.9] },
+    { reac: .16, sig: .03, mal: .012, atento: .85, alta: .012, loco: 0, planta: 1, ojo: 1, r: [2.2, 3.6], mov: [1.8, 2.6], giro: 1.4, evita: 1, aire: 1, pres: [.75, .8, .9, 1, 1.1, 1.25, 1.45, 1.7] }
   ];
 
   const SVG = {
@@ -112,12 +114,15 @@
     /* ---------- la barra ---------- */
     // th = ángulo de la barra baja (la alta va enfrente, a media vuelta); w = qué tan rápido gira (con signo); sg = hacia dónde quiere girar
     // alta = cuánto ha salido la barra alta (0 a 1); baja2 = cuánto ha bajado al piso en el final (0 = arriba, 1 = a ras del piso)
-    const B = { th: 0, w: 0, sg: Math.random() < .5 ? 1 : -1, nv: 0, tSig: 8 + Math.random() * 3, tAv: -1, tGiro: 0, alta: 0, sale: false, tAlta: TALTA + Math.random() * 1.5, para: 0, tFin: TFIN + Math.random() * 1.5, fin: 0, baja2: 0 };
+    // con menos jugadores la partida se acaba con la primera caída: por eso la barra alta, la orilla y el final llegan un poco después (2 jugadores: 5 s; 3: 2.5 s)
+    // en nivel fácil la barra gira un poco más lento y todo llega 3 s después (así las máquinas fáciles pueden equivocarse más sin que se acabe en 30 s)
+    const LEN0 = X.nivel === 0 ? 3 : 0, ATR = (n <= 2 ? 5 : n === 3 ? 2.5 : 0) + LEN0, TV = TVB.map(v => v > 12 ? v + ATR : v + LEN0 * .5), VB = VBAR.map(v => v * (X.nivel === 0 ? .92 : 1));
+    const B = { th: 0, w: 0, sg: Math.random() < .5 ? 1 : -1, nv: 0, tSig: 8 + Math.random() * 3, tAv: -1, tGiro: 0, alta: 0, sale: false, tAlta: TALTA + ATR + Math.random() * 1.5, para: 0, tFin: TFIN + ATR + Math.random() * 1.5, fin: 0, baja2: 0 };
     const y2 = () => { const k = B.baja2; return YA + (YB - YA) * k * k * (3 - 2 * k); };   // altura de la segunda barra
     const L2 = () => RH + (LB - RH) * B.alta;   // largo de la segunda barra (va saliendo del poste)
     const HW = 96, hw = new Float32Array(HW); let ihw = 0;   // lo que ha girado en el último rato (las máquinas ven los cambios con retraso)
     // la barra cambia de velocidad poco a poco; al arrancar, despacito (para que dé tiempo de ver por dónde viene); al cambiar de sentido, de golpe
-    const acerca = (w, obj, h) => { const d = obj - w, a = t < 2.5 && Math.abs(w) < VBAR[0] ? .8 : Math.abs(d) > .9 ? 2 * VBAR[B.nv] / GIRO : 1.1; return w + clamp(d, -a * h, a * h); };
+    const acerca = (w, obj, h) => { const d = obj - w, a = t < 2.5 && Math.abs(w) < VB[0] ? .8 : Math.abs(d) > .9 ? 2 * VB[B.nv] / GIRO : 1.1; return w + clamp(d, -a * h, a * h); };
 
     /* ---------- jugadores: repartidos parejo alrededor del poste ---------- */
     // la primera persona empieza adelante (cerca de la cámara); sin personas, donde caiga
@@ -133,7 +138,7 @@
     B.th = a0 + PI / n;   // la barra empieza a medio camino entre dos jugadores
 
     let fase = pr || X.demo ? 'juego' : 'intro', t = 0, tv = 0, acum = 0, tRem = 0, hecho = false, orden = null, ganador = null, finOk, V = null, podioYa = false, lento = 1, apuro = false, rot = 0, nb = 0;
-    let tCae = 24 + Math.random() * 2, aro2 = 0;   // cuándo se empieza a caer la orilla; 0 = el aro de afuera, 1 = el de en medio, 2 = ya no queda qué tirar
+    let tCae = 24 + ATR + Math.random() * 2, aro2 = 0;   // cuándo se empieza a caer la orilla; 0 = el aro de afuera, 1 = el de en medio, 2 = ya no queda qué tirar
     const fin = new Promise(r => { finOk = r; }), fuera = [], bajas = [], Q = { te: 0, ts: 0 };
 
     /* ---------- la orilla que se cae ---------- */
@@ -155,7 +160,7 @@
     /* ---------- lo que va pasando: más velocidad, cambios de sentido, la barra alta ---------- */
     function eventos() {
       // más rápido: primero a tiempos fijos y, en el final, cada DFIN segundos (hasta que ya no se puede seguir el ritmo)
-      const tv2 = B.nv < TVB.length ? TVB[B.nv] : B.fin ? B.tFin + 1.5 + (B.nv - TVB.length) * DFIN : 1e9;
+      const tv2 = B.nv < TV.length ? TV[B.nv] : B.fin ? B.tFin + 1.5 + (B.nv - TV.length) * DFIN : 1e9;
       if (B.nv < VBAR.length - 1 && t >= tv2) { B.nv++; if (V) V.rapido(B.nv); }
       if (B.tAv < 0 && t >= B.tSig) {
         if (Math.abs(t - B.tAlta) < 2.2) B.tSig = B.tAlta + 2.6;   // que no coincida con la salida de la barra alta
@@ -175,7 +180,7 @@
     function llega(p, off, w, sabe, H, L) {
       const r = Math.hypot(p.x, p.z); if (r < .05 || r > L + RPB) return false;
       const f = Math.atan2(p.z, p.x), al = Math.asin(Math.min(1, (RB + RPB) / r));
-      const arranca = t < 2.6 && Math.abs(B.w) < VBAR[0] - .01;   // al arrancar va acelerando: se calcula a pasitos
+      const arranca = t < 2.6 && Math.abs(B.w) < VB[0] - .01;   // al arrancar va acelerando: se calcula a pasitos
       if (!arranca && (!sabe || B.tAv < 0)) {
         const aw = Math.abs(w); if (aw < .1) return false;
         const d = w > 0 ? md(f - B.th - off) : md(B.th + off - f);   // lo que le falta girar a la barra para llegar
@@ -188,7 +193,7 @@
       let th = B.th + off, ww = B.w, s = B.sg, dentro = Math.abs(angdif(f, th)) < al; const dt = 1 / 60; Q.te = dentro ? 0 : -1;
       for (let k = 1; k * dt < H + .7; k++) {
         if (B.tAv >= 0 && t + k * dt >= B.tGiro && s === B.sg) s = -B.sg;
-        ww = acerca(ww, s * VBAR[B.nv], dt); th += ww * dt;
+        ww = acerca(ww, s * VB[B.nv], dt); th += ww * dt;
         const ad = Math.abs(angdif(f, th)) < al;
         if (ad && !dentro) { Q.te = k * dt; dentro = true; if (Q.te > H) return false; }
         else if (!ad && dentro) { Q.ts = k * dt; return Q.te >= 0; }
@@ -234,7 +239,9 @@
       moverse(p, h, L);
       if (p.vuela || p.atur > 0) return;
       if (!p.suelo && Math.random() < L.planta) c.x = c.z = 0;
-      const cal = t < 14 ? .3 + t / 20 : 1;   // en los primeros segundos casi no se equivocan: nadie se cae en la primera vuelta
+      // en los primeros segundos casi no se equivocan (nadie se cae en la primera vuelta); y si ya solo quedan dos antes del final, se cuidan más
+      let vv = 0; for (const q of P) if (q.vivo && !q.cae) vv++;
+      const cal = (t < 14 ? .3 + t / 20 : 1) * L.pres[Math.min(B.nv, L.pres.length - 1)] * (vv <= 2 && !B.fin ? .6 : 1);
       const sig = L.sig * (.7 + .1 * Math.abs(B.w)) * (B.baja2 >= 1 ? 1.3 : 1) * cal;
       // cada barra: si va a ras del piso, saltar para que pase justo a la mitad del salto; si va alta, no saltar (a veces la confunden y saltan)
       for (let b = 0; b < 2; b++) {
@@ -242,7 +249,7 @@
         if (!llega(p, b ? PI : 0, wC, sabe, Math.min(1.25, PI / Math.max(.5, Math.abs(wC))), b ? L2() : LB)) { ia.ps[b] = false; continue; }
         const baja = !b || B.baja2 >= 1, tj = (Q.te + Q.ts) / 2 - TMED, te = Q.te, ts = Q.ts;
         if (!ia.ps[b] || te > ia.te[b] + .25) {   // una pasada nueva
-          ia.ps[b] = true; ia.sj[b] = 0; ia.planta = Math.random() < L.planta; ia.cf[b] = !baja && B.baja2 <= 0 && Math.random() < L.alta * (t < B.tAlta + 8 ? 1.6 : .7);   // al principio la barra alta confunde más
+          ia.ps[b] = true; ia.sj[b] = 0; ia.planta = Math.random() < L.planta; ia.cf[b] = !baja && B.baja2 <= 0 && Math.random() < L.alta * (t < B.tAlta + 8 ? 1.6 : .7) * Math.min(1, cal);   // al principio la barra alta confunde más
           ia.er[b] = gauss() * sig + (Math.random() < L.mal * cal ? (Math.random() < .5 ? -1 : 1) * (.16 + Math.random() * .16) : 0);
         }
         ia.te[b] = te;
@@ -344,7 +351,7 @@
       const jg = fase === 'juego';
       if (jg) { t += h; eventos(); }
       // la barra: quieta en la presentación (se mece despacito), se acomoda en la cuenta y en el juego gira; al final se detiene
-      if (jg) B.w = acerca(B.w, B.sg * VBAR[B.nv], h);
+      if (jg) B.w = acerca(B.w, B.sg * VB[B.nv], h);
       else if (fase === 'intro') B.w += (B.sg * .8 - B.w) * Math.min(1, h * 2);
       else if (fase === 'cuenta') { const obj = md(B.para - B.th + PI) - PI; B.w += (clamp(obj * 2.2, -1.2, 1.2) - B.w) * Math.min(1, h * 4); }
       else { const a = 1.6 * h; B.w = Math.abs(B.w) <= a ? 0 : B.w - Math.sign(B.w) * a; }

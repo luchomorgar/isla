@@ -5,6 +5,9 @@
    gasta menos (solo cuenta la losa donde caes). Cuando te quedas sin piso caes al de abajo, y debajo del cuarto ya solo hay
    lava. Gana quien aguante más. Para que no se alargue, a su hora el volcán agrieta cada piso: rachas cortas de losas que
    parpadean en rojo un rato antes de caerse (primero la orilla, al final el centro).
+   Ritmo: cada vez que alguien cae a la lava, la lava se enfría un momento: bajo los que quedan en el piso más bajo vuelve a salir
+   piso (roca oscura, ya fría) y el volcán deja de agrietar unos segundos (RESPIRO, menos hacia el final). Así las salidas se reparten (antes llegaban casi todas juntas en los
+   últimos 5 segundos) y después de cada una hay un respiro antes de que vuelva a apretar.
    Cámara: con una sola persona la sigue de cerca y baja con ella cuando cae (sin perderla de vista); con dos o más, una vista
    general que las muestra a todas; sin personas (fondo del menú), una vista general que se mece. */
 (() => {
@@ -17,7 +20,8 @@
   const VJ = 8.6, GS = 27, GB = 36, VCAE = 19;               // salto: impulso, gravedad al subir, gravedad al bajar y tope de caída
   const T_AIRE = VJ / GS + VJ / Math.sqrt(GS * GB), SALTO = VEL * T_AIRE;   // lo que dura un salto y lo que avanza
   const DUR = [1.05, 1.02, .98, .95], AVISO = 2.4, GRACIA = 1.6;   // segundos que aguanta una losa pisada (por piso), la de la grieta que avisa y el respiro de la salida
-  const GA = [7, 12, 18, 24], GZ = [34, 44, 54, 66], GP = 1.6, GO = .35;   // grietas: de cuándo a cuándo se agrieta cada piso, cómo se acelera y cuánto antes cae la orilla
+  const GA = [6, 11, 16, 21], GZ = [31, 40, 49, 60], GP = 1.6, GO = .35;   // grietas: de cuándo a cuándo se agrieta cada piso, cómo se acelera y cuánto antes cae la orilla
+  const RESPIRO = [5, 3], RFRIA = 3.4;                      // al caer alguien a la lava: segundos sin grietas (antes y después del segundo 50) y radio del piso que vuelve bajo los de más abajo
   const RJ = .36, MARGEN = .2, BAR = .42;                    // radio de un jugador, cuánto sostiene el canto de una losa vecina y distancia al barandal
   const BUF = .15, COY = .1, ATUR = .22;                     // salto adelantado, salto tardío y tropiezo al caer de piso
   const PASO = 1 / 120, FIGS = 1.2;
@@ -29,7 +33,7 @@
   //   espera = aguantan en su losa hasta el último momento y saltan a la de junto · sabe = saben que la orilla se cae primero
   //   ultimo = sin salida, saltan en el último instante para durar un poco más
   const NIV = [
-    { react: .2, ruido: .2, vista: 4.4, reloj: 0, ojo: .5, calma: .06, salto: .85, brinca: .25, aire: .7, corta: 0, lejos: 0, despiste: .08, espera: 0, sabe: .2, ultimo: 0 },
+    { react: .2, ruido: .2, vista: 4.4, reloj: 0, ojo: .5, calma: .06, salto: .82, brinca: .22, aire: .7, corta: 0, lejos: 0, despiste: .095, espera: 0, sabe: .2, ultimo: 0 },   // (un poco más torpe que antes: con el respiro de la lava, una principiante casi no les ganaba)
     { react: .17, ruido: .15, vista: 4.9, reloj: 1, ojo: 0, calma: .1, salto: .93, brinca: .5, aire: .86, corta: .2, lejos: .5, despiste: .04, espera: .3, sabe: .6, ultimo: .3 },
     { react: .1, ruido: .06, vista: 5.9, reloj: 1, ojo: 0, calma: .13, salto: 1, brinca: .8, aire: 1, corta: .5, lejos: 1, despiste: 0, espera: 1, sabe: 1, ultimo: 1 }
   ];
@@ -431,12 +435,21 @@
       if (!juego) return;
       if (nb > 1) for (let a = 1; a < nb; a++) { const p = bajas[a]; let b = a - 1; while (b >= 0 && (bajas[b].y > p.y || (bajas[b].y === p.y && Math.random() < .5))) { bajas[b + 1] = bajas[b]; b--; } bajas[b + 1] = p; }   // si caen a la vez, sale primero quien iba más abajo
       for (let a = 0; a < nb; a++) { const p = bajas[a]; fuera.push(p); if (V) V.baja(p, n - fuera.length + 1); }
+      if (nb) enfria();
       let v = 0, u = null; for (let i = 0; i < n; i++) if (P[i].vivo) { v++; u = P[i]; }
       if (v <= 1) remata(u);
       else if (t > 150) {   // por si acaso: nunca debería pasar, la orilla se termina de caer mucho antes
         const vs = P.filter(p => p.vivo).sort((a, b) => b.y - a.y); for (let k = vs.length - 1; k > 0; k--) { vs[k].vivo = false; vs[k].tF = t; fuera.push(vs[k]); }
         remata(vs[0]);
       }
+    }
+    // La lava se enfría: el volcán deja de agrietar un rato y bajo los que quedan en el piso más bajo vuelve a salir piso (las losas que ya se habían caído).
+    function enfria() {
+      const r = RESPIRO[t < 50 ? 0 : 1]; for (let k = sig; k < cola.length; k++) cola[k].tAv += r;
+      let fb = -1; for (const p of P) if (p.vivo && p.f < NF && p.f > fb) fb = p.f;
+      const l = [];
+      for (const p of P) if (p.vivo && p.f === fb) for (const q of pisos[fb]) if (q.e >= 2 && Math.hypot(q.x - p.x, q.z - p.z) < RFRIA) { q.e = 0; q.auto = false; EST[q.f][q.k] = 0; ver[q.f]++; l.push(q); }
+      if (V) V.enfria(l);
     }
     function remata(g) {
       fase = 'remate'; tRem = 0; if (!g) g = fuera[fuera.length - 1];
@@ -467,7 +480,7 @@
     function vista() {
       const K = X.K, ui = X.ui, son = X.son, hud = ui.hud(), pon = ui.etiquetas(), ch = MINI.chispas(esc, 600);
       const d = new T.Object3D(), col = new T.Color(), v3 = new T.Vector3(), vd = new T.Vector3(), v2 = new T.Vector2(1, 1), ejeY = new T.Vector3(0, 1, 0), propios = [], sucias = [], caen = [], tmp = [];
-      const ROJO = new T.Color('#ff3b1e'), BLANCO = new T.Color('#ffffff'), ENFRIA = new T.Color(.55, .5, .52);
+      const ROJO = new T.Color('#ff3b1e'), BLANCO = new T.Color('#ffffff'), ENFRIA = new T.Color(.55, .5, .52), FRIA = new T.Color(.46, .41, .44);   // FRIA = la roca que vuelve cuando la lava se enfría
       let W = 1280, Hh = 720, nc = 0, sac = 0, pod = null, tConf = 0, tBra = 0, tBur = 0, tPis = -1, tSue = -1, tFlu = 0, luz = 1, oro = null, tHud = 0;
       const hudR = [0, 0, -1];   // el rectángulo de las fichas de arriba (los nombres no se le enciman)
       let sem = 9; const rnd = () => (sem = sem * 16807 % 2147483647) / 2147483647, rr = (a, b) => a + (b - a) * rnd();
@@ -979,6 +992,13 @@
         cuadro, podio,
         tam(w, h) { W = w; Hh = h; cam.aspect = w / h; cam.updateProjectionMatrix(); },
         toca(q) { sucias.push(q); },
+        // las losas que vuelven salen como roca oscura recién enfriada, con un poco de vapor
+        enfria(l) {
+          for (const q of l) { const k = caen.indexOf(q); if (k >= 0) { caen[k] = caen[caen.length - 1]; caen.pop(); } q.y = 0; q.vy = 0; q.rx = q.rz = 0; q.s = 1; q.col.copy(FRIA).multiplyScalar(.9 + Math.random() * .2); sucias.push(q); }
+          for (let i = 0; i < l.length; i += 3) { const q = l[i]; if (veo(q.f)) ch.emite(q.x, Y[q.f] + .2, q.z, { n: 3, col: ['#ffffff', '#d8d0d6', '#ffb070'], vel: .8, arriba: 2.4, tam: .2, vida: .9, g: -1 }); }
+          if (PER.some(p => p.vivo)) ui.aviso('¡La lava se enfría! Un respiro', '#3d6890', 2000);
+          son.ruido(.9, 2600, 900, .1, .6); son.tono(520, 780, .25, 'sine', .05);
+        },
         gasta(q, pisada) { if (pisada) { pisa(q.f); if (veo(q.f)) ch.emite(q.x, Y[q.f] + .1, q.z, { n: 2, col: PAL[q.f].m, vel: 1.3, arriba: 2, tam: .09, vida: .4 }); } },
         sueltaLosa(q) {
           q.y = -hunde(q); q.vy = -1; q.tc = 0; q.rx = q.rz = 0; q.wx = (Math.random() - .5) * 8; q.wz = (Math.random() - .5) * 8; q.s = 1; caen.push(q);
@@ -1013,7 +1033,7 @@
 
     if (!pr) {
       V = vista();
-      if (!X.demo) X.ui.intro({ titulo: 'Piso Frágil', regla: 'La losa que pisas se cae al segundo: ¡no te quedes quieto! Sin piso caes al de abajo, y debajo del último está la lava. Gana quien aguante más.', accion: 'saltar', pista: 'Saltar gasta menos piso que correr: solo cuenta la losa donde caes. En el aire puedes corregir; tu aro marca dónde vas a caer.' })
+      if (!X.demo) X.ui.intro({ titulo: 'Piso Frágil', regla: 'La losa que pisas se cae al segundo: ¡no te quedes quieto! Sin piso caes al de abajo, y debajo del último está la lava. Cada vez que alguien cae, la lava se enfría y da un respiro. Gana quien aguante más.', accion: 'saltar', pista: 'Saltar gasta menos piso que correr: solo cuenta la losa donde caes. En el aire puedes corregir; tu aro marca dónde vas a caer.' })
         .then(() => { if (hecho) return; fase = 'cuenta'; V.muestraHud(); return X.ui.cuenta(); })
         .then(() => { if (hecho) return; X.ent.limpia(); fase = 'juego'; });
     }

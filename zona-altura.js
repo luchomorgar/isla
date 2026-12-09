@@ -950,7 +950,7 @@ MUNDO.zona('altura', ctx => {
   }
 
   /* ---------- plazuelas de las estrellas, bienvenida, feria y mirador ---------- */
-  A.filter(n => n.tipo === 'estrella').forEach(n => {
+  A.filter(n => n.plaza).forEach(n => {   // las plazuelas donde se posa la estrella viajera
     for (const [d, ad] of [[3.6, -2.3], [3.6, 2.3], [5.0, 0]]) {
       const q = lado(n, d, 1, ad); if (!libre(q.x, q.z, .8)) continue;
       pp(G(at(rb(1.5, .6, 1.5, BL, .2), 0, .3, 0), at(box(1.2, .1, 1.2, '#7a4f2e'), 0, .6, 0), at(mata(.5), 0, 1.0, 0), at(bola(.2, AMA), .3, 1.3, .2), at(bola(.2, CORAL), -.3, 1.25, -.1), at(bola(.18, '#ffffff'), 0, 1.4, -.25)), q.x, q.z, .9, { ry: q.ang });

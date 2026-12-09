@@ -609,6 +609,49 @@ void main(){
     });
   }
 
+  /* ---------- en el puente de las sirenas cuelgan candados de colores de la baranda, y uno dorado dice «L ♥ Y».
+     Es un secreto: no se anuncia en Explorar. Van del lado de afuera de las cuerdas (el camino queda libre) y lejos de las casillas */
+  {
+    const PU = (TABLERO.PUENTES || []).find(p => p.n === 'odisea2'), LAT = 2.7 / 2 + .16, tramos = [];   // la baranda va a 1.51 del centro del camino (como en mundo.js)
+    if (PU) for (const e of Object.values(ctx.tab.E)) for (let k = 1; k < e.pts.length; k++) { const p = e.pts[k - 1], q = e.pts[k]; if (e.aire[k] && e.aire[k - 1] && Math.hypot((p.x + q.x) / 2 - PU.x, (p.z + q.z) / 2 - PU.z) < PU.r - .5) tramos.push([p, q, k]); }
+    if (tramos.length) {
+      let sem = 9157; const az = () => (sem = sem * 16807 % 2147483647) / 2147483647;
+      const [p0, q0] = tramos[0], L0 = Math.hypot(q0.x - p0.x, q0.z - p0.z), dx = (q0.x - p0.x) / L0, dz = (q0.z - p0.z) / L0, sitios = [];
+      // dónde pueden ir: en cada punto del camino y, donde no hay poste, también a medio tramo; en las dos cuerdas de los dos lados
+      for (const [p, q, k] of tramos) for (const t of k % 2 ? [0, .5] : [0]) for (const sd of [1, -1]) for (const [h, rc] of [[1.22, .05], [.72, .04]]) {
+        const x = p.x + (q.x - p.x) * t, z = p.z + (q.z - p.z) * t, ang = Math.atan2(q.x - p.x, q.z - p.z);
+        if (N.some(n => Math.hypot(n.x - x, n.z - z) < 1.3)) continue;
+        sitios.push({ x: x + Math.cos(ang) * sd * LAT, y: p.y + (q.y - p.y) * t + h, z: z - Math.sin(ang) * sd * LAT, ang, sd, h, rc, u: (x - PU.x) * dx + (z - PU.z) * dz });
+      }
+      // el dorado: arriba, del lado de afuera que mira al sur; los de colores se juntan en racimos a sus lados y unos pocos sueltos
+      const lado = sitios.filter(q => q.h > 1).sort((a, b) => a.u - b.u), sur = lado.filter(q => -Math.sin(q.ang) * q.sd > 0);
+      const oro = (sur.length ? sur : lado).reduce((m, q) => Math.abs(q.u + 2.2) < Math.abs(m.u + 2.2) ? q : m);
+      const cerca = q => q.sd === oro.sd && Math.abs(q.u - oro.u) < 2.4, otro = q => q.sd !== oro.sd && Math.abs(q.u - 2.6) < 1.6;
+      const pone = (o, q, gira, mece) => { o.position.set(q.x, q.y + q.rc, q.z); o.rotation.set(0, q.ang + gira, mece); o.traverse(m => { m.castShadow = false; }); ctx.est.add(o); };
+      // un candado: el arco pasa por encima de la cuerda y el cuerpo cuelga (el origen queda en lo alto de la cuerda)
+      const COL = ['#e8554e', '#2f7fd6', '#f6c937', '#3fae5a', '#e8558f', '#7a4fc9', '#f28a1e', '#5cc3ea', '#ffffff'], ARCO = '#cfd3d8';
+      const candado = c => G(at(K.torus(.065, .013, ARCO, PI), 0, -.052, 0), at(K.cyl(.013, .013, .05, ARCO), .065, -.077, 0), at(K.cyl(.013, .013, .05, ARCO), -.065, -.077, 0), at(caja(.15, .12, .055, c), 0, -.162, 0), at(rot(K.cyl(.012, .012, .058, '#3b3340'), PI / 2), 0, -.18, 0));
+      let n = 0; for (const q of sitios) { if (q === oro || (q.h === oro.h && q.sd === oro.sd && Math.abs(q.u - oro.u) < .3)) continue; if (az() < (cerca(q) ? .62 : otro(q) ? .5 : .06)) { pone(candado(COL[n++ % COL.length]), q, (az() - .5) * .7, (az() - .5) * .3); } }
+      // el dorado, más grande, con «L ♥ Y» grabado en las dos caras
+      const cv = document.createElement('canvas'); cv.width = 256; cv.height = 208; const x = cv.getContext('2d'), tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 8;
+      const pinta = () => {
+        const gr = x.createLinearGradient(0, 0, 256, 208); gr.addColorStop(0, '#ffe9a0'); gr.addColorStop(.45, '#f7c548'); gr.addColorStop(1, '#d99a26'); x.fillStyle = gr; x.fillRect(0, 0, 256, 208);
+        x.lineWidth = 6; x.strokeStyle = 'rgba(140,90,20,.55)'; x.strokeRect(9, 9, 238, 190); x.lineWidth = 2; x.strokeStyle = 'rgba(255,246,205,.85)'; x.strokeRect(16, 16, 224, 176);
+        x.font = '700 100px Fredoka, "Arial Rounded MT Bold", "Trebuchet MS", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+        for (const [l, cx] of [['L', 58], ['Y', 198]]) { x.fillStyle = 'rgba(255,248,215,.95)'; x.fillText(l, cx + 2, 112); x.fillStyle = '#7a4c10'; x.fillText(l, cx, 109); }
+        const cor = (cx, cy, k) => { x.beginPath(); x.moveTo(cx, cy + 30 * k); x.bezierCurveTo(cx - 46 * k, cy + 2 * k, cx - 36 * k, cy - 38 * k, cx, cy - 14 * k); x.bezierCurveTo(cx + 36 * k, cy - 38 * k, cx + 46 * k, cy + 2 * k, cx, cy + 30 * k); x.closePath(); };
+        cor(128, 110, 1); x.fillStyle = '#7a4c10'; x.fill(); cor(128, 108, .8); x.fillStyle = '#e23a4e'; x.fill();
+        x.fillStyle = 'rgba(255,255,255,.6)'; x.beginPath(); x.ellipse(117, 97, 7, 4, -.6, 0, PI * 2); x.fill();
+        tx.needsUpdate = true;
+      };
+      pinta(); if (document.fonts && document.fonts.load) document.fonts.load('700 60px Fredoka').then(pinta).catch(() => { });
+      const mCara = new T.MeshStandardMaterial({ map: tx, roughness: .32, metalness: .25, emissive: '#ffffff', emissiveMap: tx, emissiveIntensity: .16 }), cara = new T.PlaneGeometry(.2, .163);
+      const go = G(at(K.torus(.085, .016, ORO, PI, { gloss: 1 }), 0, -.068, 0), at(K.cyl(.016, .016, .06, ORO), .085, -.098, 0), at(K.cyl(.016, .016, .06, ORO), -.085, -.098, 0), at(K.box(.22, .18, .06, ORO, { gloss: 1 }), 0, -.218, 0));
+      for (const k of [1, -1]) { const c = new T.Mesh(cara, mCara); c.position.set(0, -.218, k * .0315); c.rotation.y = k > 0 ? 0 : PI; go.add(c); }
+      pone(go, oro, .55 * oro.sd, .05);   // de medio lado, para que la cara se lea desde afuera del puente
+    }
+  }
+
   /* ---------- puntos de cámara ---------- */
   ctx.lugar('odisea', { x: 76, z: 40, d: 60, az: .75, el: .5 });
   ctx.lugar('caballo', { x: CAB.x + 1, z: CAB.z + 2, d: 27, az: -.8, el: .3 });

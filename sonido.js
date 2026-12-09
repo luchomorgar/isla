@@ -1,6 +1,6 @@
 'use strict';
 /* Sonido de La Isla: efectos y música, todo hecho con el sintetizador del navegador (sin archivos de audio).
-     SON.e('moneda')            toca un efecto corto (la lista está en EFECTOS, más abajo).
+     SON.e('moneda')            toca un efecto corto (la lista está en EFECTOS, más abajo). SON.e('sale', { n: 6 }) le pasa datos a los que los usan.
      SON.musica(n)              pone una pista con fundido: 0 playa, 1 valle, 2 altura, 3 volcán, 4 minijuego o duelo, 5 final; -1 la apaga.
      SON.conf({ mudo, musica }) prende o apaga todo, o solo la música.
      SON.despierta()            arranca el audio (el navegador solo deja sonar después del primer clic o tecla).
@@ -518,16 +518,49 @@ const SON = (() => {
         voz(D, t + u, { w: W.metal, f: 330 * k, ff: [[.03, 600 * k], [.11, 270 * k]], v: .1, a: .008, s: 1, d: .09, r: .02 });
         soplo(D, t + u, { f: 1300 * k, q: 1.4, v: .3, a: .006, dc: .035 });
       }),
-      pop: t => { tin(t, 360, .022, .16, 'sine', { f2: 1100, tf: .035 }); aire(t, 3200, .006, .12); }
+      pop: t => { tin(t, 360, .022, .16, 'sine', { f2: 1100, tf: .035 }); aire(t, 3200, .006, .12); },
+      // --- etapa 5: el dado con suspenso y las reacciones de los muñecos (o = parámetros que manda quien lo toca) ---
+      rr: (t, o) => { const v = o.v ?? .5; INS.caja(D, 0, t, .05, .12 + .5 * v); if (v > .45) tin(t, 150 + 60 * v, .05, .05 * v, W.marimba); },   // un golpe del redoble (v sube mientras gira)
+      golpe: (t, o) => { const v = o.v ?? 1, f = 1 + (Math.random() - .5) * .25; tin(t, 880 * f, .03, .16 * v, W.xilo); tin(t, 330 * f, .06, .14 * v, W.marimba); aire(t, 2600, .01, .14 * v, { q: 1.2 }); },   // el dado de madera rebota
+      tumba: t => { tin(t, 290, .09, .2, W.marimba, { f2: 210, tf: .06 }); aire(t, 700, .03, .2, { tipo: 'lowpass' }); },
+      lanza: t => soplo(D, t, { f: 500, f2: 2600, tf: .24, q: 1.4, v: .3, a: .05, s: 1, d: .16, r: .06 }),
+      atrapa: t => tin(t, 520, .05, .1, W.marimba, { f2: 820, tf: .05 }),
+      sale: (t, o) => {                                 // sale el número: brillante; con 6, fanfarria; con 1, un «oh, no»
+        const n = o.n | 0;
+        if (n >= 6) { [[67, 0], [72, .09], [76, .18], [79, .27]].forEach(([m, u]) => { nt('metal', m, t + u, .2, .09); nt('campana', m + 12, t + u, .1); }); [72, 76, 79, 84].forEach(m => nt('corno', m, t + .38, .13, .6)); nt('metal', 84, t + .38, .22, .6); INS.platillo(D, 0, t + .38, 1, .55); INS.bombo(D, 0, t + .38, 1, .3); }
+        else if (n === 1) { son(t, hz(64), .2, .06, W.corno, { det: [-8, 8], a: .01, r: .04 }); son(t + .24, hz(63), .5, .06, W.corno, { f2: hz(56), tf: .5, det: [-9, 9], a: .01, r: .08 }); }
+        else { [79, 84].forEach((m, i) => nt('campana', m, t + i * .06, .26)); nt('marimba', 67, t, .2); nt('marimba', 72, t + .06, .18); aire(t, 5600, .03, .08, { q: .8 }); }
+      },
+      pisa: t => { tin(t, 210, .06, .14, W.marimba, { f2: 150, tf: .05 }); aire(t, 900, .02, .14, { tipo: 'lowpass' }); },   // cae en una casilla
+      turno: t => { soplo(D, t, { f: 700, f2: 3000, tf: .2, q: 1.2, v: .16, a: .06, s: 1, d: .12, r: .05 }); nt('campana', 84, t + .12, .2); nt('campana', 91, t + .2, .16); nt('marimba', 72, t + .12, .14); },
+      tin: (t, o) => { const k = o.k | 0; nt('campana', 86 + (k % 5) * 2, t, .13); },   // una moneda que llega
+      derrame: (t, o) => { const n = Math.min(14, o.n || 6); for (let i = 0; i < n; i++) { const u = t + i * (.05 + Math.random() * .05); nt('campana', 93 - i * 1.2 + Math.random() * 2, u, .09 + .05 * Math.random()); tin(u, 3000 + Math.random() * 1500, .015, .03, 'triangle'); } },
+      zas: t => { tin(t, 120, .09, .3, 'sine', { f2: 55, tf: .1 }); aire(t, 500, .05, .3, { tipo: 'lowpass', q: .7 }); },
+      boing: t => son(t, 230, .24, .06, 'sine', { f2: 700, tf: .2, a: .006, r: .04 }),
+      risita: t => [79, 81, 79, 81, 79, 76].forEach((m, i) => son(t + i * .085, hz(m), .045, .045, W.pulso, { f2: hz(m) * .93, tf: .05, a: .004, r: .012 })),
+      mareo: t => [0, .32].forEach(u => son(t + u, 1300, .3, .025, 'sine', { ff: [[.08, 1900], [.16, 1250], [.24, 1800], [.3, 1200]], a: .01, r: .03 })),
+      snif: t => { soplo(D, t, { tipo: 'lowpass', f: 1100, f2: 300, tf: .5, q: .8, v: .22, a: .08, s: 1, d: .4, r: .1 }); son(t + .05, hz(57), .45, .03, W.corno, { f2: hz(52), tf: .45, a: .05, r: .06 }); },
+      grr: t => voz(D, t, { w: W.metal, f: 120, ff: [[.1, 104], [.2, 126], [.3, 98], [.42, 110]], v: .05, a: .02, s: 1, d: .42, r: .06, det: [-14, 12] }),
+      confeti: t => { soplo(D, t, { tipo: 'highpass', f: 2500, q: .6, v: .3, a: .002, dc: .09 }); tin(t, 240, .05, .2, 'sine', { f2: 90, tf: .06 }); for (let i = 0; i < 6; i++) tin(t + .05 + Math.random() * .3, 2400 + Math.random() * 2600, .02, .035, 'triangle'); },
+      fanfarria: t => {                                 // compró una estrella: metales, campanas y platillo
+        [[67, 0, .12], [67, .14, .07], [72, .22, .12], [76, .36, .12], [79, .5, .3]].forEach(([m, u, l]) => { nt('metal', m, t + u, .24, l); nt('corno', m - 12, t + u, .12, l); });
+        [79, 84, 88, 91].forEach((m, i) => nt('campana', m, t + .82 + i * .06, .2)); [60, 64, 67, 72].forEach(m => nt('corno', m, t + .82, .12, .7)); INS.platillo(D, 0, t + .82, 1, .5); INS.bombo(D, 0, t + .82, 1, .3);
+      },
+      brilla: t => [91, 95, 98, 103].forEach((m, i) => nt('campana', m, t + i * .045, .09)),
+      chapuzon: t => { soplo(D, t, { f: 900, f2: 300, tf: .4, q: .5, v: .3, a: .01, s: 1, d: .3, r: .2 }); for (let i = 0; i < 5; i++) tin(t + .05 + i * .07, 600 + Math.random() * 700, .03, .05, 'sine', { f2: 1400, tf: .03 }); },
+      quema: t => { soplo(D, t, { tipo: 'highpass', f: 4000, q: .5, v: .16, a: .04, s: 1, d: .7, r: .2 }); for (let i = 0; i < 4; i++) tin(t + i * .16, 700 + i * 90, .05, .06, W.pulso, { f2: 1300, tf: .05 }); },
+      timbre: t => [0, .26].forEach(u => { for (let i = 0; i < 4; i++) tin(t + u + i * .045, i % 2 ? 1320 : 1760, .03, .045, 'sine'); }),
+      susto: t => { son(t, 600, .25, .05, W.pulso, { f2: 1500, tf: .12, a: .004, r: .05 }); tin(t, 160, .1, .14, 'sine', { f2: 70, tf: .12 }); }
     };
-    const SALA = ['estrella', 'puerta', 'zona', 'gana', 'duelo', 'evento', 'aterriza', 'tunel', 'nivel', 'premio', 'recta', 'ladra'];   // los que llevan un poco de sala
+    const SALA = ['estrella', 'puerta', 'zona', 'gana', 'duelo', 'evento', 'aterriza', 'tunel', 'nivel', 'premio', 'recta', 'ladra', 'sale', 'fanfarria', 'turno', 'brilla'];   // los que llevan un poco de sala
     // el volumen de cada efecto, ajustado midiendo la salida: los avisos pequeños suaves, los festejos arriba, y todos por encima de la música
-    const NIVEL = { paso: .87, toc: 1.03, tic: 1.09, dado: .44, moneda: .54, monedas: .32, malo: .9, trampa: .76, estrella: .44, puerta: .45, zona: .37, carta: .6, compra: .6, objeto: .5, viaje: .52, cae: .9, ola: .46, risa: .96, gana: .41, duelo: .64, evento: .67, avion: .48, aterriza: .6, tunel: .39, resbala: .4, cambio: .61, nivel: .44, recta: .33, premio: .46, trading: .69, ladra: .51, pop: .83 };
+    const NIVEL = { paso: .87, toc: 1.03, tic: 1.09, dado: .44, moneda: .54, monedas: .32, malo: .9, trampa: .76, estrella: .44, puerta: .45, zona: .37, carta: .6, compra: .6, objeto: .5, viaje: .52, cae: .9, ola: .46, risa: .96, gana: .41, duelo: .64, evento: .67, avion: .48, aterriza: .6, tunel: .39, resbala: .4, cambio: .61, nivel: .44, recta: .33, premio: .46, trading: .69, ladra: .51, pop: .83,
+      rr: .55, golpe: .8, tumba: .85, lanza: .5, atrapa: .7, sale: .5, pisa: .7, turno: .45, tin: .42, derrame: .5, zas: .8, boing: .6, risita: .8, mareo: .55, snif: .6, grr: .7, confeti: .55, fanfarria: .42, brilla: .4, chapuzon: .55, quema: .5, timbre: .5, susto: .6 };
     const CANAL = {};                                   // cada efecto tiene su canal (se crea la primera vez que suena)
-    function e(k, t0, niv) {
+    function e(k, t0, niv, o) {
       if (!E[k]) return;
       if (!CANAL[k]) { CANAL[k] = G(niv || NIVEL[k] || 1); CANAL[k].connect(SALA.includes(k) ? fxm : fx); }
-      D = CANAL[k]; E[k](ac.currentTime + (t0 || 0) + .004);
+      D = CANAL[k]; E[k](ac.currentTime + (t0 || 0) + .004, o || NADA);
     }
 
     return { ac, sal, mus, fin: tope, vuelta, e, arma, suelta, pasoDe, efectos: Object.keys(E), get vivos() { return vivos; } };
@@ -542,7 +575,7 @@ const SON = (() => {
     } catch (e) { M = null; }
     return M && M.ac;
   }
-  function e(k) { if (mudo || !ctx()) return; try { M.e(k); } catch (er) { console.error('SON.e ' + k, er); } }
+  function e(k, o) { if (mudo || !ctx()) return; try { M.e(k, 0, 0, o); } catch (er) { console.error('SON.e ' + k, er); } }   // o: parámetros para los efectos que los usan (el dado, las monedas)
 
   // El planificador: cada décima de segundo programa las notas que vienen (algo más de medio segundo por delante; más si la pestaña está oculta,
   // porque ahí el navegador solo deja pasar un aviso por segundo). Si se atrasa (un tirón, la pestaña dormida), esos pasos se saltan: nunca se amontonan

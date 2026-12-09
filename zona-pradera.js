@@ -1,6 +1,6 @@
 'use strict';
-/* La pradera del este: la granja, los sembradíos de colores, el molino de viento, el molino de agua,
-   los animales, el globo y el arcoíris de la cascada. Y, entre la granja y la playa, QUERÉTARO: los arcos
+/* La pradera del este: COROICO (la cabañita de los Yungas con su piscina infinita y los cerros verdes con nubes), el molino de viento,
+   el molino de agua, el globo y el arcoíris de la cascada. Y, entre la cascada y la playa, QUERÉTARO: los arcos
    del acueducto, la plaza con su quiosco, el templo, las casonas y el Día de Muertos (casillas de tab.QR). */
 MUNDO.zona('pradera', ctx => {
   const { T, K, P, C, M, at, pon, siembra, tapiz, alto, anim, rnd, rr, pick, PI, vivo, raiz, mix } = ctx, G = P.G, ter = ctx.ter, est = ctx.est;
@@ -27,21 +27,16 @@ MUNDO.zona('pradera', ctx => {
   const dPoza = (x, z) => Math.hypot((x - ter.POZA.x) / (ter.POZA.rx + 1.2), (z - ter.POZA.z) / (ter.POZA.rz + 1.2));
   const seco = (x, z, m = 3.4) => dRio(x, z) > m && dPoza(x, z) > 1;
 
-  /* ---------- telas pegadas al suelo: parcelas y senderos en una sola malla ---------- */
+  /* ---------- telas pegadas al suelo: los senderos en una sola malla ---------- */
   const tela = { pos: [], col: [], idx: [] };
-  function parcela(cx, cz, w, d, ang, c1, c2) {
-    const nx = Math.max(2, Math.round(w / .8) + 1), nz = Math.max(2, Math.round(d / .8) + 1), base = tela.pos.length / 3, ca = Math.cos(ang), sa = Math.sin(ang), k1 = new T.Color(c1), k2 = new T.Color(c2 || c1);
-    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const u = -w / 2 + w * i / (nx - 1), v = -d / 2 + d * j / (nz - 1), x = cx + u * ca + v * sa, z = cz - u * sa + v * ca, c = j % 2 ? k2 : k1; tela.pos.push(x, alto(x, z) + .1, z); tela.col.push(c.r, c.g, c.b); }
-    for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = base + j * nx + i, q = a + 1, c = a + nx, e = c + 1; tela.idx.push(a, c, q, q, c, e); }
-    for (let i = 0; i <= 6; i++) for (let j = 0; j <= 4; j++) { const u = -w / 2 + w * i / 6, v = -d / 2 + d * j / 4; ctx.ocupa(cx + u * ca + v * sa, cz - u * sa + v * ca, 1.3); }
-  }
   function senda(ctrl, w = 1.7, color = '#ead7a8') {
     const cv = new T.CatmullRomCurve3(ctrl.map(p => new T.Vector3(p[0], 0, p[1])), false, 'centripetal'), n = Math.max(2, Math.round(cv.getLength() / .8)), res = cv.getSpacedPoints(n), base = tela.pos.length / 3, c = new T.Color(color);
     res.forEach((p, i) => { const a = res[Math.max(0, i - 1)], q = res[Math.min(n, i + 1)], L = Math.hypot(q.x - a.x, q.z - a.z) || 1, nx = (q.z - a.z) / L, nz = -(q.x - a.x) / L; for (const s of [-1, 0, 1]) { const x = p.x + nx * s * w / 2, z = p.z + nz * s * w / 2; tela.pos.push(x, alto(x, z) + .07, z); tela.col.push(c.r, c.g, c.b); } if (i % 2 === 0) ctx.ocupa(p.x, p.z, 1.2); });
     for (let i = 0; i < n; i++) for (let s = 0; s < 2; s++) { const a = base + i * 3 + s, q = a + 1, k = a + 3, e = k + 1; tela.idx.push(a, k, q, q, k, e); }
   }
   // muchas copias de una pieza chica, todas cosidas en UNA sola malla de colores: lista de { x, z, y, ry, rx, s, sy, c }
-  const o3 = new T.Object3D(), cl = new T.Color(), huerta = { pos: [], nor: [], col: [] }, n3 = new T.Matrix3(), v3 = new T.Vector3();
+  const o3 = new T.Object3D(), cl = new T.Color(), huerta = { pos: [], nor: [], col: [], mat: K.mat('#ffffff').clone() }, n3 = new T.Matrix3(), v3 = new T.Vector3();
+  huerta.mat.vertexColors = true;
   function plantas(geo, lista) {
     const g = geo.index ? geo.toNonIndexed() : geo, p0 = g.attributes.position, n0 = g.attributes.normal, c0 = g.attributes.color;
     lista.forEach(p => {
@@ -49,115 +44,26 @@ MUNDO.zona('pradera', ctx => {
       for (let i = 0; i < p0.count; i++) { v3.fromBufferAttribute(p0, i).applyMatrix4(o3.matrix); huerta.pos.push(v3.x, v3.y, v3.z); v3.fromBufferAttribute(n0, i).applyMatrix3(n3).normalize(); huerta.nor.push(v3.x, v3.y, v3.z); if (c0) huerta.col.push(c0.getX(i) * cl.r, c0.getY(i) * cl.g, c0.getZ(i) * cl.b); else huerta.col.push(cl.r, cl.g, cl.b); }
     });
   }
-  function hileras(cx, cz, w, d, ang, sep, paso, f) { const ca = Math.cos(ang), sa = Math.sin(ang), nf = Math.max(1, Math.floor(d / sep)), nc = Math.max(1, Math.floor(w / paso)); for (let j = 0; j < nf; j++) for (let i = 0; i < nc; i++) { const u = -w / 2 + (i + .5) * w / nc, v = -d / 2 + (j + .5) * d / nf; f(cx + u * ca + v * sa, cz - u * sa + v * ca, j, i); } }
-  function valla(pts, c = '#ffffff', cerrada) {
-    const L = cerrada ? pts.concat([pts[0]]) : pts;
-    for (let i = 1; i < L.length; i++) {
-      const a = L[i - 1], q = L[i], d = Math.hypot(q[0] - a[0], q[1] - a[1]), n = Math.max(1, Math.round(d / 2.3));
-      for (let k = 0; k < n; k++) {
-        const x0 = a[0] + (q[0] - a[0]) * k / n, z0 = a[1] + (q[1] - a[1]) * k / n, x1 = a[0] + (q[0] - a[0]) * (k + 1) / n, z1 = a[1] + (q[1] - a[1]) * (k + 1) / n, y0 = alto(x0, z0), y1 = alto(x1, z1);
-        est.add(at(caja(.2, 1.05, .2, c), x0, y0 + .5, z0)); ctx.ocupa(x0, z0, .5);
-        for (const h of [.45, .85]) est.add(P.barra([x0, y0 + h, z0], [x1, y1 + h, z1], .06, c, { noShadow: 0 }));
-        if (!cerrada && i === L.length - 1 && k === n - 1) est.add(at(caja(.2, 1.05, .2, c), x1, y1 + .5, z1));
-      }
-    }
-  }
 
   /* ---------- árboles y piezas de campo ---------- */
   const arbolito = (s = 1, c1 = '#5fb95a', c2 = '#84d06a') => { const g = G(at(K.cyl(.24, .34, 1.7, C.trunk), 0, .85, 0), at(B(1.5, 1.35, 1.5, c1), 0, 2.7, 0), at(B(1.05, .95, 1.05, c2), .85, 3.4, .35), at(B(.95, .85, .95, c2), -.8, 3.2, -.4), at(B(.8, .7, .8, c1), .1, 4.0, -.2)); g.scale.setScalar(s); g.rotation.y = rr(0, 6.28); return g; };
   const alamo = (h = 7) => G(at(K.cyl(.16, .22, 1.2, C.trunk), 0, .6, 0), at(B(.78, h / 2, .78, '#58b062'), 0, .9 + h / 2, 0), at(B(.52, h / 3, .52, '#7bcb74'), .12, .9 + h * .68, .08));
   const mata = (r = .7, c = '#6fc15a') => G(at(B(r * 1.2, r * .7, r, c), 0, r * .4, 0), at(B(r * .7, r * .5, r * .7, mix(c, '#ffffff', .14)), r * .7, r * .45, r * .25));
   const penya = (r = 1, c = '#cfc6b8') => { const g = G(at(B(r * 1.25, r * .8, r, c), 0, r * .25, 0)); if (r > .6) g.add(at(B(r * .62, r * .5, r * .6, mix(c, '#000000', .07)), r * .9, r * .1, r * .35)); g.rotation.y = rr(0, 6.28); return g; };
-  const paca = () => { const g = G(at(rot(K.cyl(.8, .8, 1.15, '#e8c96a'), 0, 0, PI / 2), 0, .8, 0), at(rot(K.cyl(.5, .5, 1.19, '#d2ab45'), 0, 0, PI / 2), 0, .8, 0), at(rot(K.cyl(.2, .2, 1.22, '#e8c96a'), 0, 0, PI / 2), 0, .8, 0)); g.rotation.y = rr(0, 6.28); return g; };
   const techoDosAguas = (w, h, d, c, c2) => { const g = G(M(tri([[-w / 2, 0], [w / 2, 0], [0, h]], d), c2)), L = Math.hypot(w / 2, h) + .25, a = Math.atan2(h, w / 2); for (const s of [1, -1]) g.add(at(rot(caja(L, .16, d + .5, c), 0, 0, -s * a), s * (w / 4 + .06), h / 2 + .1, 0)); return g; };
 
-  /* ---------- la granja ---------- */
-  {
-    // granero rojo de techo quebrado; mira hacia +z
-    const g = new T.Group(), tej = '#6b5a66';
-    g.add(at(caja(6.4, 3.4, 5.0, ROJO), 0, 1.7, 0), at(caja(6.7, .3, 5.3, PIEDRA), 0, .15, 0), at(M(tri([[-3.2, 0], [3.2, 0], [2.25, 1.4], [0, 2.4], [-2.25, 1.4]], 5.0), ROJO), 0, 3.4, 0));
-    for (const s of [1, -1]) g.add(at(rot(caja(1.95, .18, 5.6, tej), 0, 0, -s * .95), s * 2.86, 4.14, 0), at(rot(caja(2.75, .18, 5.6, tej), 0, 0, -s * .41), s * 1.2, 5.38, 0), at(caja(.24, 3.4, .24, BL), s * 3.14, 1.7, 2.44), at(caja(.24, 3.4, .24, BL), s * 3.14, 1.7, -2.44));
-    g.add(at(caja(6.5, .2, .16, BL), 0, 3.4, 2.5), at(caja(2.9, 2.7, .12, BL), 0, 1.35, 2.52), at(caja(1.0, 1.0, .14, BL), 0, 4.45, 2.52), at(caja(.7, .7, .16, OSC), 0, 4.45, 2.54), at(b(.2, ORO), 0, 6.0, 2.3));
-    for (const s of [1, -1]) { g.add(at(caja(1.2, 2.3, .06, ROJO), s * .68, 1.3, 2.58)); for (const r of [.5, -.5]) g.add(at(rot(caja(.13, 2.5, .1, BL), 0, 0, r), s * .68, 1.3, 2.62)); }
-    pon(g, 4.6, 10.6, 4.3, { ry: PI / 2 });
-    // silo
-    const si = G(at(K.cyl(1.5, 1.5, 6.4, '#e9edf0'), 0, 3.2, 0), at(B(1.5, 1.05, 1.5, ROJO), 0, 6.4, 0), at(b(.2, ORO), 0, 7.5, 0)); for (const y of [1.4, 3.2, 5.0]) si.add(at(K.cyl(1.54, 1.54, .16, '#b9c4cf'), 0, y, 0)); si.add(at(caja(.5, 5.6, .1, '#8a93a3'), 0, 3.0, 1.52));
-    pon(si, 1.3, 6.4, 1.8);
-    // casita
-    const ca = P.casa({ w: 4.8, d: 4.2, muro: '#fff7ea', techo: '#e2674a' }); ca.add(at(caja(.7, 1.6, .7, '#c9652f'), 1.3, 3.6, -.8), at(caja(.86, .2, .86, BL), 1.3, 4.45, -.8), at(caja(2.2, .12, 1.3, MAD), 0, .16, 2.7), at(K.cyl(.09, .09, 2.2, BL), .95, 1.2, 3.2), at(K.cyl(.09, .09, 2.2, BL), -.95, 1.2, 3.2), at(rot(caja(2.4, .1, 1.4, '#e2674a'), .25), 0, 2.35, 2.75));
-    pon(ca, 3.4, 2.4, 3.2, { ry: PI / 2 });
-    // pozo, tractor, carreta, colmenas, tendedero
-    const pz = G(at(K.cyl(.95, 1.0, .85, PIEDRA), 0, .42, 0), at(K.cyl(.75, .75, .1, '#3db3ec'), 0, .8, 0), at(caja(.14, 1.7, .14, MAD2), .85, 1.5, 0), at(caja(.14, 1.7, .14, MAD2), -.85, 1.5, 0), at(techoDosAguas(2.4, .8, 1.5, '#e2674a', MAD), 0, 2.3, 0), at(K.cyl(.2, .16, .3, MAD2), .2, 1.2, 0));
-    pon(pz, 9.4, 5.6, 1.2, { ry: .4 });
-    const tr = new T.Group();
-    tr.add(at(K.box(1.2, .9, 2.3, ROJO, { r: .25 }), 0, 1.15, .35), at(K.box(1.26, 1.2, 1.15, ROJO, { r: .2 }), 0, 2.0, -.5), at(caja(1.3, .62, .95, '#3c4a5c'), 0, 2.15, -.5), at(caja(1.02, .62, 1.2, '#3c4a5c'), 0, 2.15, -.5), at(caja(1.45, .12, 1.3, BL), 0, 2.67, -.5), at(caja(1.0, .6, .08, BL), 0, 1.15, 1.52), at(K.cyl(.07, .07, 1.0, OSC), .38, 2.0, 1.0), at(b(.13, '#fff3b0'), .42, 1.45, 1.5), at(b(.13, '#fff3b0'), -.42, 1.45, 1.5));
-    for (const s of [1, -1]) tr.add(at(rot(K.cyl(.88, .88, .46, '#2a2a30'), 0, 0, PI / 2), s * .86, .88, -.6), at(rot(K.cyl(.4, .4, .5, ORO), 0, 0, PI / 2), s * .88, .88, -.6), at(rot(K.cyl(.52, .52, .36, '#2a2a30'), 0, 0, PI / 2), s * .78, .52, 1.2), at(rot(K.cyl(.24, .24, .4, ORO), 0, 0, PI / 2), s * .8, .52, 1.2));
-    pon(tr, 9.8, 12.4, 1.7, { ry: 2.3 });
-    const cr = G(at(caja(1.6, .16, 2.4, MAD), 0, .85, 0), at(B(.8, .7, 1.15, '#e8c96a'), 0, 1.35, 0), at(rot(caja(.1, .1, 1.6, MAD2), -.25), .5, .65, 1.9), at(rot(caja(.1, .1, 1.6, MAD2), -.25), -.5, .65, 1.9)); for (const s of [1, -1]) cr.add(at(rot(K.cyl(.6, .6, .14, MAD2), 0, 0, PI / 2), s * .9, .6, -.2), at(caja(.1, .5, 2.4, MAD2), s * .78, 1.15, 0));
-    pon(cr, 8.6, 9.0, 1.5, { ry: -.5 });
-    for (const [x, z, c] of [[-.2, 12.3, '#ffd43b'], [1.0, 12.9, BL], [-.5, 13.5, '#7fc8e8']]) pon(G(at(caja(.7, .55, .7, c), 0, .55, 0), at(caja(.82, .12, .82, MAD2), 0, .88, 0), at(caja(.5, .3, .5, MAD2), 0, .15, 0)), x, z, .6);
-    const te = G(at(K.cyl(.08, .1, 2.0, BL), -1.6, 1.0, 0), at(K.cyl(.08, .1, 2.0, BL), 1.6, 1.0, 0), P.barra([-1.6, 1.9, 0], [1.6, 1.9, 0], .03, BL, { noShadow: 0 })); ['#e8554e', '#ffd43b', '#2f7fd6', BL, '#ff8fb1'].forEach((c, i) => te.add(at(caja(.5, .6 + (i % 2) * .15, .04, c), -1.15 + i * .58, 1.56 - (i % 2) * .07, 0)));
-    pon(te, 7.6, .4, 1.2, { ry: .2 });
-    for (const [x, z, s] of [[12.6, 11.2, .95], [-3.4, 12.6, 1.0]]) if (seco(x, z)) pon(arbolito(s), x, z, 1.4);
-    valla([[10.6, 13.4], [10.6, 10.8]]);
-    for (const [x, z] of [[-2.3, 9.9], [-.9, 9.2], [-1.7, 8.0]]) pon(paca(), x, z, .8);
-  }
+  /* ---------- Coroico se arma más abajo (después de los molinos); aquí se aparta el lugar de su terraza ---------- */
+  const Y0 = 3.55, yT = z => Y0 + 3.2 - (z - 1.95) / 6.3 * .65, CHIM = [25.85, Y0 + 3.2 - (5.5 - 1.95) / 6.3 * .65 + 1.3, 5.5];   // piso de la terraza, alto del techo (baja al sur) y boca de la chimenea
+  for (let i = 0; i < 10; i++) for (let j = 0; j < 6; j++) ctx.ocupa(26.25 + i * 1.55, -.25 + j * 1.5, .78);
 
   /* ---------- senderos de tierra ---------- */
   const pu1 = enRio(17, 6.3), pu2 = enRio(34, 23.7), cruce = (p, d) => [p.x + p.tz * d, p.z - p.tx * d];   // d > 0: orilla este
-  senda([[8.6, 12.4], [8.5, 13.6], [8.4, 14.8], [8.5, 16.5]]);
+  senda([[8.5, 16.5], [8.4, 14.8], [8.5, 12.4], [8.9, 9.6], [10.6, 8.6], cruce(pu1, -4.6)]);
   senda([[27.7, 28.3], [29.6, 27.9], cruce(pu2, -4.6)]);
-  senda([[7.6, 8.4], [10.6, 8.6], cruce(pu1, -4.6)]);
   senda([cruce(pu1, 4.6), [24.5, 7.4], [30.2, 9.6], [37, 11.2], [43.2, 10.6]]);
   senda([cruce(pu2, 4.6), [42, 20.4], [48.2, 19.8], [48.8, 14.5], [46.6, 11.6]]);
   senda([[46.8, 9.2], [53, 11.4], [60.2, 13]]);
-
-  /* ---------- sembradíos ---------- */
-  {
-    const bola5 = new T.SphereGeometry(1, 7, 5), bola4 = new T.SphereGeometry(1, 6, 4), octa = new T.OctahedronGeometry(1, 0), L = { trigo: [], tulipan: [], calabaza: [], hoja: [], lavanda: [], girasol: [] };
-    // A: trigo (junto al molino de viento, desde que Querétaro ocupa su sitio)
-    parcela(52.2, 16.7, 4.2, 5.8, 0, '#e9cf8a', '#dfc078');
-    hileras(52.2, 16.7, 3.9, 5.5, 0, .42, .4, (x, z) => { x += rr(-.1, .1); z += rr(-.1, .1); L.trigo.push({ x, z, y: alto(x, z) + .06, s: rr(.85, 1.2), sy: rr(.85, 1.3), ry: rr(0, 6), rx: rr(-.16, .16), c: pick(['#f2c84b', '#e9b93a', '#f7d766', '#eec04a']) }); });
-    // D: tulipanes en franjas (junto a los girasoles)
-    parcela(22.6, .8, 6.6, 3.6, 0, '#7fb85a', '#72aa50');
-    hileras(22.6, .8, 6.3, 3.4, 0, .62, .5, (x, z, j) => L.tulipan.push({ x, z, y: alto(x, z) + .36, s: rr(.85, 1.15), ry: rr(0, 6), c: ['#e8554e', '#ffd23e', '#ff8fb1', '#ffffff', '#a66bf0', '#ff7a2e', '#e8554e', '#ffd23e'][j % 8] }));
-    // E: calabazas
-    parcela(42, 16.7, 9, 5.5, .06, '#8f6f4c', '#82633f');
-    hileras(42, 16.7, 8.4, 5.0, .06, 1.25, 1.3, (x, z) => { x += rr(-.2, .2); z += rr(-.2, .2); L.calabaza.push({ x, z, y: alto(x, z) + .3, s: rr(.75, 1.25), ry: rr(0, 6), c: pick(['#ff8a1e', '#ff9f2e', '#f27b1c']) }); for (let k = 0; k < 2; k++) L.hoja.push({ x: x + rr(-.5, .5), z: z + rr(-.5, .5), y: alto(x, z) + .18, s: rr(.8, 1.2), ry: rr(0, 6), c: pick(['#5fae4f', '#6fc15a']) }); });
-    // F: lavanda
-    parcela(43.2, 23.2, 7.6, 4.4, .06, '#a08a6a', '#94805f');
-    hileras(43.2, 23.2, 7.2, 4.2, .06, .88, .6, (x, z) => L.lavanda.push({ x, z, y: alto(x, z) + .3, s: rr(.9, 1.15), sy: rr(.9, 1.25), ry: rr(0, 6), c: pick(['#a66bf0', '#8f5fe0', '#b98af5']) }));
-    // G: girasoles (miran al sur)
-    parcela(20, -4.6, 8.6, 4.8, 0, '#a8845a', '#9a774f');
-    hileras(20, -4.6, 8.2, 4.6, 0, 1.15, 1.0, (x, z) => L.girasol.push({ x, z, s: rr(.9, 1.2), ry: rr(-.3, .3) }));
-    // H: rastrojo con pacas
-    parcela(28.6, -4.6, 6.4, 4.8, 0, '#ecd98f', '#e2cc7c');
-    for (const [x, z] of [[26.8, -5.6], [29.2, -3.4], [30.6, -6.0], [27.6, -3.0]]) est.add(at(paca(), x, alto(x, z), z));
-    const tr = new T.ConeGeometry(.2, .95, 4); tr.translate(0, .47, 0); plantas(tr, L.trigo);
-    const tu = octa.clone(); tu.scale(.2, .3, .2); plantas(tu, L.tulipan);
-    const cb = bola5.clone(); cb.scale(.42, .3, .42); plantas(cb, L.calabaza);
-    const ho = octa.clone(); ho.scale(.32, .06, .22); plantas(ho, L.hoja);
-    const la = bola4.clone(); la.scale(.44, .4, .4); plantas(la, L.lavanda);
-    const gi = uno(G(at(M(new T.CylinderGeometry(.05, .07, 1.5, 5, 1, true), '#5fae4f'), 0, .75, 0), at(rot(M(new T.CylinderGeometry(.42, .42, .08, 10), '#ffd23e'), 1.1), 0, 1.55, .08), at(rot(M(new T.CylinderGeometry(.22, .22, .12, 8), '#7a4f2e'), 1.1), 0, 1.57, .12), at(B3(.26, .05, .14, '#5fae4f'), .2, .8, 0)));
-    plantas(gi.geometry, L.girasol); huerta.mat = gi.material;
-    // espantapájaros
-    const es = G(at(caja(.12, 2.2, .12, MAD2), 0, 1.1, 0), at(caja(1.8, .12, .12, MAD2), 0, 1.7, 0), at(K.box(.8, .8, .45, '#e8554e', { r: .3 }), 0, 1.5, 0), at(b(.34, '#f1dca7'), 0, 2.3, 0), at(K.cone(.5, .5, '#d9b24f'), 0, 2.72, 0), at(K.cyl(.62, .62, .06, '#d9b24f'), 0, 2.5, 0), at(b(.06, OSC), .12, 2.34, .3), at(b(.06, OSC), -.12, 2.34, .3), at(B(.16, .14, .26, OSC), .8, 1.9, 0), at(caja(.3, .5, .1, '#2f7fd6'), .2, .85, .05), at(caja(.3, .5, .1, '#2f7fd6'), -.2, .85, .05));
-    est.add(at(rot(es, 0, .4), 52.4, alto(52.4, 16.4), 16.4));
-    valla([[49.9, 13.5], [54.5, 13.5]], MAD); valla([[37.2, 13.6], [46.8, 13.9]], MAD); valla([[24.8, -1.8], [15.6, -1.8]], MAD);
-  }
-
-  /* ---------- el huerto ---------- */
-  {
-    const frutas = [];
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
-      const x = 33.6 + i * 2.6 + (j % 2) * .3, z = -5.2 + j * 2.4; if (!seco(x, z)) continue;
-      const c = pick(['#e8554e', '#ff9f2e', '#ffd23e']); pon(G(at(K.cyl(.16, .22, 1.2, C.trunk), 0, .6, 0), at(B(1.05, .95, 1.05, '#58b062'), 0, 1.95, 0), at(B(.7, .6, .7, '#7bcb74'), .35, 2.5, .2)), x, z, 1.0);
-      for (let k = 0; k < 5; k++) { const a = rr(0, 6.28), h = rr(-.4, .5), r = Math.sqrt(Math.max(.1, 1 - h * h)); frutas.push({ x: x + Math.cos(a) * r * 1.05, z: z + Math.sin(a) * r * 1.05, y: alto(x, z) + 1.95 + h * .9, s: 1, c }); }
-    }
-    plantas(new T.SphereGeometry(.14, 6, 4), frutas);
-    valla([[32.2, -6.6], [42.6, -6.6], [42.6, -.5], [32.2, -.5]], '#ffffff', true);
-    for (const [x, z] of [[31, -2.2], [43.8, -3]]) pon(G(at(caja(.6, .5, .6, MAD), 0, .25, 0), at(b(.16, '#e8554e'), .1, .58, .1), at(b(.16, '#ffd23e'), -.12, .58, -.05), at(b(.16, '#e8554e'), .05, .6, -.15)), x, z, .6);
-  }
+  senda([[37.82, 9.5], [37.6, 10.9]], 1.3);
 
   /* ---------- el molino de viento ---------- */
   {
@@ -195,33 +101,296 @@ MUNDO.zona('pradera', ctx => {
     for (const pu of [pu1, pu2]) { const a = cruce(pu, -3.8), c = cruce(pu, 3.8), y = Math.max(pu.y + .9, (alto(a[0], a[1]) + alto(c[0], c[1])) / 2 - .1), q = puentecito(); q.position.set(pu.x, y, pu.z); q.rotation.y = Math.atan2(pu.tx, pu.tz) + PI / 2; est.add(q); ctx.ocupa(a[0], a[1], 1.6); ctx.ocupa(c[0], c[1], 1.6); }
   }
 
-  /* ---------- animales: cuerpos quietos y cabezas que pastan (dos mallas por especie) ---------- */
-  function rebano(cuerpo, cabeza, piv, lista, mover) {
-    if (!lista.length) return; const fh = uno(cabeza), n = lista.length, ih = new T.InstancedMesh(fh.geometry, fh.material, n), mh = new T.Matrix4(), mb = [];
-    lista.forEach((a, i) => { const y = alto(a.x, a.z), c = cuerpo(a.c || '#ffffff'); c.position.set(a.x, y, a.z); c.rotation.y = a.ry; c.scale.setScalar(a.s || 1); est.add(c); o3.position.set(a.x, y, a.z); o3.rotation.set(0, a.ry, 0); o3.scale.setScalar(a.s || 1); o3.updateMatrix(); mb.push(o3.matrix.clone()); ih.setColorAt(i, cl.set(a.c || '#ffffff')); ctx.ocupa(a.x, a.z, 1); });
-    const pone = t => { lista.forEach((a, i) => { const r = mover(t, i); o3.position.set(piv[0], piv[1], piv[2]); o3.rotation.set(r[0], r[1], 0); o3.scale.setScalar(1); o3.updateMatrix(); mh.multiplyMatrices(mb[i], o3.matrix); ih.setMatrixAt(i, mh); }); ih.instanceMatrix.needsUpdate = true; };
-    pone(0); ih.castShadow = false; ih.receiveShadow = true; ih.computeBoundingSphere(); raiz.add(ih); anim(pone);
-  }
-  const reparte = (n, caja4, r, ok) => { const L = []; for (let i = 0; i < n * 60 && L.length < n; i++) { const x = rr(caja4[0], caja4[1]), z = rr(caja4[2], caja4[3]); if (!seco(x, z) || !ctx.libre(x, z, r) || (ok && !ok(x, z)) || L.some(q => Math.hypot(q.x - x, q.z - z) < r * 2.2)) continue; L.push({ x, z, ry: rr(0, 6.28), s: rr(.9, 1.12) }); } return L; };
-  const pasta = (vel, fase) => (t, i) => { const g = .5 + .5 * Math.sin(t * vel + i * fase), abajo = ss(.35, .65, g); return [.08 + .8 * abajo + .05 * Math.sin(t * 7 + i) * abajo, .3 * Math.sin(t * .31 + i * 1.3) * (1 - abajo)]; };
+  /* ---------- COROICO: la cabañita de los Yungas, con su terraza de techo de calamina, la piscina infinita y los cerros verdes con nubes ----------
+     (donde antes estaba la granja). Mira al norte: detrás de la piscina se levantan los cerros, al pie de La Altura, como los Yungas bajan de La Paz. */
   {
-    // ovejas en la ladera
-    const cu = () => { const q = G(at(B(.55, .5, .72, '#ffffff'), 0, .78, 0), at(b(.36, '#f6f1e6'), .2, 1.05, -.25), at(b(.34, '#f6f1e6'), -.22, 1.02, .2), at(b(.3, '#ffffff'), 0, .98, -.55), at(b(.14, '#ffffff'), 0, .85, -.82)); for (const sx of [1, -1]) for (const sz of [.4, -.4]) q.add(at(caja(.13, .46, .13, OSC), sx * .28, .23, sz)); return q; };
-    const ca = G(at(B(.25, .28, .32, OSC), 0, .03, .2), at(b(.2, '#ffffff'), 0, .28, .04)); for (const s of [1, -1]) ca.add(at(B(.16, .07, .09, OSC), s * .3, .1, .12), at(caja(.07, .07, .05, '#ffffff'), s * .13, .12, .5));
-    valla([[48.9, .7], [58.6, .6], [58.2, 6.8], [49.3, 7.8]], '#ffffff', true);
-    pon(G(at(caja(2.2, .5, .7, MAD2), 0, .35, 0), at(caja(2.0, .1, .5, '#3db3ec'), 0, .58, 0)), 53.2, 6.7, .4, { ry: .1 });
-    rebano(cu, ca, [0, .92, .6], reparte(8, [50, 57.5, 1.6, 5.7], .82), pasta(.45, 2.1));
-    // vacas en su potrero
-    const vc = () => { const q = G(at(K.box(1.0, .95, 1.7, '#ffffff', { r: .3 }), 0, 1.08, 0), at(B(.36, .3, .5, '#2f2a33'), .36, 1.36, .3), at(B(.34, .3, .44, '#2f2a33'), -.4, 1.1, -.4), at(B(.3, .2, .36, '#2f2a33'), .1, 1.5, -.5), at(B(.26, .18, .3, '#ffb3c1'), 0, .56, -.35), at(caja(.07, .7, .07, '#ffffff'), 0, 1.1, -.9), at(b(.1, '#2f2a33'), 0, .72, -.9)); for (const sx of [1, -1]) for (const sz of [.6, -.6]) q.add(at(caja(.2, .62, .2, '#ffffff'), sx * .32, .37, sz), at(caja(.22, .12, .22, '#2f2a33'), sx * .32, .06, sz)); return q; };
-    const vh = G(at(K.box(.6, .6, .7, '#ffffff', { r: .3 }), 0, 0, .3), at(K.box(.5, .34, .3, '#ffb3c1', { r: .4 }), 0, -.12, .68), at(B(.2, .2, .1, '#2f2a33'), .2, .14, .6)); for (const s of [1, -1]) vh.add(at(rot(K.cone(.08, .26, '#f4e7c5'), 0, 0, -s * .5), s * .3, .38, .2), at(B(.16, .08, .1, '#2f2a33'), s * .42, .14, .15), at(caja(.1, .1, .06, '#2f2a33'), s * .2, .1, .68));
-    valla([[26.6, .5], [39.4, .6], [39.8, 7.4], [30.4, 7.6]], '#ffffff', true);
-    rebano(vc, vh, [0, 1.28, .85], reparte(4, [28.6, 38.6, 1.6, 6.5], 1.4), pasta(.3, 1.7));
-    // llamas sueltas junto al molino
-    const lc = c => { const q = G(at(B(.5, .52, .85, c), 0, 1.15, 0), at(b(.34, c), 0, 1.3, -.5), at(b(.16, c), 0, 1.25, -.95), at(K.box(1.04, .5, .66, '#e83e8c', { r: .3 }), 0, 1.22, 0), at(caja(1.06, .52, .14, '#ffd23e'), 0, 1.22, .12), at(caja(1.06, .52, .14, '#2fb8a6'), 0, 1.22, -.14)); for (const sx of [1, -1]) for (const sz of [.5, -.5]) q.add(at(caja(.15, .8, .15, c), sx * .25, .4, sz), at(caja(.17, .1, .17, OSC), sx * .25, .05, sz)); return q; };
-    const lh = G(at(B(.22, .62, .22, '#ffffff'), 0, .5, .08), at(B(.22, .2, .32, '#ffffff'), 0, 1.12, .22), at(b(.12, '#e9d7b7'), 0, 1.06, .5)); for (const s of [1, -1]) lh.add(at(K.cone(.07, .26, '#ffffff'), s * .12, 1.38, .12), at(b(.07, '#e83e8c'), s * .12, 1.52, .12), at(caja(.07, .07, .05, OSC), s * .15, 1.16, .44));
-    const ll = reparte(4, [40.4, 47.6, 1.2, 6.2], 1.3); ll.forEach((a, i) => { a.c = ['#ffffff', '#f1e3c8', '#e6cfa6', '#ffffff'][i]; });
-    rebano(lc, lh, [0, 1.5, .6], ll, (t, i) => [.06 * Math.sin(t * .9 + i * 2) + .5 * ss(.8, 1, Math.sin(t * .23 + i * 1.9)), .55 * Math.sin(t * .4 + i * 2)]);
+    // lo quieto de Coroico se arma en un grupo aparte y al final se junta en pocas mallas (ver «se junta», al final del bloque)
+    const est = new T.Group(), est0 = ctx.est; ctx.est = est;
+    const mJ = K.mat('#ffffff').clone(); mJ.vertexColors = true;
+    // junta mallas (también las repetidas) en una sola geometría, con el color de cada una pegado en sus vértices (rel: el marco en que queda)
+    const junta = (ms, rel) => {
+      const veces = m => m.isInstancedMesh ? m.count : 1; let nv = 0, ni = 0; ms.forEach(m => { const g = m.geometry; nv += g.attributes.position.count * veces(m); ni += (g.index ? g.index.count : g.attributes.position.count) * veces(m); });
+      const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), idx = new Uint32Array(ni), mm = new T.Matrix4(), mi = new T.Matrix4(), nm = new T.Matrix3(), v = new T.Vector3(), tc = new T.Color(), ti = new T.Color(); let b = 0, bi = 0;
+      for (const m of ms) for (let q = 0; q < veces(m); q++) {
+        const g = m.geometry, p = g.attributes.position, n = g.attributes.normal, ca = m.material.vertexColors ? g.attributes.color : null;
+        tc.copy(m.material.color); if (m.isInstancedMesh) { m.getMatrixAt(q, mi); mi.premultiply(m.matrixWorld); if (m.instanceColor) tc.multiply(ti.fromBufferAttribute(m.instanceColor, q)); } else mi.copy(m.matrixWorld);
+        mm.multiplyMatrices(rel, mi); nm.getNormalMatrix(mm);
+        for (let i = 0, j = b * 3; i < p.count; i++, j += 3) {
+          v.fromBufferAttribute(p, i).applyMatrix4(mm); pos[j] = v.x; pos[j + 1] = v.y; pos[j + 2] = v.z;
+          if (n) v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); else v.set(0, 1, 0); nor[j] = v.x; nor[j + 1] = v.y; nor[j + 2] = v.z;
+          col[j] = ca ? tc.r * ca.getX(i) : tc.r; col[j + 1] = ca ? tc.g * ca.getY(i) : tc.g; col[j + 2] = ca ? tc.b * ca.getZ(i) : tc.b;
+        }
+        if (g.index) { const a = g.index.array; for (let i = 0; i < a.length; i++) idx[bi + i] = b + a[i]; bi += a.length; } else { for (let i = 0; i < p.count; i++) idx[bi + i] = b + i; bi += p.count; }
+        b += p.count;
+      }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3)); g.setIndex(new T.BufferAttribute(idx, 1)); g.computeBoundingSphere(); return g;
+    };
+    const lienzo = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; return t; };
+    // baldosas rojizas del piso, mosaico celeste de la piscina, ladrillo de la cabaña y piedra gris del borde
+    const txPiso = lienzo(256, 256, (x, w) => { x.fillStyle = '#74392a'; x.fillRect(0, 0, w, w); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.fillStyle = pick(['#a5573b', '#9b4e35', '#ad5f41', '#964a32', '#a85a3e']); x.fillRect(i * 64 + 2, j * 64 + 2, 60, 60); x.fillStyle = 'rgba(255,225,200,.09)'; x.fillRect(i * 64 + 5, j * 64 + 5, 44, 7); } });
+    const txMos = lienzo(256, 256, (x, w) => { x.fillStyle = '#d9f2fb'; x.fillRect(0, 0, w, w); for (let i = 0; i < 16; i++) for (let j = 0; j < 16; j++) { x.fillStyle = pick(['#5cc3ea', '#48b2e2', '#7fd3f0', '#3b9fd8', '#69c9ee', '#2f8ccc', '#9fe0f5']); x.fillRect(i * 16 + 1, j * 16 + 1, 14, 14); } });
+    const txLad = lienzo(256, 256, (x, w) => { x.fillStyle = '#e3d5c2'; x.fillRect(0, 0, w, w); for (let j = 0; j < 8; j++) for (let i = -1; i < 4; i++) { x.fillStyle = pick(['#c0603f', '#b5573a', '#c96b47', '#a94f35', '#bd5e3e', '#cf7550']); x.fillRect(i * 64 + (j % 2) * 32 + 2, j * 32 + 3, 60, 26); } });
+    const mt = (map, r = .7) => new T.MeshStandardMaterial({ map, roughness: r, envMapIntensity: .32 }), mPiso = mt(txPiso, .72), mMos = mt(txMos, .3), mLad = mt(txLad, .88);
+    const mv = K.mat('#ffffff', { mate: 1 }).clone(); mv.vertexColors = true;   // para mallas que ya traen sus colores
+    // coordenadas de textura del mundo, según hacia dónde mira cada cara
+    const uvM = (g, k, ox = 0, oy = 0, oz = 0) => { const p = g.attributes.position, n = g.attributes.normal, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i)), x = p.getX(i) + ox, y = p.getY(i) + oy, z = p.getZ(i) + oz; uv[i * 2] = (ay >= ax && ay >= az ? x : ax >= az ? z : x) * k; uv[i * 2 + 1] = (ay >= ax && ay >= az ? z : y) * k; } g.setAttribute('uv', new T.BufferAttribute(uv, 2)); return g; };
+    const conTex = (g, m, k, x, y, z) => { uvM(g, k, x, y, z); const o = new T.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; est.add(o); return o; };
+    // esquinas redondeadas (las de radio 0 quedan en punta) y paredes verticales a lo largo de un contorno [x, z]
+    const redondo = (pts, rs, n = 5) => { const out = []; pts.forEach((p, i) => { const a = pts[(i + pts.length - 1) % pts.length], c = pts[(i + 1) % pts.length], r = rs[i] || 0; if (!r) { out.push(p); return; } const la = Math.hypot(a[0] - p[0], a[1] - p[1]), lc = Math.hypot(c[0] - p[0], c[1] - p[1]), ra = Math.min(r, la / 2), rc = Math.min(r, lc / 2), p0 = [p[0] + (a[0] - p[0]) * ra / la, p[1] + (a[1] - p[1]) * ra / la], p1 = [p[0] + (c[0] - p[0]) * rc / lc, p[1] + (c[1] - p[1]) * rc / lc]; for (let k = 0; k <= n; k++) { const t = k / n, u = 1 - t; out.push([u * u * p0[0] + 2 * u * t * p[0] + t * t * p1[0], u * u * p0[1] + 2 * u * t * p[1] + t * t * p1[1]]); } }); return out; };
+    const banda = (pts, y0, y1, adentro, k = 1) => { const pos = [], uv = [], idx = []; let d = 0; pts.forEach((p, i) => { if (i) d += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]); const yt = typeof y1 === 'function' ? y1(i) : y1; pos.push(p[0], y0, p[1], p[0], yt, p[1]); uv.push(d * k, y0 * k, d * k, yt * k); if (i) { const q = i * 2; if (adentro) idx.push(q - 2, q, q - 1, q - 1, q, q + 1); else idx.push(q - 2, q - 1, q, q, q - 1, q + 1); } }); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g; };
+    const plano = (pts, y, k) => { const g = new T.ShapeGeometry(new T.Shape(pts.map(p => new T.Vector2(p[0], -p[1])))); g.rotateX(-PI / 2); g.translate(0, y, 0); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * k, uv.getY(i) * k); return g; };
+    const malla = (g, m, sombra = true) => { const o = new T.Mesh(g, m); o.castShadow = sombra; o.receiveShadow = true; est.add(o); return o; };
+
+    /* la plataforma: piso de baldosas a Y0, la piscina mordiendo el borde norte (por ahí se derrama) */
+    const PO = redondo([[31.7, -1], [39.5, -1], [39.5, 4.2], [37.9, 4.2], [37.1, 2.2], [31.7, 2.2]], [0, 0, .9, .7, .9, .6], 6);
+    const PL = [[25.5, -1], PO[0], ...PO.slice(2).reverse(), PO[1], [41, -1], [41, 8], [25.5, 8]];
+    malla(plano(PL, Y0, .5), mPiso, false);
+    const MURO = '#eadcc4', mMuro = K.mat(MURO, { mate: 1 });
+    malla(banda([[39.5, -1], [41, -1], [41, 8], [25.5, 8], [25.5, -1], [31.7, -1]], 1.4, Y0), mMuro);
+    malla(banda([[31.7, -1], [39.5, -1]], 1.4, Y0 - .07), mMuro);
+    malla(banda([[39.5, -1.02], [41.02, -1.02], [41.02, 8.02], [25.48, 8.02], [25.48, -1.02], [31.7, -1.02]], Y0 - .14, Y0 + .02), K.mat('#8f4630', { mate: 1 }), false);   // canto de baldosa
+    // la piscina por dentro: paredes y fondo de mosaico, la franja azul oscuro del fondo, el borde claro y el agua que brilla
+    const PC = PO.concat([PO[0]]), NP = PO.length;
+    malla(banda(PC, Y0 - .9, i => (i === 0 || i === 1 || i === NP) ? Y0 - .07 : Y0 + .01, true, 1 / 1.6), mMos, false);
+    malla(plano(PO, Y0 - .9, 1 / 1.6), mMos, false);
+    const franja = [[32.4, .55], [34.5, .55], [36.6, .55], [37.9, .7], [38.55, 1.5], [38.65, 2.6], [38.6, 3.5]].map(p => [p[0], Y0 - .885, p[1]]);
+    malla(ctx.cintaGeo(new T.CatmullRomCurve3(franja.map(p => new T.Vector3(...p))).getSpacedPoints(30).map(p => [p.x, p.y, p.z]), .26), K.mat('#1f4c9c', { mate: 1 }), false);
+    malla(ctx.cintaGeo(PO.slice(1).concat([PO[0]]).map(p => [p[0], Y0 + .03, p[1]]), .3), K.mat('#efe6d6', { mate: 1 }), false);
+    const mAgua = new T.ShaderMaterial({
+      fog: true, transparent: true, depthWrite: false,
+      uniforms: T.UniformsUtils.merge([T.UniformsLib.fog, { t: { value: 0 }, cA: { value: new T.Color('#1f9ad8') }, cB: { value: new T.Color('#eafcff') } }]),
+      vertexShader: `#include <common>
+#include <fog_pars_vertex>
+varying vec2 vP;
+void main(){ vP = position.xz; vec4 mvPosition = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mvPosition;
+#include <fog_vertex>
+}`,
+      fragmentShader: `uniform float t; uniform vec3 cA, cB; varying vec2 vP;
+#include <common>
+#include <fog_pars_fragment>
+void main(){
+  vec2 p = vP * 2.8; float a = sin(p.x * 1.9 + t * 1.2 + sin(p.y * 1.6 - t * .9)) + sin(p.y * 2.4 - t * 1.05 + sin(p.x * 1.2 + t * .7));
+  float c = pow(1. - abs(a) * .5, 8.);
+  gl_FragColor = vec4(mix(cA, cB, c * .5), .56 + c * .2);
+#include <fog_fragment>
+}` });
+    const agua = new T.Mesh(plano(PO, Y0 - .06, 1), mAgua); agua.renderOrder = 2; raiz.add(agua); anim(t => { mAgua.uniforms.t.value = t; });
+    // el agua que se derrama por el borde norte, y la canaleta de piedra que la recibe
+    const yb = Math.min(alto(33, -1.4), alto(38, -1.4)) + .1;
+    const cae = [[35.6, Y0 - .06, -.96], [35.6, Y0 - .1, -1.07], [35.6, Y0 - .45, -1.12], [35.6, yb + .32, -1.17]];
+    const derrame = new T.Mesh(ctx.cintaGeo(new T.CatmullRomCurve3(cae.map(p => new T.Vector3(...p))).getSpacedPoints(10).map(p => [p.x, p.y, p.z]), 7.8, .6), ctx.flujo({ a: '#2fa6e4', b: '#a9e6fb', vel: 2.6, bandas: 7, orilla: .02, op: .8, doble: 1 })); derrame.renderOrder = 2; raiz.add(derrame);
+    est.add(at(caja(8.4, .5, .7, PIEDRA), 35.6, yb + .1, -1.45), at(caja(8.0, .06, .42, '#62c4ea'), 35.6, yb + .34, -1.45));
+    // el bloque de piedra gris en la esquina donde se derrama
+    est.add(at(caja(1.3, .5, 1.4, '#8c9196'), 40.3, Y0 + .25, -.27));
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) est.add(at(caja(.41, .06, .45, pick(['#a7abb0', '#9aa0a6', '#b4b7bb', '#8f959b'])), 40.3 + (i - 1) * .43, Y0 + .53, -.27 + (j - 1) * .47));
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 3; j++) est.add(at(caja(.04, .21, .44, pick(['#a7abb0', '#9aa0a6', '#b4b7bb'])), 39.64, Y0 + .13 + i * .24, -.27 + (j - 1) * .47));
+
+    /* la cabaña de ladrillo, con su puerta de madera y ventanas; el techo de calamina (amarilla y plomo) cubre la cabaña y la terraza */
+    {
+      const g = tri([[2.2, 0], [-2.2, 0], [-2.2, yT(7.7) - Y0 - .05], [2.2, yT(3.3) - Y0 - .05]], 4.7); g.rotateY(PI / 2);
+      conTex(g, mLad, .5, 28.25, Y0, 5.5);
+      const VID = '#3c5568', MARCO = BL, PUERTA = '#7a4a2e';
+      const ventana = (w, h) => { const v = G(at(caja(w, h, .08, VID), 0, 0, 0), at(caja(w + .2, .12, .14, MARCO), 0, h / 2 + .04, 0), at(caja(w + .2, .12, .14, MARCO), 0, -h / 2 - .04, 0), at(caja(.12, h, .14, MARCO), w / 2 + .04, 0, 0), at(caja(.12, h, .14, MARCO), -w / 2 - .04, 0, 0), at(caja(.06, h, .1, MARCO), 0, 0, .02), at(caja(w + .3, .1, .3, MARCO), 0, -h / 2 - .1, .1)); return v; };
+      est.add(at(rot(ventana(1.3, .95), 0, PI), 28.0, Y0 + 1.55, 3.27), at(ventana(1.1, .9), 27.6, Y0 + 1.5, 7.73), at(rot(ventana(.8, .8), 0, PI / 2), 30.63, Y0 + 1.6, 3.95));
+      // puerta de tablero, mirando a la terraza
+      const pu = G(at(caja(.08, 2.0, 1.0, PUERTA), 0, 1.0, 0), at(caja(.12, 2.12, .1, '#5b3a28'), 0, 1.06, .53), at(caja(.12, 2.12, .1, '#5b3a28'), 0, 1.06, -.53), at(caja(.12, .1, 1.16, '#5b3a28'), 0, 2.1, 0), at(b(.06, ORO), .08, 1.0, -.35));
+      for (const y of [.55, 1.45]) for (const z of [-.22, .22]) pu.add(at(caja(.05, .62, .34, '#8f5a36'), .05, y, z));
+      est.add(at(pu, 30.62, Y0, 5.6));
+      // chimenea de ladrillo (de ahí sale el humito)
+      conTex(new T.BoxGeometry(.7, yT(5.5) - Y0 + 1.1, .7), mLad, .5, 25.85, Y0 + (yT(5.5) - Y0 + 1.1) / 2, 5.5);
+      est.add(at(caja(.86, .14, .86, '#8f4630'), 25.85, yT(5.5) + 1.12, 5.5));
+      // el techo: planchas onduladas, una amarilla y una plomo; por debajo, liso y más oscuro
+      const pos = [], col = [], idx = [], x0 = 25.55, x1 = 36.95, z0 = 1.95, z1 = 8.25, ns = 12, m = 12, w = (x1 - x0) / ns, cA = new T.Color('#f1c232'), cB = new T.Color('#aeb7bf');
+      for (let s = 0; s < ns; s++) {
+        const c = s % 2 ? cB : cA, b0 = pos.length / 3;
+        for (let k = 0; k <= m; k++) { const x = x0 + s * w + k / m * w, dy = .05 * Math.sin(k / m * PI * 6); for (const z of [z0, z1]) { pos.push(x, yT(z) + dy + .02 * (s % 2), z); col.push(c.r, c.g, c.b); } }
+        for (let k = 0; k < m; k++) { const a = b0 + k * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+        const d0 = pos.length / 3, cd = c.clone().multiplyScalar(.62);
+        for (const x of [x0 + s * w, x0 + (s + 1) * w]) for (const z of [z0, z1]) { pos.push(x, yT(z) - .06, z); col.push(cd.r, cd.g, cd.b); }
+        idx.push(d0, d0 + 2, d0 + 1, d0 + 1, d0 + 2, d0 + 3);
+      }
+      const gt = new T.BufferGeometry(); gt.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); gt.setAttribute('color', new T.Float32BufferAttribute(col, 3)); gt.setIndex(idx); gt.computeVertexNormals();
+      malla(gt, mv);
+      // vigas oscuras, horcones y el canto del techo
+      const VIGA = '#4e3324', ang = Math.atan2(.65, 6.3);
+      for (const x of [31.3, 32.7, 34.1, 35.5, 36.85]) est.add(at(rot(caja(.13, .17, 6.4, VIGA), ang), x, (yT(z0) + yT(z1)) / 2 - .16, 5.1));
+      for (const z of [2.3, 7.9]) { est.add(at(caja(6.4, .22, .18, VIGA), 33.75, yT(z) - .3, z)); for (const x of [33.75, 36.75]) est.add(at(caja(.2, yT(z) - Y0 - .3, .2, VIGA), x, Y0 + (yT(z) - Y0 - .3) / 2, z)); }
+      est.add(at(caja(11.5, .16, .08, VIGA), 31.25, yT(z1) - .02, z1 + .04));
+      ctx.ocupa(28.2, 5.5, 3.2); ctx.ocupa(34, 5.2, 3.2);
+    }
+
+    /* la baranda blanca de balaustres con pasamanos de madera */
+    {
+      const gb = new T.LatheGeometry([[.001, 0], [.075, 0], [.075, .07], [.05, .14], [.1, .38], [.05, .62], [.075, .72], [.001, .72]].map(p => new T.Vector2(p[0], p[1])), 6);
+      const baranda = (a, c, fin = true) => {
+        const dx = c[0] - a[0], dz = c[1] - a[1], L = Math.hypot(dx, dz), n = Math.round(L / .3), th = Math.atan2(-dz, dx), g = new T.Group();
+        for (let i = 0; i < n; i++) g.add(at(M(gb, BL), (i + .5) * L / n - L / 2, .1, 0));
+        g.add(at(caja(L, .1, .17, BL), 0, .06, 0), at(K.box(L + .12, .1, .24, '#8a5634', { r: .3 }), 0, .87, 0), at(caja(.2, .86, .2, BL), -L / 2, .43, 0));
+        if (fin) g.add(at(caja(.2, .86, .2, BL), L / 2, .43, 0));
+        g.rotation.y = th; est.add(at(g, (a[0] + c[0]) / 2, Y0, (a[1] + c[1]) / 2));
+      };
+      baranda([25.62, 3.2], [25.62, -.88]); baranda([25.62, -.88], [31.55, -.88]);
+      baranda([40.88, .5], [40.88, 7.88]); baranda([40.88, 7.88], [38.75, 7.88]); baranda([33.6, 7.88], [30.75, 7.88], false);
+    }
+    // escalones al sur, hasta el caminito
+    { const yS = alto(37.8, 9.7), n = 4, h = (Y0 - yS) / n; for (let k = 0; k < n; k++) est.add(at(caja(1.7, Y0 - h * (k + 1) - yS + .5, .38, k % 2 ? '#9b4e35' : '#a5573b'), 37.82, (Y0 - h * (k + 1) + yS - .5) / 2, 8.19 + k * .38)); }
+
+    /* el futbolito viejo bajo el techo: amarillos con negro contra celestes */
+    {
+      const g = new T.Group(), MF = '#8b5a36', MF2 = '#6e4329', L = 1.75, W = .95, H = .92;
+      for (const sx of [1, -1]) for (const sz of [1, -1]) g.add(at(caja(.11, H - .2, .11, MF2), sx * (L / 2 - .12), (H - .2) / 2, sz * (W / 2 - .12)));
+      g.add(at(caja(L, .1, W, MF2), 0, H - .26, 0), at(caja(L, .26, .07, MF), 0, H - .06, W / 2 - .035), at(caja(L, .26, .07, MF), 0, H - .06, -W / 2 + .035), at(caja(.07, .26, W, MF), L / 2 - .035, H - .06, 0), at(caja(.07, .26, W, MF), -L / 2 + .035, H - .06, 0));
+      g.add(at(caja(L - .14, .02, W - .14, '#3f9a4a'), 0, H - .2, 0), at(caja(.025, .025, W - .16, '#f4f4ee'), 0, H - .185, 0), at(caja(.04, .1, .3, '#222222'), L / 2 - .07, H - .13, 0), at(caja(.04, .1, .3, '#222222'), -L / 2 + .07, H - .13, 0), at(b(.035, BL), .12, H - .16, .1));
+      const REJ = [[1, 0], [2, 0], [3, 1], [5, 0], [5, 1], [3, 0], [2, 1], [1, 1]];   // jugadores por barra y equipo (0 amarillo, 1 celeste)
+      REJ.forEach(([n, eq], i) => {
+        const x = -L / 2 + .16 + i * (L - .32) / 7, lado = eq ? -1 : 1;
+        g.add(at(rot(K.cyl(.014, .014, W + .34, '#c9ced4'), PI / 2), x, H - .02, lado * .1), at(rot(K.cyl(.035, .035, .16, '#1d1d1f'), PI / 2), x, H - .02, lado * (W / 2 + .26)));
+        for (let j = 0; j < n; j++) { const z = (j - (n - 1) / 2) * (W - .2) / n; g.add(at(caja(.05, .1, .07, eq ? '#7cc8f0' : '#f5c518'), x, H - .07, z), at(caja(.052, .05, .072, eq ? '#ffffff' : '#1d1d1f'), x, H - .14, z), at(b(.03, eq ? '#7cc8f0' : '#f5c518'), x, H + .005, z)); }
+      });
+      pon(g, 34.3, 5.15, 0, { y: Y0, ry: .08 });
+    }
+
+    /* la hamaca de rayas, colgada entre los dos horcones del frente, meciéndose */
+    {
+      const A = [33.9, 7.5], C2 = [36.6, 7.5], yh = Y0 + 1.75, L = Math.hypot(C2[0] - A[0], C2[1] - A[1]), NL = 14, NW = 8, pos = [], col = [], idx = [], cols = ['#d9363e', '#f28a1e', '#f6c937', '#3fae5a', '#2f7fd6', '#e8558f', '#7a4fc9', '#f6c937'].map(c => new T.Color(c));
+      for (let s = 0; s < NW; s++) {
+        const b0 = pos.length / 3, c = cols[s];
+        for (let i = 0; i <= NL; i++) { const u = i / NL, x = -L / 2 + .45 + u * (L - .9), anc = .12 + .88 * Math.pow(Math.sin(u * PI), .55); for (const v of [s / NW, (s + 1) / NW]) { const w = (v - .5) * .95 * anc; pos.push(x, -1.0 * Math.sin(u * PI) - .14 * (1 - 4 * (v - .5) * (v - .5)) * anc, w); col.push(c.r, c.g, c.b); } }
+        for (let i = 0; i < NL; i++) { const a = b0 + i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      }
+      const gh = new T.BufferGeometry(); gh.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); gh.setAttribute('color', new T.Float32BufferAttribute(col, 3)); gh.setIndex(idx); gh.computeVertexNormals();
+      const ham = new T.Group(), tela2 = new T.Mesh(gh, new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: .9, envMapIntensity: .25 })); tela2.castShadow = true; tela2.receiveShadow = true; ham.add(tela2);
+      for (const s of [1, -1]) ham.add(P.barra([s * (L / 2 - .45), -.02, 0], [s * L / 2, .12, 0], .025, '#e9dcc0'));
+      ham.updateMatrixWorld(true); { const ms = []; ham.traverse(m => { if (m.isMesh) ms.push(m); }); const t1 = new T.Mesh(junta(ms, new T.Matrix4()), tela2.material); ms.forEach(m => m.removeFromParent()); t1.castShadow = t1.receiveShadow = true; ham.add(t1); }   // tela y cuerdas en una sola malla
+      ham.position.set((A[0] + C2[0]) / 2, yh, (A[1] + C2[1]) / 2); ham.rotation.order = 'YXZ'; ham.rotation.y = Math.atan2(-(C2[1] - A[1]), C2[0] - A[0]); vivo.add(ham);
+      anim(t => { ham.rotation.x = .1 * Math.sin(t * 1.15); });
+    }
+
+    /* dos reposeras de madera mirando a la piscina y a los cerros; en ellas, Lucho y Yorka descansando */
+    {
+      const MR = '#c08a55', MR2 = '#9a6a3c', silla = () => {
+        const g = new T.Group();
+        for (const s of [1, -1]) g.add(P.barra([s * .3, 0, .8], [s * .3, 1.02, -.62], .035, MR2), P.barra([s * .3, 0, -.5], [s * .3, .44, .16], .035, MR2), P.barra([s * .3, .36, .62], [s * .3, .36, -.08], .03, MR2));
+        for (let i = 0; i < 6; i++) { const k = i / 5; g.add(at(rot(caja(.62, .04, .12, MR), -.18), 0, .4 - k * .05, .6 - k * .68)); g.add(at(rot(caja(.62, .04, .12, MR), .95), 0, .46 + k * .5, -.14 - k * .4)); }
+        return g;
+      };
+      // sentados: el cuerpo recostado y las piernas estiradas sobre la reposera (quietos, fundidos con la silla)
+      const sienta = (quien, gira) => {
+        const f = FIG.make(K, quien); f.remove(f.children[0]); f.anim(0, false); f.traverse(m => { if (m.isMesh) { m.castShadow = false; m.userData.fig = 1; } });
+        const F = f.fig, rec = -.62; F.pos.rotation.x = rec; for (const l of F.legs) l.rotation.x = -1.5 - rec; F.arms[0].rotation.z = .3; F.arms[1].rotation.z = -.3; F.arms[0].rotation.x = F.arms[1].rotation.x = -.35; F.head.rotation.x = .3; F.head.rotation.y = gira;
+        const hy = quien === 'yorka' ? .39 : .37; f.position.set(0, .46 - hy * Math.cos(rec), .1 - hy * Math.sin(rec)); return f;
+      };
+      const s1 = silla(), s2 = silla(); s1.add(sienta('lucho', -.22)); s2.add(sienta('yorka', .25));
+      pon(s1, 38.4, 6.6, .7, { y: Y0, ry: PI + .12 }); pon(s2, 39.7, 6.5, .7, { y: Y0, ry: PI - .1 });
+      est.add(at(G(at(K.cyl(.22, .22, .05, BL), 0, .5, 0), at(K.cyl(.04, .04, .5, BL), 0, .25, 0), at(K.cyl(.05, .04, .12, '#2fb8a6'), .06, .58, 0)), 40.55, Y0, 6.4));
+    }
+
+    // en el rincón del norte: mesita con dos sillas plegables y macetas con flores
+    {
+      const mesa = G(at(K.cyl(.42, .42, .05, MAD), 0, .72, 0), at(K.cyl(.05, .05, .7, MAD2), 0, .36, 0), at(K.cyl(.25, .25, .04, MAD2), 0, .02, 0), at(K.cyl(.06, .05, .16, '#f6c937'), .1, .82, -.05), at(K.cyl(.05, .05, .14, BL), -.12, .81, .1));
+      const sp = () => G(at(caja(.42, .04, .4, MAD), 0, .44, 0), at(rot(caja(.42, .5, .04, MAD), -.12), 0, .72, -.2), P.barra([.2, 0, .2], [.2, .44, -.2], .025, MAD2), P.barra([-.2, 0, .2], [-.2, .44, -.2], .025, MAD2), P.barra([.2, 0, -.2], [.2, .44, .2], .025, MAD2), P.barra([-.2, 0, -.2], [-.2, .44, .2], .025, MAD2));
+      pon(mesa, 28.2, .9, 0, { y: Y0 }); pon(sp(), 27.4, 1.1, 0, { y: Y0, ry: PI / 2 + .3 }); pon(sp(), 29.0, .7, 0, { y: Y0, ry: -PI / 2 + .2 });
+      for (const [x, z, c] of [[26.0, -.4, '#e8554e'], [26.0, 2.7, '#ff8fb1'], [31.2, -.4, '#ffd23e'], [40.4, 7.4, '#e8554e']]) pon(G(at(K.cyl(.22, .17, .38, '#c9652f'), 0, .19, 0), at(B(.3, .26, .3, '#4f9e48'), 0, .5, 0), at(b(.08, c), .1, .66, .08), at(b(.07, c), -.12, .6, -.05)), x, z, 0, { y: Y0 });
+    }
+
+    /* plátanos (bananeros) y árboles de monte alrededor: una sola malla para todos los plátanos */
+    {
+      const pl = new T.Group();
+      pl.add(at(K.cyl(.13, .2, 1.7, '#7f8f4a'), 0, .85, 0), at(K.cyl(.1, .13, .5, '#9aa65a'), 0, 1.9, 0));
+      for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2 + (i % 2) * .3, h = 1.95 + (i % 3) * .14, c = i % 2 ? '#5db349' : '#74c55a'; const f = new T.Group(); f.add(at(rot(B3(.2, .03, .5, c), -.55), 0, .2, .42), at(rot(B3(.19, .03, .55, mix(c, '#2f6b34', .15)), .42), 0, .2, 1.22)); f.rotation.y = a; pl.add(at(f, 0, h, 0)); }
+      pl.add(at(B(.17, .26, .17, '#a8c44e'), .16, 1.55, .05), at(B(.08, .14, .08, '#8e2b4b'), .2, 1.15, .07));
+      const gp = uno(pl), L = [];
+      // junto a la terraza se acercan más (solo esquivan caminos y lo ya puesto); en el campo, con su espacio
+      const prueba = (x, z, cerca) => { if (!seco(x, z, 3) || ter.camino(x, z) > .5 || (cerca ? ctx.choca(x, z, .35) : !ctx.libre(x, z, .9))) return; L.push([x, z]); ctx.ocupa(x, z, .6); };
+      for (const [x, z] of [[24.3, 8.4], [24.1, 6.6], [24.6, 1.6], [24.4, -.3], [23.2, 3.3], [42.1, 6.2], [42.3, 3.6], [42.0, 1.2], [42.4, -1.0], [40.4, 9.0], [29.0, -1.9], [25.2, -1.8]]) prueba(x, z, true);
+      for (const [x, z] of [[2.2, 4.2], [3.4, 5.6], [1.0, 9.6], [5.6, 11.6], [12.4, 10.2], [6.6, 2.4], [-.8, 6.4], [13.0, 5.0], [7.4, 6.0], [48.6, 4.2], [50.2, 2.6], [52.4, 5.4], [47.4, 16.4], [53.8, 16.0], [44.6, 20.8], [38.6, 17.4]]) prueba(x, z, false);
+      const ib = new T.InstancedMesh(gp.geometry, gp.material, L.length);
+      L.forEach(([x, z], i) => { o3.position.set(x, alto(x, z) - .05, z); o3.rotation.set(rr(-.06, .06), rr(0, 6.28), rr(-.06, .06)); o3.scale.setScalar(rr(.95, 1.35)); o3.updateMatrix(); ib.setMatrixAt(i, o3.matrix); ib.setColorAt(i, cl.set(pick(['#ffffff', '#eef8e2', '#f6ffe6']))); });
+      ib.castShadow = true; ib.receiveShadow = true; ib.computeBoundingSphere(); est.add(ib);
+      // árboles de monte: mangos y paltos tupidos, un par de palmeras y tajibos rosados
+      for (const [x, z, s, k] of [[22.4, -1.4, 1.2, 0], [22.6, 9.8, 1.0, 0], [44.2, .8, 1.15, 2], [2.6, 8.2, 1.1, 1], [-.6, 2.4, 1.0, 0], [9.6, 12.4, .95, 2], [5.2, 13.6, .9, 0], [50.8, 8.6, 1.1, 0], [55.2, 4.4, 1.0, 2], [49.4, 21.8, 1.0, 1], [39.6, 21.0, 1.0, 0], [45.8, 1.6, 1.0, 1]]) {
+        if (!seco(x, z, 3.6) || !ctx.libre(x, z, 1.4)) continue;
+        pon(k === 2 ? P.palma(rr(5.4, 6.6), rr(.2, .4)) : k === 1 ? arbolito(s, '#e985b4', '#f4a9cb') : arbolito(s, pick(['#3e8e46', '#2f7d3c']), pick(['#5aa84f', '#4f9e48'])), x, z, 1.4);
+      }
+    }
+
+    /* los cerros de los Yungas: empinados, muy verdes, con crestas, monte tupido y nubes bajas.
+       Van al pie de La Altura y más bajos que ella (por encima pasan el avión, las aves y el globo) */
+    {
+      const pos = [], col = [], idx = [], c1 = new T.Color('#2a7038'), c2 = new T.Color('#44a045'), c3 = new T.Color('#86cf62'), cq = new T.Color(), haze = new T.Color('#a8c9bb'), copas = [];
+      const tono = (t, cr, lj, c) => c.copy(c1).lerp(c2, ss(0, .45, t)).lerp(c3, ss(.5, 1, t) * .7).multiplyScalar(.84 + cr * 1.1).lerp(haze, lj);
+      const cerro = (cx, cz, H, R, fase, lejos) => {
+        const NI = 24, NJ = 11, b0 = pos.length / 3, y0 = 1.0, RX = R * 1.1, RZ = R * .72, ix = Math.sin(fase * 1.7) * R * .22;   // la cima un poco corrida hacia un lado
+        const crest = a => Math.cos(a * 3 + fase) * .16 + Math.cos(a * 5 + fase * 2.3) * .1 + Math.cos(a * 8 + fase * .7) * .05;
+        const sup = (a, t) => { const cr = crest(a), r = Math.pow(1 - Math.pow(t, 1.25), .7) * (1 + cr * (1 - t * .4)); return [cx + ix * t + Math.cos(a) * r * RX, y0 + (H - y0) * t, cz + Math.sin(a) * r * RZ, cr]; };
+        for (let j = 0; j <= NJ; j++) {
+          const t = j / NJ;
+          for (let i = 0; i <= NI; i++) {
+            const a = i / NI * PI * 2, [x, y, z, cr] = sup(a, t);
+            pos.push(x, y + (j && j < NJ ? Math.sin(a * 4 + fase * 3) * .22 * (1 - t) : 0), z);
+            tono(t, cr, lejos, cq); col.push(cq.r, cq.g, cq.b);
+          }
+        }
+        for (let j = 0; j < NJ; j++) for (let i = 0; i < NI; i++) { const k = b0 + j * (NI + 1) + i, u = k + NI + 1; idx.push(k, u, k + 1, k + 1, u, u + 1); }
+        // el monte: matas de árboles medio hundidas en la ladera que da a la cabaña
+        for (let n = Math.round(R * 3.8), k = 0; k < n; k++) { const a = rr(-.25, PI + .25), t = Math.pow(rnd(), 1.4) * .72, [x, y, z, cr] = sup(a, t), s = rr(.55, 1.05) * (1 - t * .35); copas.push([x + Math.cos(a) * .05, y - .12 * s, z + Math.sin(a) * .05, s, lejos, cr, t]); }
+        for (let k = -2; k <= 2; k++) ctx.ocupa(cx + k * R * .38, cz, R * .62);
+      };
+      // [x, z, cima, radio, fase, bruma]: una fila de cerros grandes contra La Altura, otros más chicos delante, y dos lomas a los lados de la cabaña
+      for (const c of [[21.6, -9.2, 13.6, 6.4, .4, .16], [29.6, -9.6, 15.8, 7.4, 1.3, .18], [37.8, -9.8, 16.4, 7.6, 2.2, .2], [45.6, -9.4, 14.8, 7.0, 3.1, .18], [53.0, -9.2, 15.6, 7.2, 5.2, .18], [59.8, -7.6, 11.4, 5.0, .9, .12],
+        [25.4, -6.8, 10.6, 4.6, 3.9, .04], [33.8, -7.2, 11.6, 5.0, 4.6, .06], [49.4, -6.6, 10.4, 4.8, 2.9, .05], [18.4, -4.8, 8.0, 3.6, 2.6, 0], [54.4, -3.8, 8.2, 3.8, 4.4, 0]]) cerro(...c);
+      const gc = new T.BufferGeometry(); gc.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); gc.setAttribute('color', new T.Float32BufferAttribute(col, 3)); gc.setIndex(idx); gc.computeVertexNormals();
+      // monte bajo en la quebrada, entre la piscina y los cerros
+      for (let i = 0; i < 70; i++) { const x = rr(21, 46), z = rr(-3.8, -1.4); if (x > 30.6 && x < 40.8 && z > -2.3) continue; copas.push([x, alto(x, z) + .25, z, rr(.6, 1.0), 0]); }
+      // el monte: copitas de árbol pegadas a las laderas
+      const verdes = ['#2f7d3c', '#3e8e46', '#4f9e48', '#5aa84f', '#2a6f37', '#6cbf55'], ep = esf3.attributes.position, en = esf3.attributes.normal, ei = esf3.index.array, nor = Array.from(gc.attributes.normal.array);
+      copas.forEach(([x, y, z, s, lj, cr = 0, t = 0]) => {
+        o3.position.set(x, y, z); o3.rotation.set(0, rr(0, 6.28), 0); o3.scale.set(s, s * .8, s); o3.updateMatrix(); n3.getNormalMatrix(o3.matrix); tono(t, cr, lj, cl).lerp(cq.set(pick(verdes)), .25).multiplyScalar(rr(.9, 1.08));
+        const b = pos.length / 3; for (let i = 0; i < ep.count; i++) { v3.fromBufferAttribute(ep, i).applyMatrix4(o3.matrix); pos.push(v3.x, v3.y, v3.z); v3.fromBufferAttribute(en, i).applyMatrix3(n3).normalize(); nor.push(v3.x, v3.y, v3.z); col.push(cl.r, cl.g, cl.b); }
+        for (let i = 0; i < ei.length; i++) idx.push(b + ei[i]);
+      });
+      const gm = new T.BufferGeometry(); gm.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); gm.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); gm.setAttribute('color', new T.Float32BufferAttribute(col, 3)); gm.setIndex(idx); malla(gm, mv, false);
+      // nubes bajas que se arrastran despacio por las laderas: cada banda, más gorda al medio y flaquita en las puntas
+      const BAN = [[24.5, 8.4, -5.0, 3.2, 7], [34.0, 10.6, -6.4, 4.6, 10], [45.5, 9.0, -5.8, 3.8, 8], [53.5, 11.2, -5.8, 3.0, 7], [39.5, 13.8, -8.4, 2.6, 6]];
+      const pf = BAN.map(([, , , , n]) => Array.from({ length: n }, (_, k) => { const u = (k - (n - 1) / 2) / ((n - 1) / 2); return [u + rr(-.06, .06), rr(-.2, .25) + .35 * (1 - u * u), rr(-.45, .45), rr(.7, 1.15) * (1.15 - .45 * u * u)]; }));
+      const nub = new T.InstancedMesh(esf, new T.MeshStandardMaterial({ color: '#ffffff', roughness: 1, envMapIntensity: .4, emissive: new T.Color('#dfe8ee'), emissiveIntensity: .32 }), pf.reduce((s, b) => s + b.length, 0));
+      nub.castShadow = false; nub.receiveShadow = false; nub.boundingSphere = new T.Sphere(new T.Vector3(39, 10.5, -6.5), 26); nub.userData.siempre = true; vivo.add(nub);
+      // bruma suave en la quebrada (manchas de borde difuso que siempre miran a la cámara)
+      const txB = lienzo(128, 128, (x, w) => { const gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(.45, 'rgba(250,253,255,.45)'); gr.addColorStop(1, 'rgba(250,253,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, w, w); });
+      const mB = new T.MeshBasicMaterial({ map: txB, transparent: true, opacity: .55, depthWrite: false, fog: true }), BR = [[27, 4.7, -3.4, 9], [35.5, 5.0, -3.6, 10], [44, 4.7, -3.2, 9], [31, 7.2, -5.8, 8], [48.5, 6.8, -4.8, 8]], bruma = new T.InstancedMesh(new T.PlaneGeometry(1, 1), mB, BR.length); let giro = 0;
+      bruma.castShadow = false; bruma.boundingSphere = new T.Sphere(new T.Vector3(38, 5.8, -4.5), 19); bruma.renderOrder = 3; bruma.userData.siempre = true; vivo.add(bruma);
+      bruma.onBeforeRender = (r, e, cam) => { giro = Math.atan2(cam.position.x - 37, cam.position.z + 4); };
+      const mueve = t => {
+        let n = 0;
+        BAN.forEach(([x, y, z, L], b) => { const dx = Math.sin(t * .045 + b * 1.7) * 2.2; pf[b].forEach(([u, dy, dz, s], k) => { o3.position.set(x + dx + u * L + Math.sin(t * .3 + k) * .08, y + dy + Math.sin(t * .4 + k * 2 + b) * .06, z + dz); o3.rotation.set(0, 0, 0); o3.scale.set(s * 1.3, s * .66, s); o3.updateMatrix(); nub.setMatrixAt(n++, o3.matrix); }); });
+        nub.instanceMatrix.needsUpdate = true;
+        BR.forEach(([x, y, z, w], k) => { o3.position.set(x + Math.sin(t * .05 + k * 1.3) * 1.4, y, z); o3.rotation.set(0, giro, 0); o3.scale.set(w, w * .26, 1); o3.updateMatrix(); bruma.setMatrixAt(k, o3.matrix); });
+        bruma.instanceMatrix.needsUpdate = true;
+        mB.opacity = .5 + .08 * Math.sin(t * .25);
+      };
+      mueve(0); anim(mueve);
+    }
+
+    pon(P.letrero('Coroico', MAD), 35.2, 9.35, .6, { ry: -.2 });
+    // la cometa sigue atada a su estaca, junto al camino de la cascada
+    pon(G(at(caja(.2, 1.1, .2, MAD2), 0, .55, 0), at(caja(.26, .08, .26, MAD), 0, 1.1, 0)), 10.6, 10.8, .4);
+    ctx.lugar('coroico', { x: 34, z: 3.5, d: 24, az: .15, el: .38, dy: 1.5, n: 'Coroico', zona: 'La Pradera' });
+    // se junta: lo de Coroico sin textura ni transparencia queda en pocas mallas. Lo grande vuelve a la zona (se funde con el resto); lo mediano
+    // y lo chico con sombra (con los plátanos) van en una malla que se deja de dibujar lejos; lo chico sin sombra en otra que se apaga antes, y Lucho y Yorka (muy detallados) en otra que se apaga más cerca todavía
+    ctx.est = est0; est.updateMatrixWorld(true);
+    {
+      const grupos = new Map(), sueltos = [], I = new T.Matrix4();
+      est.traverse(m => {
+        if (!m.isMesh) return; for (let q = m; q; q = q.parent) if (!q.visible) return;
+        const mt = m.material; if (m.isInstancedMesh && !m.castShadow || Array.isArray(mt) || mt.map || mt.transparent || mt.isShaderMaterial || mt.side !== T.FrontSide || (mt.emissiveIntensity > 0 && mt.emissive && mt.emissive.getHex() > 0) || (mt.vertexColors && !m.geometry.attributes.color)) { sueltos.push(m); return; }
+        const gg = m.geometry; if (!gg.boundingSphere) gg.computeBoundingSphere(); const R = gg.boundingSphere.radius * m.matrixWorld.getMaxScaleOnAxis(), cl = R < .7 ? 2 : R < 2 ? 1 : 0;
+        const k = m.userData.fig ? 'f' : m.isInstancedMesh ? '1s' : cl ? (cl === 1 || m.castShadow ? '1s' : '2') : m.castShadow ? '0s' : mt.roughness > .7 ? '0m' : '0'; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(m);
+      });
+      sueltos.forEach(m => { m.matrixWorld.decompose(m.position, m.quaternion, m.scale); est0.add(m); });
+      grupos.forEach((ms, k) => { const o = new T.Mesh(junta(ms, I), k.endsWith('m') ? mv : mJ); o.castShadow = k.includes('s'); o.receiveShadow = true; if (k[0] === '0') est0.add(o); else { o.userData.lim = k === 'f' ? 22 : k === '2' ? 78 : 190; raiz.add(o); } });
+    }
   }
+
 
   /* ---------- la cascada: rocas, nenúfares, piedras para cruzar, arcoíris y bruma ---------- */
   const PZ = ter.POZA;
@@ -244,7 +413,7 @@ MUNDO.zona('pradera', ctx => {
   // bruma de la cascada y humo de las chimeneas: una sola malla
   {
     const NB = 16, im = new T.InstancedMesh(esf, new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .3, depthWrite: false }), NB); im.castShadow = false; im.frustumCulled = false; im.renderOrder = 4; vivo.add(im);
-    const hm = enRio(24.3, 15.7), chim = [[4.2, alto(3.4, 2.4) + 4.7, 1.1], [hm.x + hm.tz * 5.0 - hm.tx * .4, alto(hm.x + hm.tz * 5, hm.z - hm.tx * 5) + 5.6, hm.z - hm.tx * 5.0 - hm.tz * .4]];
+    const hm = enRio(24.3, 15.7), chim = [CHIM, [hm.x + hm.tz * 5.0 - hm.tx * .4, alto(hm.x + hm.tz * 5, hm.z - hm.tx * 5) + 5.6, hm.z - hm.tx * 5.0 - hm.tz * .4]];
     anim(t => {
       for (let i = 0; i < NB; i++) {
         if (i < 10) { const k = (t * .16 + i / 10) % 1, a = i * 2.4; o3.position.set(PZ.x + Math.sin(a) * (1.0 + k * 2.4), PZ.y + .2 + k * 3.0, PZ.z - 2.7 + Math.cos(a) * .8 + k * 2.0); o3.scale.setScalar((.45 + k * 1.2) * Math.sin(k * PI)); }
@@ -909,10 +1078,8 @@ MUNDO.zona('pradera', ctx => {
   }
 
   /* ---------- árboles, álamos, matas, juncos y flores ---------- */
-  for (let i = 0; i < 6; i++) { const p = cruce(pu1, 4.6), q = [43.2, 10.6], k = (i + .6) / 6.4, x = p[0] + (q[0] - p[0]) * k + 1.2, z = p[1] + (q[1] - p[1]) * k - 2.9 + Math.sin(k * 3.1) * 1.6; if (seco(x, z) && ctx.libre(x, z, 1)) pon(alamo(rr(5.5, 7.5)), x, z, .9); }
   for (const [x, z] of [[38.2, 30.4]]) if (seco(x, z) && ctx.libre(x, z, 1)) pon(alamo(rr(6, 7.5)), x, z, .9);
-  siembra(8, [14, 32, -9.2, -7.4], 1.5, () => arbolito(rr(.95, 1.35), pick(['#5fb95a', '#4fa85a']), pick(['#84d06a', '#a5e07a'])), { bio: [1], y0: 1.6, y1: 5, pend: .35, si: (x, z) => seco(x, z) });
-  siembra(11, [2, 58, -8, 30], 1.5, () => arbolito(rr(.85, 1.3), pick(['#5fb95a', '#4fa85a', '#6cc46a']), pick(['#84d06a', '#a5e07a'])), { bio: [1, 5], y0: 1.5, y1: 6, pend: .2, si: (x, z) => seco(x, z, 4.5) && !enQro(x, z) });
+  siembra(11, [2, 58, -8, 30], 1.5, () => arbolito(rr(.85, 1.3), pick(['#5fb95a', '#4fa85a', '#6cc46a']), pick(['#84d06a', '#a5e07a'])), { bio: [1, 5], y0: 1.5, y1: 6, pend: .2, si: (x, z) => seco(x, z, 4.5) && !enQro(x, z) && !(x > 21 && x < 47 && z > 7 && z < 19) });   // sin árboles grandes delante de Coroico
   siembra(24, [1.5, 60, -8.5, 30], .8, () => mata(rr(.5, .9), pick(['#5fb95a', '#58b062', '#6fc15a', '#4fa85a'])), { bio: [1, 5], y0: 1.55, y1: 6, pend: .3, si: (x, z) => seco(x, z, 2.6) && !enQro(x, z) });
   siembra(9, [1.5, 58, -8.5, 30], .8, () => penya(rr(.4, .9)), { bio: [1, 5], y0: 1.2, y1: 6, pend: .4, si: (x, z) => seco(x, z, 2.2) && !enQro(x, z) });
   {

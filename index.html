@@ -15,9 +15,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=5">
-<link rel="stylesheet" href="vestidor.css?v=5">
-<link rel="stylesheet" href="minis.css?v=5">
+<link rel="stylesheet" href="estilo.css?v=6">
+<link rel="stylesheet" href="partida.css?v=6">
+<link rel="stylesheet" href="vestidor.css?v=6">
+<link rel="stylesheet" href="minis.css?v=6">
 </head>
 <body>
 <div id="view"></div>
@@ -64,12 +65,21 @@
   </div>
   <canvas id="mapa" width="500" height="483" title="Ver toda la isla (M)"></canvas>
   <div id="aviso" class="f" hidden></div>
+  <div id="turno" class="f" hidden></div>
   <div id="numero" class="f" hidden></div>
   <div id="pasos" class="f" hidden></div>
   <div id="flota"></div>
   <div id="tiro" hidden>
     <div id="objs"></div>
     <button id="bDado" class="f" type="button">Tirar dado <kbd>Espacio</kbd></button>
+  </div>
+  <button id="bMirar" class="f" type="button" aria-pressed="false" title="Mirar alrededor (V)">
+    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3.2"/></svg>
+    <span>Mirar</span><kbd>V</kbd>
+  </button>
+  <div id="mirar" hidden>
+    <div class="mi-cab f"><b>Mirando la isla</b><span class="solo-raton">Arrastra para girar · clic derecho y arrastra para moverte · rueda para acercar · doble clic para ir a un punto · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> mueven · <kbd>Q</kbd><kbd>E</kbd> giran</span><span class="solo-tactil">Un dedo gira · dos dedos acercan y mueven · toca dos veces para ir a un punto</span></div>
+    <button id="bVolver" class="f" type="button">Volver al juego <kbd>V</kbd></button>
   </div>
 </div>
 
@@ -113,7 +123,7 @@
 <div id="ayuda" class="velo" hidden>
   <div class="caja ancha grande">
     <h2>Cómo se juega</h2>
-    <p class="reglas">Por turnos, cada quien tira el dado y avanza. La isla sube en cuatro zonas: la Playa, el Valle, la Altura y el Volcán. Entre zona y zona hay una puerta que pide 1, 2 y 3 estrellas. Las estrellas se compran con monedas en los postes de estrella. Hay desvíos con premios y trampas, tiendas con objetos, duelos, dos aeropuertos y, cada cierto número de rondas, un minijuego que reparte monedas. Gana quien llegue primero a la cima del volcán (la ronda se termina para que todos tiren las mismas veces). Si se acaban las rondas, gana quien esté más arriba.</p>
+    <p class="reglas">Por turnos, cada quien tira los dados y avanza (Rápida: 3 dados, Normal: 2, Larga: 1). La isla sube en cuatro zonas: la Playa, el Valle, la Altura y el Volcán. Entre zona y zona hay una puerta que pide 1, 2 y 3 estrellas. <b>La estrella viajera:</b> en la Playa, el Valle y la Altura hay una estrella con un rayo de luz que se ve desde lejos y en el mapita. Si pasas por ella o caes ahí, puedes comprarla con monedas, y después se va volando a otro lugar de esa zona. Solo la compras si todavía te falta para la puerta. <b>Cruces:</b> los desvíos son más largos, pero sus premios se cobran con solo pasar. La carta te dice cuántas casillas tiene cada camino y a cuánto queda la estrella. <b>Lugares:</b> casillas junto a sitios famosos de la isla, como el Cine Norte o la Farmacia Simi; en cada uno pasa algo distinto. <b>Minijuegos:</b> cada cierto número de rondas; reparten monedas y una ventaja para el siguiente turno: el 1.º tira un dado más, el 2.º avanza 2 casillas más y el 3.º, 1 más. Cada ronda empieza quien va más atrás, y quien va último solo saca sorpresas buenas y paga menos en la tienda. Gana quien llegue primero a la cima del volcán (la ronda se termina para que todos tiren las mismas veces; si llegan varios, gana quien tenga más monedas). Si se acaban las rondas, gana quien esté más arriba.</p>
     <p class="reglas"><b>Eventos:</b> de vez en cuando la isla cambia por unas rondas: una erupción cierra un camino, un monstruo toma un puente, hay paro de transporte, feria u ofertas. <b>Recta final:</b> en las últimas 5 rondas, o en cuanto alguien entra al volcán, las casillas azules y rojas valen el doble. <b>Premios del final:</b> una estrella extra para quien ganó más minijuegos y otra para quien juntó más monedas; sirven para desempatar. <b>Por equipos:</b> Lucho y Yorka contra los demás; gana el equipo que ponga a alguien en la cima o, si se acaban las rondas, el que sume más estrellas.</p>
     <div class="cols">
       <div><h3>Casillas</h3><ul id="lista"></ul></div>
@@ -144,45 +154,45 @@
 </section>
 
 <script src="three.min.js"></script>
-<script src="kit.js?v=5"></script>
-<script src="figuras.js?v=5"></script>
-<script src="gestos.js?v=5"></script>
-<script src="vestidor.js?v=5"></script>
-<script src="tablero.js?v=5"></script>
-<script src="terreno.js?v=5"></script>
-<script src="props.js?v=5"></script>
-<script src="mundo.js?v=5"></script>
-<script src="zona-playa.js?v=5"></script>
-<script src="zona-odisea.js?v=5"></script>
-<script src="zona-pradera.js?v=5"></script>
-<script src="zona-valle.js?v=5"></script>
-<script src="zona-altura.js?v=5"></script>
-<script src="zona-volcan.js?v=5"></script>
-<script src="zona-aeropuerto.js?v=5"></script>
-<script src="zona-horizonte.js?v=5"></script>
-<script src="mascota.js?v=5"></script>
-<script src="escena.js?v=5"></script>
-<script src="minis.js?v=5"></script>
-<script src="mini-cima.js?v=5"></script>
-<script src="mini-piso.js?v=5"></script>
-<script src="mini-tanques.js?v=5"></script>
-<script src="mini-lluvia.js?v=5"></script>
-<script src="mini-bolsa.js?v=5"></script>
-<script src="mini-chile.js?v=5"></script>
-<script src="mini-salta.js?v=5"></script>
-<script src="mini-pinta.js?v=5"></script>
-<script src="mini-karaoke.js?v=5"></script>
-<script src="mini-trufis.js?v=5"></script>
-<script src="mini-vagonetas.js?v=5"></script>
-<script src="mini-ciclope.js?v=5"></script>
-<script src="mini-baileys.js?v=5"></script>
-<script src="sonido.js?v=5"></script>
-<script src="camara.js?v=5"></script>
-<script src="hud.js?v=5"></script>
-<script src="juego.js?v=5"></script>
-<script src="explora.js?v=5"></script>
-<script src="partida.js?v=5"></script>
-<script src="mando.js?v=5"></script>
+<script src="kit.js?v=6"></script>
+<script src="figuras.js?v=6"></script>
+<script src="gestos.js?v=6"></script>
+<script src="vestidor.js?v=6"></script>
+<script src="tablero.js?v=6"></script>
+<script src="terreno.js?v=6"></script>
+<script src="props.js?v=6"></script>
+<script src="mundo.js?v=6"></script>
+<script src="zona-playa.js?v=6"></script>
+<script src="zona-odisea.js?v=6"></script>
+<script src="zona-pradera.js?v=6"></script>
+<script src="zona-valle.js?v=6"></script>
+<script src="zona-altura.js?v=6"></script>
+<script src="zona-volcan.js?v=6"></script>
+<script src="zona-aeropuerto.js?v=6"></script>
+<script src="zona-horizonte.js?v=6"></script>
+<script src="mascota.js?v=6"></script>
+<script src="escena.js?v=6"></script>
+<script src="minis.js?v=6"></script>
+<script src="mini-cima.js?v=6"></script>
+<script src="mini-piso.js?v=6"></script>
+<script src="mini-tanques.js?v=6"></script>
+<script src="mini-lluvia.js?v=6"></script>
+<script src="mini-bolsa.js?v=6"></script>
+<script src="mini-chile.js?v=6"></script>
+<script src="mini-salta.js?v=6"></script>
+<script src="mini-pinta.js?v=6"></script>
+<script src="mini-karaoke.js?v=6"></script>
+<script src="mini-trufis.js?v=6"></script>
+<script src="mini-vagonetas.js?v=6"></script>
+<script src="mini-ciclope.js?v=6"></script>
+<script src="mini-baileys.js?v=6"></script>
+<script src="sonido.js?v=6"></script>
+<script src="camara.js?v=6"></script>
+<script src="hud.js?v=6"></script>
+<script src="juego.js?v=6"></script>
+<script src="explora.js?v=6"></script>
+<script src="partida.js?v=6"></script>
+<script src="mando.js?v=6"></script>
 <script>
 // instalable como programa y jugable sin internet (solo en la página publicada; en las pruebas no se guarda copia)
 if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });

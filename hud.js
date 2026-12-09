@@ -1,7 +1,8 @@
 'use strict';
 /* Lo que se ve encima del tablero: avisos, cartas con botones, el botón del dado, números que flotan, el título de cada zona y el mapita.
    No sabe de reglas: el juego (juego.js) le pide que muestre cosas y espera la respuesta.
-   HUD.E guarda lo que comparten: turbo (sin animación, para pruebas), vel (acelerador) y teclas(e) para lo que no es de aquí. */
+   HUD.E guarda lo que comparten: turbo (sin animación, para pruebas), vel (acelerador) y teclas(e) para lo que no es de aquí.
+   El motor engancha aquí: E.alPaso(k, antes) cada vez que cambia el contador de pasos y E.dadoEspera(sí/no, extra) para el dado que flota. */
 const HUD = (() => {
   const $ = s => document.querySelector(s), PI = Math.PI;
   const E = { turbo: false, vel: 1, teclas: null, son: () => { }, pausa: false };
@@ -14,11 +15,42 @@ const HUD = (() => {
   let avT = 0;
   function aviso(txt, ms = 1300) {
     if (E.turbo) return Promise.resolve();
-    const a = $('#aviso'); a.hidden = true; a.textContent = txt; void a.offsetWidth; a.hidden = false; clearTimeout(avT); avT = setTimeout(() => { a.hidden = true; }, (ms + 500) / E.vel);
+    if (/^Turno de /.test(txt) && foco && foco.def) return turnoDe(txt.slice(9), ms);
+    quitaTurno(); const a = $('#aviso'); a.hidden = true; a.textContent = txt; void a.offsetWidth; a.hidden = false; clearTimeout(avT); avT = setTimeout(() => { a.hidden = true; }, (ms + 500) / E.vel);
     return espera(ms);
   }
-  function numero(n) { if (E.turbo) return; const a = $('#numero'); a.hidden = true; a.textContent = n; void a.offsetWidth; a.hidden = false; clearTimeout(numero.t); numero.t = setTimeout(() => { a.hidden = true; }, 950); }
-  function pasos(k) { const a = $('#pasos'); a.hidden = !(k > 0) || E.turbo; a.textContent = k; }
+  // «Turno de …»: una franja con la cara y el color del que juega entra de lado
+  // es un solo letrero arriba: si llega un aviso se va la franja del turno, y si llega la franja se va el aviso
+  let tuT = 0;
+  function quitaTurno() { const a = $('#turno'); if (a.hidden || a.classList.contains('va')) return; clearTimeout(tuT); a.classList.add('va'); tuT = setTimeout(() => { a.hidden = true; }, 260); }
+  function turnoDe(nombre, ms) {
+    clearTimeout(avT); $('#aviso').hidden = true;
+    const a = $('#turno'), r = (typeof JG !== 'undefined' && JG.RET && JG.RET[foco.who]) || ''; clearTimeout(tuT); a.hidden = true; a.classList.remove('va');
+    a.style.setProperty('--c', foco.def.col); a.innerHTML = (r ? '<img alt="" src="' + r + '">' : '') + '<span><small>Turno de</small><b></b></span>'; a.querySelector('b').textContent = nombre;
+    void a.offsetWidth; a.hidden = false; E.son('turno');
+    tuT = setTimeout(() => { a.classList.add('va'); tuT = setTimeout(() => { a.hidden = true; }, 260); }, (ms + 450) / E.vel);
+    return espera(ms);
+  }
+  // el número del dado, grande sobre la cabeza del que tiró; «4+3» se convierte en la suma; luego se encoge hacia el contador de pasos
+  let numF = null;
+  function numero(n, cls = '') {
+    if (E.turbo) return; const a = $('#numero'), s = String(n), m = s.match(/^(\d+)\+(\d+)$/); numF = foco; a.hidden = true; a.className = 'f ' + cls + (foco ? '' : ' centro');
+    a.innerHTML = m ? '<b>' + m[1] + '<i>+' + m[2] + '</i></b>' : '<b>' + s + '</b>'; void a.offsetWidth; a.hidden = false;
+    [numero.t, numero.t2, numero.t3].forEach(clearTimeout);
+    if (m) numero.t3 = setTimeout(() => { const b = a.firstChild; b.textContent = +m[1] + +m[2]; b.animate([{ transform: 'scale(1.6)', color: '#ffd84d' }, { transform: 'scale(1)' }], { duration: 380, easing: 'cubic-bezier(.2,1.6,.4,1)' }); E.son('pop'); }, 560 / E.vel);
+    numero.t = setTimeout(() => a.classList.add('entra'), (m ? 1150 : 820) / E.vel); numero.t2 = setTimeout(() => { a.hidden = true; }, (m ? 1420 : 1090) / E.vel);
+  }
+  // cuántos pasos le quedan: un globito del color del jugador sobre su cabeza que salta cada vez que baja
+  let pasosAnt = 0;
+  function pasos(k) {
+    const a = $('#pasos'), antes = pasosAnt; k = k > 0 ? k : 0; pasosAnt = k; a.hidden = !k || E.turbo;
+    if (k && !E.turbo) {
+      if (!a.firstChild) a.innerHTML = '<b></b><small></small>'; const b = a.firstChild;
+      if (foco && foco.def) a.style.setProperty('--c', foco.def.col);
+      if (b.textContent !== String(k)) { b.textContent = k; a.lastChild.textContent = k === 1 ? 'paso' : 'pasos'; if (antes) b.animate([{ transform: 'scale(1.55)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'cubic-bezier(.2,1.6,.4,1)' }); }
+    }
+    if (E.alPaso) try { E.alPaso(k, antes); } catch (e) { console.error(e); }
+  }
   // título grande al entrar a una zona
   // con `sube`, arriba sale el letrero de "Level Up" (al pasar a una zona más alta)
   function zona(nombre, sub, sube) {
@@ -30,11 +62,16 @@ const HUD = (() => {
   function evento(o) { const a = $('#evento'); if (!a) return; if (!o || E.turbo) { a.hidden = true; return; } a.innerHTML = `<b>${o.n}</b><span>${o.r > 1 ? 'quedan ' + o.r + ' rondas' : 'última ronda'}</span>`; a.dataset.id = o.id || ''; a.hidden = false; }
 
   /* ---------- cosas que flotan sobre los muñecos ---------- */
-  const flotas = []; let foco = null;
+  const flotas = [], pegados = []; let foco = null;
+  // una etiqueta pegada a algo del tablero (el número de cada dado): marca(obj, texto, clase, altura) y desmarca(lo que devolvió)
+  function marca(obj, txt, cls, dy = 1) { if (E.turbo) return null; const s = el('span', 'peg ' + (cls || ''), '<b></b>'); s.firstChild.textContent = txt; s.style.opacity = 0; $('#flota').appendChild(s); const h = { el: s, o: obj, dy }; pegados.push(h); return h; }
+  function desmarca(h) { if (!h) return; const i = pegados.indexOf(h); if (i >= 0) pegados.splice(i, 1); h.el.classList.add('va'); setTimeout(() => h.el.remove(), 260); }
   function flota(obj, txt, cls) { if (E.turbo) return; const s = el('span', cls || ''); s.textContent = txt; $('#flota').appendChild(s); flotas.push({ el: s, f: obj, t: 0 }); }
   function tick(dt, cam, ancho, alto, v3) {
     const pant = (o, dy) => { v3.copy(o.position); v3.y += dy; v3.project(cam); return [(v3.x * .5 + .5) * ancho, (-v3.y * .5 + .5) * alto, v3.z < 1]; };
     const pa = $('#pasos'); if (foco && !pa.hidden) { const p = pant(foco, 2.55); pa.style.transform = `translate(${p[0]}px,${p[1]}px)`; pa.style.opacity = p[2] ? 1 : 0; }
+    const nu = $('#numero'); if (numF && !nu.hidden) { const p = pant(numF, 2.5); nu.style.transform = `translate(${p[0]}px,${p[1]}px)`; nu.style.opacity = p[2] ? 1 : 0; }
+    for (const h of pegados) { const p = pant(h.o, h.dy); h.el.style.transform = `translate(${p[0]}px,${p[1]}px)`; h.el.style.opacity = p[2] ? 1 : 0; }
     for (let i = flotas.length - 1; i >= 0; i--) {
       const o = flotas[i]; o.t += dt; const p = pant(o.f, 2.2 + o.t * 1.2);
       o.el.style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,-50%) scale(${Math.min(1, o.t * 6)})`; o.el.style.opacity = p[2] ? Math.max(0, Math.min(1, 2.6 - o.t * 2)) : 0;
@@ -74,6 +111,7 @@ const HUD = (() => {
   /* ---------- botón del dado y objetos ----------
      tirar([{ id, n, img }]) muestra el botón y los objetos que se pueden usar. Devuelve el id del objeto elegido (o null). */
   let tiroFin = null, elegido = null;
+  const flotaDado = () => { if (E.dadoEspera) try { E.dadoEspera(true, elegido === 'doble' ? 1 : 0); } catch (e) { console.error(e); } };
   function tirar(objs = [], etiqueta = 'Tirar dado') {
     if (E.turbo) return Promise.resolve(null);
     if (E.pausa) return new Promise(res => enFila.push(() => tirar(objs, etiqueta).then(res)));
@@ -82,11 +120,11 @@ const HUD = (() => {
       $('#bDado').firstChild.textContent = etiqueta + ' ';
       objs.forEach((o, i) => {
         const b = el('button', 'obj', `<img src="${o.img}" alt=""><span>${o.n}</span><kbd>${i + 1}</kbd>`); b.type = 'button'; b.title = o.d || '';
-        b.onclick = () => { elegido = elegido === o.id ? null : o.id; [...lista.children].forEach((x, j) => x.setAttribute('aria-pressed', objs[j].id === elegido)); E.son('tic'); };
+        b.onclick = () => { elegido = elegido === o.id ? null : o.id; [...lista.children].forEach((x, j) => x.setAttribute('aria-pressed', objs[j].id === elegido)); E.son('tic'); flotaDado(); };
         lista.appendChild(b);
       });
-      caja.hidden = false;
-      tiroFin = k => { if (k != null) { const b = lista.children[k]; if (b) b.click(); return; } tiroFin = null; caja.hidden = true; res(elegido); };
+      caja.hidden = false; flotaDado();
+      tiroFin = k => { if (k != null) { const b = lista.children[k]; if (b) b.click(); return; } tiroFin = null; caja.hidden = true; E.usaObj = elegido; res(elegido); };
     });
   }
 
@@ -151,5 +189,8 @@ const HUD = (() => {
     });
   }
 
-  return { E, $, el, espera, pausa, mapaMundo, aviso, numero, pasos, zona, evento, flota, tick, carta, tirar, icoObj, mapaCrea, mapaPinta, set foco(f) { foco = f; }, get foco() { return foco; } };
+  return {
+    E, $, el, espera, pausa, mapaMundo, aviso, numero, pasos, zona, evento, flota, marca, desmarca, tick, carta, tirar, icoObj, mapaCrea, mapaPinta,
+    tira() { if (tiroFin) tiroFin(); }, get tirando() { return !!tiroFin; }, set foco(f) { foco = f; }, get foco() { return foco; }
+  };
 })();

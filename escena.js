@@ -16,6 +16,24 @@ const ESCENA = (() => {
   const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
   const sh = (uniforms, frag, o) => new T.ShaderMaterial(Object.assign({ uniforms, vertexShader: VS, fragmentShader: frag, depthTest: false, depthWrite: false, toneMapped: false }, o));
 
+  // Si la tarjeta de video se reinicia (pasa a veces en celulares o con la gráfica muy ocupada), el dibujo se pierde:
+  // se avisa con un botón para recargar; la partida se guarda cada ronda y sigue con "Continuar".
+  function avisoTrabado(lienzo) {
+    let caja = null;
+    lienzo.addEventListener('webglcontextlost', () => {
+      if (caja) return;
+      caja = document.createElement('div');
+      caja.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(40,30,20,.55);font-family:inherit';
+      caja.innerHTML = '<div style="background:#fffaf0;border-radius:22px;padding:26px 30px;max-width:420px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.3)">'
+        + '<div style="font-size:22px;font-weight:800;color:#4a3426;margin-bottom:10px">La pantalla se trabó</div>'
+        + '<div style="font-size:16px;color:#6b5546;margin-bottom:18px">La tarjeta de video se reinició. Recarga para seguir: tu partida está guardada y sigue con «Continuar».</div>'
+        + '<button style="font:inherit;font-size:18px;font-weight:800;padding:12px 28px;border:0;border-radius:14px;background:#ffc83d;color:#4a3426;cursor:pointer">Recargar</button></div>';
+      caja.querySelector('button').onclick = () => location.reload();
+      document.body.appendChild(caja);
+    });
+    lienzo.addEventListener('webglcontextrestored', () => { if (caja) { caja.remove(); caja = null; } });
+  }
+
   function crea(view, o = {}) {
     const fxOn = o.fx !== false;
     sombraLigera();
@@ -27,6 +45,7 @@ const ESCENA = (() => {
     let pr = prBase, ancho = 1, altoP = 1, nivel = 2, tope = 2.1e6;
     renderer.setPixelRatio(pr); renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
     view.appendChild(renderer.domElement);
+    avisoTrabado(renderer.domElement);
     const scene = new T.Scene(), cam = new T.PerspectiveCamera(46, 1, .5, 1700), env = KIT.envTex(renderer);
     scene.environment = env; scene.fog = new T.Fog('#dcf0f9', 110, 620);
     const SOL = (window.TERRENO && TERRENO.SOL) || new T.Vector3(8, 14, 9).normalize();

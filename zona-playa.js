@@ -58,8 +58,12 @@ MUNDO.zona('playa', ctx => {
   const cam = []; for (const e of Object.values(tab.E)) for (const p of e.pts) if (p.z > 22 && p.x < 66) cam.push(p.x, p.z);
   const dCam = (x, z) => { let d = 1e9; for (let i = 0; i < cam.length; i += 2) { const q = hyp(x - cam[i], z - cam[i + 1]); if (q < d) d = q; } return d; };
   const alta = (o, x, z, r, op) => { if (dCam(x, z) < 5) { console.warn('playa: pieza alta a menos de 5 del camino', f1(x), f1(z)); return null; } return pon(o, x, z, r, op); };
-  const nP = tab.P, nodo = id => nP.find(n => n.id === id), nB = nP.filter(n => n.id < 28), n0 = nodo(0);
-  const nTienda = nB.find(n => n.tipo === 'tienda'), nRobo = nB.find(n => n.tipo === 'robo'), nEstrella = nB.find(n => n.tipo === 'estrella'), nOlas = nB.filter(n => n.sub === 'ola');
+  const nP = tab.P, nB = nP, n0 = nP[0];
+  // casillas por dónde estaban antes de que el tablero tuviera más casillas (para la carreta de helados y las cercas)
+  const VIEJO = { 2: [-5.7, 64.4], 3: [-11.5, 64.4], 13: [-8.8, 39.1], 14: [-3, 38.9], 15: [2.9, 39.1], 16: [8.8, 39.4], 26: [17.7, 63.1], 27: [11.9, 63] };
+  const nodo = id => { const q = VIEJO[id]; return q ? nP.reduce((a, b) => hyp(b.x - q[0], b.z - q[1]) < hyp(a.x - q[0], a.z - q[1]) ? b : a) : nP[id]; };
+  // nEstrella: la casilla de la plaza de la estrella (ahí se puede posar la estrella viajera de la Playa)
+  const nTienda = nB.find(n => n.tipo === 'tienda'), nRobo = nB.find(n => n.tipo === 'robo'), nEstrella = nB.find(n => n.plaza), nOlas = nB.filter(n => n.sub === 'ola');
   const vida = []; anim((t, dt) => { for (const f of vida) f(t, dt); });
 
   /* ---------- rocas con vetas: color por vértice; se juntan aparte en dos mallas (las grandes dan sombra) ---------- */

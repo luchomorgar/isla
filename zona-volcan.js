@@ -36,7 +36,9 @@ MUNDO.zona('volcan', ctx => {
   const dCam = (x, z) => { let m = 1e9; for (const p of ptsCam) { const d = (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z); if (d < m) m = d; } return Math.sqrt(m); };
   const arista = (a, b) => tab.E[a.id + '>' + b.id];
   const S0 = N[tab.entradaVolcan], CIMA = N[tab.cima], SP = tab.SP, PUERTA = N[tab.puertas[2]];
-  const X1 = N[PUERTA.next[0]], QC0 = N[X1.next[0]], QL0 = N[X1.next[1]], QC1 = N[QC0.next[0]], X2 = N[QC1.next[0]], TELA2 = N[X2.next[0]];
+  const X1 = N[tab.X1 != null ? tab.X1 : PUERTA.next[0]], QC0 = N[X1.next[0]], QL0 = N[X1.next[1]], QC1 = N[QC0.next[0]], X2 = N[tab.X2 != null ? tab.X2 : QC1.next[0]], TELA2 = N[X2.next[0]];
+  // los tramos de camino del fin de la quebrada al pie de la espiral (de X2 a S0)
+  const Q2E = (() => { const l = []; for (let n = X2; n && n !== S0 && l.length < 6; n = N[n.next[0]]) { const a = tab.E[n.id + '>' + n.next[0]]; if (a) l.push(a); } return l; })();
   const TESORO = N.find(n => n.zona === 3 && n.sub === 'tesoro'), TIENDA = SP.find(n => n.tipo === 'tienda'), ROBO = SP.find(n => n.tipo === 'robo');
   // punto a un lado de un punto del camino: e = arista, i = índice, d = metros, s = lado (+1 / -1)
   const alLado = (e, i, d, s) => { const n = e.pts.length, a = e.pts[Math.max(0, i - 1)], b = e.pts[Math.min(n - 1, i + 1)], p = e.pts[i]; let tx = b.x - a.x, tz = b.z - a.z; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L; const x = p.x + tz * s * d, z = p.z - tx * s * d; return { x, z, y: alto(x, z), p, tx, tz, lx: tz * s, lz: -tx * s }; };
@@ -284,7 +286,7 @@ MUNDO.zona('volcan', ctx => {
     // pilares de bienvenida. Antes sostenían una telaraña por encima del camino, pero el pilar de la derecha y la tela le tapaban el muñeco a la cámara
     // en las dos casillas de la bifurcación: ese pilar queda en un tocón bajo y la telaraña de bienvenida pasa a la pared de la cuña, detrás del poste
     // (se ve de frente al llegar y ya no se cruza con ninguna cámara)
-    const e = arista(PUERTA, X1), iz = alLado(e, 6, 6.0, 1), de = alLado(e, 6, 6.0, -1), hP = 9.4;
+    const e = arista(N[X1.prev], X1) || arista(PUERTA, X1), iz = alLado(e, 6, 6.0, 1), de = alLado(e, 6, 6.0, -1), hP = 9.4;
     [iz, de].forEach((q, k) => { ponPilar(q.x, q.z, hP, 2.4, true, k ? 2.1 : 0); ocupa(q.x, q.z, 1.6); });
     const c = V3(X1.x + 2.9, X1.y + 9.0, X1.z - 4.4), uW = V3(.9, 0, .43).normalize(), aW = amarres(c, 3, 9).map(a => a.q);
     const twE = telarana(c, uW, Y, 2.5, { rayos: 9, aros: 4, anclas: aW.concat([V3(c.x - 2.6, alto(c.x - 2.6, c.z - 1.25) + .1, c.z - 1.25), V3(c.x + 3.3, alto(c.x + 3.3, c.z + 1.4) + .1, c.z + 1.4)]) });
@@ -306,7 +308,7 @@ MUNDO.zona('volcan', ctx => {
 
   /* --- adornos a lo largo de los caminos de la quebrada --- */
   {
-    const es = EV.filter(e => e.sup === 'canon'); es.push(arista(X2, TELA2), arista(TELA2, S0));
+    const es = EV.filter(e => e.sup === 'canon'); es.push(...Q2E);
     let j = 0, ladoF = 1;
     for (const e of es) for (let i = 0; i < e.pts.length - 1; i++, j++) {
       const p = e.pts[i]; if (e.aire[i]) continue;
@@ -340,7 +342,7 @@ MUNDO.zona('volcan', ctx => {
 
   /* --- el puente de tela: capullos por debajo y abanicos en las puntas --- */
   {
-    const e = arista(QC0, QC1); let i0 = -1, i1 = -1; e.aire.forEach((a, i) => { if (a) { if (i0 < 0) i0 = i; i1 = i; } });
+    const e = (() => { const l = []; for (let n = QC0; n && n !== X2 && l.length < 9; n = N[n.next[0]]) { const a = arista(n, N[n.next[0]]); if (a) l.push(a); } return l.find(a => a.aire.some(Boolean)) || arista(QC0, QC1); })(); let i0 = -1, i1 = -1;   // el tramo del camino corto que cruza el puente de tela e.aire.forEach((a, i) => { if (a) { if (i0 < 0) i0 = i; i1 = i; } });
     if (i0 >= 0) {
       for (let i = i0 + 1; i < i1; i += 2) { const s = i % 4 < 2 ? 1 : -1, q = alLado(e, i, .9, s); capullo(V3(q.x, e.pts[i].y - .25, q.z), rr(1.2, 3), rr(.8, 1.3)); }
       for (const [i, sg] of [[Math.max(0, i0 - 1), -1], [Math.min(e.pts.length - 1, i1 + 1), 1]]) for (const s of [1, -1]) {
@@ -588,7 +590,7 @@ MUNDO.zona('volcan', ctx => {
     };
     const suelta = (r, k, s0, s1, tope, paso) => { for (let i = 0; i < k && MINIS.length < tope; i++) MINIS.push({ r, u0: r.L * (i + ra(0, .6)) / k, s: ra(s0, s1), dir: azar() < .5 ? 1 : -1, w: ra(.3, .52), off: ra(0, 9), hop: ra(paso * .55, paso), rf: ra(.38, .62), f: ra(0, 6.28), v: MINIS.length % 2 }); };
     // por el suelo y las paredes, a los lados del camino (nunca a menos de 2.4 del centro del camino: no pisan camino ni casillas)
-    const es = EV.filter(e => e.sup === 'canon'); for (const e of [arista(X2, TELA2), arista(TELA2, S0)]) if (e && !es.includes(e)) es.push(e);
+    const es = EV.filter(e => e.sup === 'canon'); for (const e of Q2E) if (e && !es.includes(e)) es.push(e);
     for (const e of es) for (let i = 2; i < e.pts.length - 2; i += 2) {
       if (e.aire[i]) continue;
       for (const s of [1, -1]) {

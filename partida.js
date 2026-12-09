@@ -8,10 +8,24 @@
   const son = k => { if (!E.turbo) SON.e(k); }; E.son = son;
   const LEMA = ['Arena, palmeras y olas traviesas', 'La eterna primavera', 'La ciudad en las nubes', 'Telarañas, lava y la cima'];
   const LARGO = {
-    rapida: { n: 'Rápida', rondas: 14, estrella: 8, dados: 2, t: 'Todos tiran dos dados. Las estrellas cuestan 8 monedas.' },
-    normal: { n: 'Normal', rondas: 28, estrella: 12, dados: 1, t: 'Un dado por turno. Las estrellas cuestan 12 monedas.' },
-    larga: { n: 'Larga', rondas: 40, estrella: 20, dados: 1, t: 'Un dado por turno. Las estrellas cuestan 20 monedas.' }
+    rapida: { n: 'Rápida', rondas: 16, estrella: 10, dados: 3, inicio: 14, vuela: [.5, 2], t: 'Tres dados por turno.' },
+    normal: { n: 'Normal', rondas: 30, estrella: 32, dados: 2, t: 'Dos dados por turno.' },
+    larga: { n: 'Larga', rondas: 40, estrella: 32, dados: 1, desvio: 2, t: 'Un dado por turno. Los premios de los desvíos pagan el doble.' }
   };
+  // lo que se afina con las simulaciones (ISLA.reglas lo deja cambiar desde la consola)
+  const REG = {
+    inicio: 10,                                   // monedas al empezar
+    premios: { 1: [10], 2: [10, 3], 3: [10, 5, 2], 4: [10, 6, 3, 1] },   // monedas del minijuego por lugar
+    ventaja: ['dado', 'dos', 'uno'],              // lo que gana cada lugar del minijuego para su próximo turno
+    consuelo: 1,                                  // quien va hasta atrás: cartas buenas y tienda más barata
+    lejos: 1,                                     // la estrella vuela adelante de quienes todavía la necesitan (ver nuevoSitio)
+    vuela: [1.2, 4.6],                            // …a esa distancia, en tiros promedio
+    orden: 1,                                     // cada ronda empieza quien va más atrás
+    ia: [2, 1],                                   // la máquina: cuánto le pesa alejarse de la estrella (si la necesita para la puerta / si no)
+    tv: [3, 2.4],                                 // la máquina: cuántas monedas vale un turno (base + minijuegos)
+    porMinis: { 1: 1.55, 2: 1, 3: .85, 0: .5 }    // el precio de la estrella según cada cuánto hay minijuego (los minijuegos son buena parte de las monedas)
+  };
+  const VENTAJA = { dado: { n: 'Dado extra', c: '+1 dado', d: 'tira un dado más' }, dos: { n: '+2 casillas', c: '+2', d: 'avanza 2 casillas más' }, uno: { n: '+1 casilla', c: '+1', d: 'avanza 1 casilla más' } };
   const OBJ = {
     botas: { n: 'Botas veloces', d: 'Avanzas 3 casillas más de lo que saques.', $: 3 },
     doble: { n: 'Dado doble', d: 'Tiras un dado más y se suman.', $: 5 },
@@ -21,8 +35,7 @@
     cepo: { n: 'Cáscara de plátano', d: 'La dejas en tu casilla: el primer rival que caiga ahí resbala y te paga 6 monedas.', $: 4 },
     cambio: { n: 'Cambiazo', d: 'Cambias de lugar con otro jugador, si tienes las estrellas que pide su zona.', $: 8 }
   }, VENTA = ['botas', 'pase', 'cepo', 'doble', 'escudo', 'cambio', 'trucado'], MOCHILA = 3;
-  const PREMIOS = { 1: [10], 2: [10, 3], 3: [10, 5, 2], 4: [10, 6, 3, 1] };
-  const CLAVE = 'isla.partida.v3', CONF = 'isla.conf.v2', REC = 'isla.records.v1';
+  const CLAVE = 'isla.partida.v4', CONF = 'isla.conf.v2', REC = 'isla.records.v1';
   const leer = k => { try { return JSON.parse(localStorage.getItem(k)) || null; } catch (e) { return null; } };
   const escribir = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
   const conf = Object.assign({ e: {}, look: {}, largo: 'normal', minis: 2, mudo: false, musica: true, calidad: 'auto', dif: 1, rapido: false, equipos: false, tuto: 0 }, leer(CONF));
@@ -38,8 +51,53 @@
   const cerrado = (a, b) => !!(J && J.cerrado && J.cerrado[a + '>' + b]);
   const rival = (p, q) => q !== p && !(J.equipos && q.eq === p.eq);
   const AZUL = () => (ev('alcista') ? 5 : 3) * (J.recta ? 2 : 1), ROJA = () => 3 * (J.recta ? 2 : 1);
-  const precio = id => Math.max(1, OBJ[id].$ - (ev('feria') ? 2 : 0)), cuestaEstrella = () => L.estrella - (ev('rebaja') ? 3 : 0);
+  const precio = (id, p) => Math.max(1, OBJ[id].$ - (ev('feria') ? 2 : 0) - (p && esUltimo(p) ? 2 : 0)), cuestaEstrella = () => { const b = precioBase(); return b - (ev('rebaja') ? Math.round(b / 4) : 0); };
+  const precioBase = (largo = J ? J.largo : conf.largo, mi = conf.minis) => Math.max(5, Math.round(LARGO[largo].estrella * (REG.porMinis[mi] != null ? REG.porMinis[mi] : 1)));
   const st = k => { if (J) (J.st = J.st || {})[k] = (J.st[k] | 0) + 1; };   // cuenta lo que pasa en la partida (para las pruebas)
+  // estadística de la partida (para afinar reglas): por dónde se pasa, qué se elige en cada cruce y de dónde salen las monedas
+  let motivo = 'otro';
+  const mide = () => { if (J && !J.pasa && N) { J.pasa = new Array(N.length).fill(0); J.cae = new Array(N.length).fill(0); J.cruce = {}; J.flujo = {}; J.fotos = []; J.compras = []; } };
+  // las reacciones de los muñecos (gestos.js): se piden y no se esperan, salvo cuando conviene
+  const gesto = (p, tipo, extra) => { if (E.turbo || typeof GESTO === 'undefined' || !GESTO.reacciona) return Promise.resolve(); try { return Promise.resolve(GESTO.reacciona(figs[p.who], tipo, extra)).catch(() => {}); } catch (e) { return Promise.resolve(); } };
+
+  /* ---------- la estrella viajera: una en la Playa, otra en el Valle y otra en la Altura ----------
+     Flota sobre una casilla de su zona; al pasar por ahí se puede comprar. Cuando alguien la compra, vuela a otro lugar de la misma zona
+     (los lugares posibles están repartidos por los lazos y por los desvíos: la Odisea, Querétaro, el Cristo, la mina, los aeropuertos…). */
+  const ZDE = ['de la Playa', 'del Valle', 'de la Altura'];
+  const spots = z => (W.tab.spots && W.tab.spots[z]) || [];
+  const estrellaEn = id => J && J.est ? J.est.indexOf(id) : -1;   // de qué zona es la estrella que está en la casilla id (o -1)
+  // al empezar, cada una en cualquier lugar de su zona (la de la Playa, a más de dos tiros de la salida, para que no la gane quien tira primero)
+  const sitiosIniciales = (largo = 'normal') => { const am = LARGO[largo].dados * 3.5 + .4; return [0, 1, 2].map(z => { const l = spots(z).filter(id => z || dist(W.inicio, id) >= Math.max(9, 2.2 * am)); return elige(l.length ? l : spots(z)); }); };
+  const pintaEstrellas = () => { if (E.turbo || !J || !J.est || !W.viajera) return; J.est.forEach((id, z) => W.viajera.pon(z, id)); };
+  /* a dónde vuela: a otro lugar de su zona, al azar, pero de preferencia a uno que quede adelante (ni encima ni muy lejos) de quienes
+     todavía la necesitan en esa zona; y si alguno va hasta atrás, un poco más cerca de él. Así nadie tiene que dar la vuelta entera por mala suerte. */
+  function nuevoSitio(z) {
+    const a = J.est[z], l = spots(z).filter(id => id !== a), nec = J.jug.filter(q => !q.gano && N[q.nodo].zona === z && puedeComprar(q, z));
+    if (!REG.lejos || !nec.length) return elige(l);
+    const u = nec.find(esUltimo), am = L.dados * 3.5 + .4, vu = L.vuela || REG.vuela, lo = Math.round(vu[0] * am), hi = Math.round(vu[1] * am);
+    const w = l.map(id => { const d = nec.map(q => dist(q.nodo, id)), m = Math.min(...d); return m >= lo && m <= hi ? 1 + (u && dist(u.nodo, id) <= hi ? 1.5 : 0) : m > hi && m < 1e8 ? .15 : .03; });
+    let r = Math.random() * w.reduce((x, y) => x + y, 0); for (let i = 0; i < l.length; i++) { r -= w[i]; if (r <= 0) return l[i]; } return l[0];
+  }
+  async function vuelaEstrella(z) {
+    const a = N[J.est[z]], id = nuevoSitio(z), n = N[id]; J.est[z] = id; st('estrellaVuela');
+    if (E.turbo) return;
+    // la cámara se aleja de lado para ver todo el arco (del lado sur, que es el que mira hacia la montaña), y al final se acerca a donde se posó
+    const f = figs[J.jug[J.turno].who], dx = n.x - a.x, dz = n.z - a.z, D = Math.hypot(dx, dz); let az = Math.atan2(dx, dz) + PI / 2; if (Math.cos(az) < 0) az += PI;
+    J.vuela = z; pinta(); await espera(500);
+    JG.vista('lugar', { x: (a.x + n.x) / 2, z: (a.z + n.z) / 2, dy: 5 + Math.min(12, (12 + D * .22) * .55), d: Math.max(32, D * 1.1 + 18), az, el: .36, giro: 0, foco: 200 }); await espera(900);
+    const dur = W.viajera.vuela(z, id, Math.min(4.2, 2.6 + D / 70)); son('viaje');
+    aviso(`¡La estrella ${ZDE[z]} se fue volando! Ahora está ${n.spot}.`, dur * 1000 + 2300); await espera(dur * 1000 + 200);
+    J.vuela = null; JG.vista('lugar', { x: n.x, z: n.z, d: 15, az, el: .4, dy: 3, giro: .05, foco: 40 }); son('estrella'); pinta();
+    await espera(1900); JG.vista('sigue', f);
+  }
+  // la cámara mira la estrella de cerca (al comprarla)
+  const miraEstrella = (p, z) => { if (E.turbo) return; const n = N[J.est[z]], f = figs[p.who]; JG.vista('lugar', { x: n.x, z: n.z, d: 10.5, az: Math.atan2(f.position.x - n.x, f.position.z - n.z) + .5, el: .3, dy: 3.4, giro: .04, foco: 30 }); };
+  // casillas hasta la estrella de su zona por el camino (sin cruzar puertas); 1e9 si no hay
+  const aEstrella = (p, desde = p.nodo) => { const z = N[desde].zona; return z < 3 && J.est ? dist(desde, J.est[z]) : 1e9; };
+  // en cada zona solo se le vende la estrella a quien todavía la necesita para la puerta de esa zona (1, 2 y 3 estrellas)
+  const pideZ = z => { const g = N[W.puertas[z]]; return g ? g.pide : 3; };
+  const puedeComprar = (p, z) => z < 3 && p.estrellas < pideZ(z);
+  const quiereEstrella = (p, z = N[p.nodo].zona) => puedeComprar(p, z);
   const usaPase = p => { const i = p.objs.indexOf('pase'); if (i < 0) return false; p.objs.splice(i, 1); pinta(p); return true; };
   const nombresEq = e => { const l = J.jug.filter(p => p.eq === e).map(p => p.n); return l.length > 1 ? l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1] : l[0] || ''; };
 
@@ -48,21 +106,41 @@
     if (E.turbo || !J) return;
     $('#ronda').innerHTML = `Ronda <b>${J.ronda}</b> de ${L.rondas}${J.recta ? '<i>×2</i>' : ''}`; $('#ronda').classList.toggle('recta', !!J.recta);
     HUD.evento(J.ev ? { n: EVENTOS[J.ev.id].n, r: J.ev.hasta - J.ronda + 1, id: J.ev.id } : null);
-    $('#jug').innerHTML = J.jug.map((p, i) => `<div class="pj${i === J.turno ? ' act' : ''}${p.pierde ? ' zz' : ''}${p === cambio ? ' pum' : ''}${J.equipos ? ' eq' + p.eq : ''}" style="--c:${DEF[p.who].col}"><img class="ret" src="${RET[p.who]}" alt=""><div class="dat"><b>${p.n}</b><span class="es">${'<u>★</u>'.repeat(p.estrellas)}${'★'.repeat(Math.max(0, 3 - p.estrellas))}</span></div><div class="ob">${p.objs.map(o => `<img src="${HUD.icoObj(o)}" alt="${OBJ[o].n}" title="${OBJ[o].n}">`).join('')}</div><div class="mo">${p.monedas}</div></div>`).join('');
+    $('#jug').innerHTML = J.jug.map((p, i) => `<div class="pj${i === J.turno ? ' act' : ''}${p.pierde ? ' zz' : ''}${p === cambio ? ' pum' : ''}${J.equipos ? ' eq' + p.eq : ''}" style="--c:${DEF[p.who].col}"><img class="ret" src="${RET[p.who]}" alt=""><div class="dat"><b>${p.n}</b><span class="es">${'<u>★</u>'.repeat(p.estrellas)}${'★'.repeat(Math.max(0, 3 - p.estrellas))}</span></div>${p.ventaja && VENTAJA[p.ventaja] ? `<i class="ven" title="Ventaja del minijuego: ${VENTAJA[p.ventaja].d}">${VENTAJA[p.ventaja].c}</i>` : ''}<div class="ob">${p.objs.map(o => `<img src="${HUD.icoObj(o)}" alt="${OBJ[o].n}" title="${OBJ[o].n}">`).join('')}</div><div class="mo">${p.monedas}</div></div>`).join('');
+    // dónde está la estrella de la zona de quien juega
+    const a = J.jug[J.turno], z = a ? N[a.nodo].zona : 3, ch = chipEstrella();
+    if (a && z < 3 && J.est && N[J.est[z]]) {
+      const id = J.est[z], d = dist(a.nodo, id);
+      ch.innerHTML = J.vuela === z ? `<b>★</b> La estrella ${ZDE[z]}<em>va volando…</em>` : `<b>★</b> La estrella ${ZDE[z]}<em>está ${N[id].spot}</em>${!puedeComprar(a, z) ? `<span>${a.n} ya tiene la suya</span>` : d > 0 && d < 200 ? `<span>${a.n} está a ${d} ${d === 1 ? 'casilla' : 'casillas'}</span>` : ''}`; ch.hidden = false;
+    }
+    else ch.hidden = true;
     mapita();
   }
-  const mapita = () => { if (J && !E.turbo && !EXPLORA.abierto) HUD.mapaPinta(J.jug.map((p, i) => { const f = figs[p.who]; return { x: f.position.x, z: f.position.z, col: DEF[p.who].col, letra: p.n[0], act: i === J.turno }; })); };
+  let chEst = null;
+  const chipEstrella = () => { if (!chEst) { chEst = HUD.el('div', 'f'); chEst.id = 'estrellaTxt'; chEst.hidden = true; $('#evento').after(chEst); } return chEst; };
+  const estrellasMapa = () => J && J.est && W.viajera ? J.est.map((id, z) => { const q = W.viajera.pos(z) || N[id]; return { x: q.x, z: q.z, col: '#f2a20c', letra: '★' }; }) : [];
+  const mapita = () => { if (J && !E.turbo && !EXPLORA.abierto) HUD.mapaPinta([...estrellasMapa(), ...J.jug.map((p, i) => { const f = figs[p.who]; return { x: f.position.x, z: f.position.z, col: DEF[p.who].col, letra: p.n[0], act: i === J.turno }; })]); };
   let mapT = 0; JG.cadaCuadro(t => { if (t - mapT > .25) { mapT = t; mapita(); } });
   const cara = (p, g, ms = 1400) => { if (E.turbo) return; const f = figs[p.who]; f.gesto(g); clearTimeout(f.gt); f.gt = setTimeout(() => f.gesto('feliz'), ms / E.vel); };
   const pose = (p, m, ms = 1400) => { if (E.turbo) return; const f = figs[p.who]; f.modo = m; clearTimeout(f.mt); f.mt = setTimeout(() => { f.modo = null; }, ms / E.vel); };
+  // espera a que termine una reacción grande (así el siguiente turno no la corta), con tope por si acaso
+  let ultGesto = Promise.resolve();
+  const esperaGesto = (g, min = 600, tope = 3000) => Promise.all([espera(min), Promise.race([g, espera(tope)])]);
+  const SIN_GESTO = new Set(['robo', 'duelo', 'trading', 'estrella', 'tienda', 'viaje', 'cascara', 'mini', 'cine']);   // esos tienen su propia reacción
   function paga(p, n, callado) {
     const antes = p.monedas; p.monedas = Math.max(0, p.monedas + n); const d = p.monedas - antes;
     if (d > 0) p.ganado = (p.ganado | 0) + d;
+    if (d && J && J.flujo) J.flujo[motivo] = (J.flujo[motivo] || 0) + d;
+    if (d && !SIN_GESTO.has(motivo)) ultGesto = gesto(p, d > 0 ? 'gana' : 'pierde', { n: Math.abs(d) });
     if (d) { HUD.flota(figs[p.who], (d > 0 ? '+' : '−') + Math.abs(d), d > 0 ? 'mas' : 'menos'); if (!callado) son(d > 0 ? 'moneda' : 'malo'); cara(p, d > 0 ? 'feliz' : 'triste'); }
     pinta(p); return d;
   }
   const todos = n => J.jug.forEach((p, i) => paga(p, n, i > 0));
   const ultimo = () => [...J.jug].sort((a, b) => N[a.nodo].rango - N[b.nodo].rango || a.estrellas - b.estrellas || a.monedas - b.monedas)[0];
+  // quien va hasta atrás (si no van todos parejos): le tocan cartas buenas y la tienda le cobra 2 monedas menos
+  const esUltimo = p => { if (!J || J.jug.length < 2) return false; const u = ultimo(); return u === p && J.jug.some(q => q !== p && (N[q.nodo].rango !== N[p.nodo].rango || q.estrellas !== p.estrellas)); };
+  // qué tan adelante va alguien (para que la máquina sepa a quién molestar)
+  const adelante = q => N[q.nodo].rango + q.estrellas * 60 + q.monedas * .4 + (q.gano ? 1e4 : 0);
   const acomoda = (id, salvo) => { if (!E.turbo) JG.acomoda(N[id], J.jug.filter(p => p.nodo === id && p !== salvo).map(p => figs[p.who])); };
   const efecto = (nombre, n) => { if (E.turbo) return 0; const f = W.efectos[nombre]; if (!f) return 0; try { return +f(n) || 0; } catch (e) { console.error('efecto ' + nombre, e); return 0; } };
   const musica = z => { if (!E.turbo) SON.musica(z); };
@@ -81,29 +159,88 @@
     while (q.length) { const [id, d] = q.shift(); if (id === b) return d; for (const nx of N[id].next) if (!vis.has(nx) && N[nx].tipo !== 'puerta') { vis.add(nx); q.push([nx, d + 1]); } }
     return 1e9;
   }
-  // ¿le conviene a la máquina brincar a `dest`? (le acerca a la estrella que le falta, o a la puerta)
-  function conviene(p, dest) {
+  // ¿le conviene a la máquina brincar a `dest`? (le acerca a la estrella viajera que le falta, o a la puerta); k = pasos que le quedaban y pierde al brincar
+  function conviene(p, dest, k = 0) {
     const z = N[p.nodo].zona, g = N[W.puertas[z]]; if (!g) return false;
-    const objs = p.estrellas < g.pide ? N.filter(n => n.zona === z && n.tipo === 'estrella') : N.filter(n => n.next.includes(g.id)); if (!objs.length) return false;
-    const d = id => Math.min(...objs.map(o => dist(id, o.id)));
-    return d(dest) < d(p.nodo);
+    const objs = p.estrellas < g.pide && J.est && z < 3 ? [J.est[z]] : N.filter(n => n.next.includes(g.id)).map(n => n.id); if (!objs.length) return false;
+    const d = id => Math.min(...objs.map(o => dist(id, o)));
+    return d(dest) + 1 < d(p.nodo) - k;
   }
-  // por dónde sigue desde la casilla a
+  /* ---------- cómo piensa la máquina en un cruce ----------
+     Cada camino vale lo que se espera ganar en sus casillas menos el tiempo que cuesta recorrerlo (hasta donde se junta con el otro),
+     más lo que le acerque a la estrella viajera si le hace falta. Quien anda corto de monedas valora más las casillas ricas;
+     quien ya tiene sus estrellas tiene prisa. Cada máquina tiene su carácter (más o menos prisa) y en "fáciles" se equivoca más. */
+  const VPREMIO = { tesoro: 12, quincena: 8, caballo: 6, maleta: 9, ofrenda: 10, veta: 12, mirador: 8 }, VPASA = { tesoro: 12, caballo: 5, maleta: 4, ofrenda: 10, veta: 12, mirador: 5 };
+  const VLUGAR = { farmacia: 4, gorditas: 7, cine: 2, juegos: 3, levelup: 5, bolsa: 0, karaoke: 7 };
+  const VTRAMPA = { ola: -6, derrumbe: -7, bloqueo: -8, telarana: -8, ciclope: -6, videollamada: -4, lava: -14 };
+  function valorCasilla(n, p) {
+    if (estrellaEn(n.id) >= 0) return 0;
+    const t = n.tipo; let v = 0;
+    if (t === 'azul') v = AZUL(); else if (t === 'roja') v = -ROJA(); else if (t === 'sorpresa') v = 1.5; else if (t === 'robo') v = 4; else if (t === 'duelo') v = .5; else if (t === 'tienda') v = 1;
+    else if (t === 'premio') v = (VPREMIO[n.sub] || 6) * (DESVIO.has(n.id) ? xDesvio() : 1); else if (t === 'lugar') v = VLUGAR[n.sub] || 2;
+    else if (t === 'trampa') v = p.objs.includes('escudo') ? 0 : n.sub === 'trading' ? -Math.ceil(p.monedas / 2) : (VTRAMPA[n.sub] || -6);
+    if (J.cepos && J.cepos[n.id] && J.cepos[n.id] !== p.who) v -= 5;
+    return v;
+  }
+  const avanceMedio = () => L.dados * 3.5 + .4, turnoVale = () => REG.tv[0] + (conf.minis ? REG.tv[1] / conf.minis : 0);
+  function utilidad(p, a, o, ops) {
+    const g = N[W.puertas[a.zona]], falta = !!g && p.estrellas < g.pide, c = cuestaEstrella();
+    const urg = (falta ? (p.monedas < c ? .6 : 1) : a.zona === 3 ? 2.8 : 1.4) * (p.ia ? p.ia.prisa : 1), paso = turnoVale() / avanceMedio() * urg;
+    let v = o.pasos.reduce((s, id) => s + (cobraAlPasar(N[id]) ? (VPASA[N[id].sub] || 5) * xDesvio() + (valorCasilla(N[id], p) - (VPASA[N[id].sub] || 5) * xDesvio()) / avanceMedio() : valorCasilla(N[id], p) / avanceMedio()), 0) - o.largo * paso;
+    // el avión de la Playa: con 2 estrellas y para el boleto, se salta todo el Valle
+    if (o.pasos.some(id => N[id].tipo === 'vuelo' && N[N[id].otro].zona > a.zona) && p.estrellas >= pideZ(0) && (p.monedas >= 6 + cuestaEstrella() || p.objs.includes('pase'))) v += 22 * paso;
+    if (quiereEstrella(p) && a.zona < 3 && J.est) {
+      const sE = J.est[a.zona], d = id => 1 + dist(id, sE), dm = Math.min(...ops.map(x => d(x.id)));
+      if (dm < 1e8) v -= Math.min(60, d(o.id) - dm) * paso * (falta ? REG.ia[0] : REG.ia[1]);
+    }
+    return v;
+  }
+  function iaCruce(p, ops, a) {
+    const u = ops.map(o => utilidad(p, a, o, ops)), temp = [4, 2.2, 1.1][conf.dif] || 2.2, mx = Math.max(...u), w = u.map(x => Math.exp((x - mx) / temp));
+    let r = Math.random() * w.reduce((x, y) => x + y, 0); for (let i = 0; i < w.length; i++) { r -= w[i]; if (r <= 0) return ops[i].id; } return ops[0].id;
+  }
+  // los cruces del tablero: para cada opción, las casillas que recorre hasta juntarse con la otra
+  let CRUCES = {};
+  function armaCruces() {
+    CRUCES = {};
+    const bfs = s => { const d = new Map([[s, 0]]), pa = new Map(), q = [s]; while (q.length) { const u = q.shift(); for (const v of N[u].next) if (!d.has(v) && N[v].tipo !== 'puerta') { d.set(v, d.get(u) + 1); pa.set(v, u); q.push(v); } } return { d, pa }; };
+    N.forEach(a => {
+      const op = a.next.filter(id => N[id].tipo !== 'puerta'); if (op.length < 2) return;
+      const b = op.map(bfs); let m = -1, mejor = 1e9;
+      b[0].d.forEach((v, id) => { if (b[1].d.has(id)) { const s = Math.max(v, b[1].d.get(id)) * 100 + v + b[1].d.get(id); if (s < mejor) { mejor = s; m = id; } } });
+      if (m < 0) return;
+      CRUCES[a.id] = { junta: m, op: op.map((s, i) => { const l = []; for (let u = m; u !== s && u != null; u = b[i].pa.get(u)) l.unshift(u); l.unshift(s); l.pop(); return { id: s, pasos: l, largo: l.length + 1 }; }) };
+    });
+  }
+  // por dónde sigue desde la casilla a (y lo apunta para la estadística)
   async function elegir(p, a) {
+    const to = await elegir0(p, a);
+    if (J.cruce && a.next.length > 1 && to != null) {
+      const c = J.cruce[a.id] || (J.cruce[a.id] = {}); c[to] = (c[to] | 0) + 1;
+      // aparte, los cruces donde la estrella (que le sirva) no está en ninguno de los dos caminos
+      const cr = CRUCES[a.id], sE = J.est && a.zona < 3 && quiereEstrella(p, a.zona) ? J.est[a.zona] : -1;
+      if (cr && !cr.op.some(o => o.id === sE || o.pasos.includes(sE))) { const l = (J.cruceL = J.cruceL || {})[a.id] || (J.cruceL[a.id] = {}); l[to] = (l[to] | 0) + 1; }
+    }
+    if (to != null && CRUCES[a.id] && to !== a.next[0] && N[to].tipo !== 'puerta') p.desvios = (p.desvios | 0) + 1;
+    return to;
+  }
+  async function elegir0(p, a) {
     const nx = a.next.filter(id => !cerrado(a.id, id));
     if (nx.length < 2) { if (nx.length < a.next.length && !esIA(p)) aviso('El desvío está cerrado: ' + EVENTOS[J.ev.id].n.toLowerCase() + '.', 1000); return nx[0]; }
     const gid = nx.find(id => N[id].tipo === 'puerta');
     if (gid != null) {
       const g = N[gid], otro = nx.find(id => id !== gid);
       if (p.estrellas >= g.pide) { if (esIA(p) || !(await carta({ img: ico('puerta', g.pide), titulo: `Puerta a ${ZONAS[g.zona]}`, texto: `Ya tienes ${g.pide === 1 ? 'la estrella' : 'las ' + g.pide + ' estrellas'} que pide. ¿Subes?`, bot: ['Subir', 'Quedarme aquí'] }))) return gid; }
-      else aviso(`La puerta a ${ZONAS[g.zona]} pide ${g.pide} ★. ${p.n} tiene ${p.estrellas}.`, 1100);
+      else { st('vueltaSinEstrella' + a.zona); aviso(`La puerta a ${ZONAS[g.zona]} pide ${g.pide} ★. ${p.n} tiene ${p.estrellas}.`, 1100); }
       return otro;
     }
-    if (esIA(p)) {
-      let w = nx.map(id => RUTAS[id] ? RUTAS[id].ia(p) : null); const s = w.reduce((x, y) => x + (y || 0), 0); w = w.map(x => x == null ? Math.max(0, 1 - s) : x);
-      let r = Math.random() * w.reduce((x, y) => x + y, 0); for (let i = 0; i < w.length; i++) { r -= w[i]; if (r <= 0) return nx[i]; } return nx[0];
-    }
-    const i = await carta({ titulo: '¿Por dónde vas?', ancha: 1, bot: nx.map(id => RUTAS[id] || { t: 'Seguir derecho', sub: `El camino de siempre por ${ZONAS[a.zona]}.` }) });
+    const cr = CRUCES[a.id], ops = nx.map(id => (cr && cr.op.find(o => o.id === id)) || { id, pasos: [id], largo: 1 });
+    if (esIA(p)) return iaCruce(p, ops, a);
+    const sE = a.zona < 3 && J.est ? J.est[a.zona] : -1;
+    const i = await carta({ titulo: '¿Por dónde vas?', ancha: 1, bot: ops.map(o => {
+      const r = RUTAS[o.id] || { t: 'Seguir derecho', sub: `El camino de siempre por ${ZONAS[a.zona]}.`, img: ico('azul') }, de = sE >= 0 ? 1 + dist(o.id, sE) : 1e9;
+      return { t: r.t, img: r.img, sub: (cr ? `<b>${o.largo} casillas.</b> ` : '') + r.sub.replace(/\{(\d+)\}/g, (_, v) => Math.round(v * xDesvio())) + (de < 80 ? ` <b class="rumbo">★ Por aquí la estrella está a ${de} ${de === 1 ? 'casilla' : 'casillas'}.</b>` : '') };
+    }) });
     return nx[i];
   }
   // dónde caería si avanza k casillas por el camino de siempre (para que la máquina piense)
@@ -112,30 +249,31 @@
     for (let i = 0; i < k; i++) {
       const a = N[id], gid = a.next.find(x => N[x].tipo === 'puerta'); if (!a.next.length) break;
       id = gid != null && p.estrellas >= N[gid].pide ? gid : (a.next.find(x => x !== gid && !cerrado(a.id, x)) ?? a.next.find(x => x !== gid));
-      if (N[id].tipo === 'estrella') estrella = true; if (N[id].tipo === 'cima') break;
+      if (estrellaEn(id) >= 0) estrella = true; if (N[id].tipo === 'cima') break;
     }
     return { n: N[id], estrella };
   }
   function valor(p, k) {
-    const { n, estrella } = simula(p, k), t = n.tipo; let v = k * .4;
-    if (t === 'cima') return 100;
-    if (estrella && p.estrellas < 3 && p.monedas >= cuestaEstrella()) v += 10;
-    v += t === 'premio' ? 9 : t === 'azul' ? AZUL() : t === 'roja' ? -ROJA() : t === 'robo' ? 4 : t === 'sorpresa' ? 1.5 : t === 'duelo' ? 1 : t === 'trampa' ? (p.objs.includes('escudo') ? -2 : n.sub === 'trading' ? -3 - p.monedas * .5 : -9) : 0;
-    if (J.cepos && J.cepos[n.id] && J.cepos[n.id] !== p.who) v -= 5;
-    return v;
+    const { n, estrella } = simula(p, k); let v = k * .4;
+    if (n.tipo === 'cima') return 100;
+    if (estrella && quiereEstrella(p) && p.monedas >= cuestaEstrella()) v += 12;   // (simula avisa si pasa por la estrella de su zona)
+    return v + valorCasilla(n, p);
   }
 
   /* ---------- casillas ---------- */
-  async function ofreceEstrella(p) {
-    const c = cuestaEstrella();
-    if (p.estrellas >= 3) return;
-    if (p.monedas < c) { if (!esIA(p)) await aviso(`La estrella cuesta ${c} monedas. A ${p.n} le faltan ${c - p.monedas}.`, 1400); return; }
-    if (!esIA(p) && await carta({ img: ico('estrella'), titulo: 'Poste de estrella', texto: `¿Compras una estrella por ${c} monedas? Tienes ${p.monedas}.`, bot: ['Comprar', 'No, gracias'] })) return;
-    paga(p, -c, true); p.estrellas++; son('estrella'); HUD.flota(figs[p.who], '★', 'mas'); pinta(p);
-    await festejo(p, `${p.n} consigue su estrella número ${p.estrellas}.`, 1800);
+  // pasar (o caer) por la casilla donde está la estrella viajera de la zona z
+  async function ofreceEstrella(p, z) {
+    const c = cuestaEstrella(); motivo = 'estrella';
+    if (!puedeComprar(p, z)) { st('estrellaLlena'); if (!esIA(p)) await aviso(p.estrellas >= 3 ? `${p.n} ya tiene sus 3 estrellas.` : `${p.n} ya tiene ${pideZ(z) === 1 ? 'la estrella' : 'las ' + pideZ(z) + ' ★'} que pide la puerta ${ZDE[z]}. Esta estrella se queda para los demás.`, 1600); return; }
+    if (p.monedas < c) { st('estrellaSinMonedas' + z); if (!esIA(p)) await aviso(`La estrella ${ZDE[z]} cuesta ${c} monedas. A ${p.n} le faltan ${c - p.monedas}.`, 1600); return; }
+    miraEstrella(p, z); if (esIA(p)) await espera(900);
+    if (!esIA(p) && await carta({ img: ico('estrella'), titulo: `La estrella ${ZDE[z]}`, texto: `¿La compras por ${c} monedas? Tienes ${p.monedas}.<br><small>Después volará a otro lugar ${ZDE[z]}.</small>`, bot: ['Comprar', 'No, gracias'] })) return;
+    paga(p, -c, true); p.estrellas++; son('estrella'); if (J.compras) J.compras.push([J.ronda, p.asiento | 0, p.nodo]); HUD.flota(figs[p.who], '★', 'mas'); pinta(p);
+    gesto(p, 'estrella'); await festejo(p, `${p.n} consigue su estrella número ${p.estrellas}.`, 1800);
+    await vuelaEstrella(z);
   }
   function iaCompra(p) {
-    const z = N[p.nodo].zona, g = N[W.puertas[z]], reserva = g && p.estrellas < g.pide ? cuestaEstrella() : 0, hay = p.monedas - reserva, tiene = o => p.objs.includes(o), pr = precio;
+    const z = N[p.nodo].zona, g = N[W.puertas[z]], reserva = g && p.estrellas < g.pide ? cuestaEstrella() : 0, hay = p.monedas - reserva, tiene = o => p.objs.includes(o), pr = id => precio(id, p);
     if (hay >= pr('trucado') && !tiene('trucado') && Math.random() < .45) return 'trucado';
     if (hay >= pr('cambio') && !tiene('cambio') && J.jug.some(q => rival(p, q) && !q.gano && N[q.nodo].zona > z && N[q.nodo].zona <= p.estrellas) && Math.random() < .6) return 'cambio';
     if (hay >= pr('escudo') && !tiene('escudo') && z >= 2 && Math.random() < .7) return 'escudo';
@@ -148,16 +286,16 @@
   async function tienda(p) {
     const n = N[p.nodo];
     if (p.objs.length >= MOCHILA) { if (!esIA(p)) await aviso(`La mochila de ${p.n} está llena (${MOCHILA} objetos).`, 1200); return; }
-    const barato = Math.min(...VENTA.map(precio));
+    const barato = Math.min(...VENTA.map(id => precio(id, p))), rebaja = esUltimo(p) && REG.consuelo;
     if (p.monedas < barato) { if (!esIA(p)) await aviso(`Tienda: lo más barato cuesta ${mon(barato)}.`, 1100); return; }
     let pick;
     if (esIA(p)) pick = iaCompra(p);
     else {
-      const i = await carta({ img: ico('tienda'), titulo: ev('feria') ? 'Tienda · día de feria' : 'Tienda', texto: `Tienes <b>${p.monedas}</b> ${p.monedas === 1 ? 'moneda' : 'monedas'} y ${MOCHILA - p.objs.length} ${MOCHILA - p.objs.length === 1 ? 'lugar' : 'lugares'} en la mochila.${ev('feria') ? ' Hoy todo cuesta 2 monedas menos.' : ''}`, ancha: 1, doble: 1, bot: [...VENTA.map(id => ({ t: OBJ[id].n, sub: OBJ[id].d, img: HUD.icoObj(id), der: precio(id), dis: p.monedas < precio(id) })), 'No comprar'] });
+      const i = await carta({ img: ico('tienda'), titulo: ev('feria') ? 'Tienda · día de feria' : 'Tienda', texto: `Tienes <b>${p.monedas}</b> ${p.monedas === 1 ? 'moneda' : 'monedas'} y ${MOCHILA - p.objs.length} ${MOCHILA - p.objs.length === 1 ? 'lugar' : 'lugares'} en la mochila.${ev('feria') ? ' Hoy todo cuesta 2 monedas menos.' : ''}${rebaja ? ' Como vas hasta atrás, te hacen 2 monedas de descuento.' : ''}`, ancha: 1, doble: 1, bot: [...VENTA.map(id => ({ t: OBJ[id].n, sub: OBJ[id].d, img: HUD.icoObj(id), der: precio(id, p), dis: p.monedas < precio(id, p) })), 'No comprar'] });
       pick = VENTA[i];
     }
-    if (!pick) return;
-    efecto('tienda', n); paga(p, -precio(pick), true); p.objs.push(pick); son('compra'); pinta(p);
+    if (!pick) return; motivo = 'tienda';
+    efecto('tienda', n); paga(p, -precio(pick, p), true); p.objs.push(pick); son('compra'); pinta(p);
     await aviso(`${p.n} compra: ${OBJ[pick].n}.`, 1200);
   }
   async function regala(p, por) {
@@ -165,16 +303,16 @@
     const o = elige(['doble', 'doble', 'botas', 'botas', 'escudo', 'trucado', 'pase', 'cepo', 'cambio']); p.objs.push(o); son('objeto'); pinta(p); cara(p, 'wow');
     return aviso(`${por} ${p.n} recibe: ${OBJ[o].n}.`, 1700);
   }
-  async function ofreceViaje(p, tele, alPasar) {
+  async function ofreceViaje(p, tele, alPasar = 0) {
     const n = N[p.nodo], pase = tele && p.objs.includes('pase'), cuesta = tele && !pase ? 3 : 0;
     if (ev('paro')) { if (!esIA(p) && !alPasar) await aviso(tele ? 'Hay paro: hoy el teleférico no funciona.' : 'Hay paro: hoy no pasan los trufis.', 1400); return false; }
     if (n.otro == null || p.monedas < cuesta) { if (tele && !esIA(p)) await aviso('El teleférico cuesta 3 monedas y no te alcanza.', 1300); return false; }
     let si;
-    if (esIA(p)) si = conviene(p, n.otro) && (!tele || pase || p.monedas >= 3 + (p.estrellas < 3 ? L.estrella : 0));
+    if (esIA(p)) si = conviene(p, n.otro, alPasar | 0) && (!tele || pase || p.monedas >= 3 + (p.estrellas < 3 ? Math.min(cuestaEstrella(), 6) : 0));
     else si = !(await carta(tele ? { img: ico('teleferico'), titulo: 'Estación del teleférico', texto: (pase ? 'Con tu Pase dorado cruzas gratis' : 'Por 3 monedas cruzas') + ' la ciudad por el aire hasta la otra estación. ¿Te subes?', bot: ['Subir', 'No'] }
       : { img: ico('trufi'), titulo: 'Parada de trufi', texto: 'El trufi te lleva gratis a la otra parada del valle. ¿Te subes?', bot: ['Subir', 'No'] }));
     if (!si) return false;
-    if (pase) usaPase(p); else if (cuesta) paga(p, -cuesta, true);
+    motivo = 'viaje'; if (pase) usaPase(p); else if (cuesta) paga(p, -cuesta, true);
     efecto(tele ? 'teleferico' : 'trufi', n); aviso(tele ? `${p.n} cruza en teleférico.` : `${p.n} se sube al trufi.`, 1300);
     await viaje(p, n.otro, tele ? 11 : 6, tele ? 1.9 : 1.5); return true;
   }
@@ -187,38 +325,40 @@
     efecto('robo', N[p.nodo]);
     if (quitaEscudo(v)) { son('toc'); cara(v, 'guiño', 1600); return aviso(`${p.n} quiso robarle a ${v.n}, pero su casco lo protege.`, 1700); }
     const n = Math.min(4, v.monedas); paga(v, -n, true); paga(p, n); cara(v, 'triste'); son('risa');
-    await aviso(elige([`${p.n} le quita ${mon(n)} a ${v.n}.`, `${p.n} le quita ${mon(n)} a ${v.n}. Sin rencores.`, `${v.n} pierde ${mon(n)}. Se las llevó ${p.n}.`]), 1500);
+    // las monedas vuelan de quien pierde a quien roba
+    const g = Promise.all([gesto(v, 'robado', { n, de: figs[p.who] }), gesto(p, 'roba', { n, de: figs[v.who] })]);
+    await Promise.all([aviso(elige([`${p.n} le quita ${mon(n)} a ${v.n}.`, `${p.n} le quita ${mon(n)} a ${v.n}. Sin rencores.`, `${v.n} pierde ${mon(n)}. Se las llevó ${p.n}.`]), 1500), esperaGesto(g, 0)]);
   }
   const CARTAS = [
     { t: '¡Cayó la quincena!', x: 'Depósito recibido. Ganas 8 monedas.', f: p => paga(p, 8) },
     { t: 'Mercado alcista', x: 'Hoy todo sube. Todos ganan 3 monedas.', f: () => todos(3) },
-    { t: 'Mercado bajista', x: 'Hoy todo baja. Todos pierden 3 monedas.', f: () => todos(-3) },
-    { t: 'Auditoría', x: 'Encontraron algo raro en tus gastos. Pierdes 5 monedas.', f: p => paga(p, -5) },
+    { mala: 1, t: 'Mercado bajista', x: 'Hoy todo baja. Todos pierden 3 monedas.', f: () => todos(-3) },
+    { mala: 1, t: 'Auditoría', x: 'Encontraron algo raro en tus gastos. Pierdes 5 monedas.', f: p => paga(p, -5) },
     { t: 'Bono de productividad', x: 'Alguien sí trabajó este mes. Ganas 5 monedas.', f: p => paga(p, 5) },
     { t: 'Racha ganadora', x: 'Estás en racha. Tiras el dado otra vez.', f: p => { p.otra = 1; cara(p, 'wow'); } },
-    { t: 'Se cayó el sistema', x: 'Hay que repetir el trámite. Retrocedes 3 casillas.', f: p => atras(p, 3, 'triste') },
+    { mala: 1, t: 'Se cayó el sistema', x: 'Hay que repetir el trámite. Retrocedes 3 casillas.', f: p => atras(p, 3, 'triste') },
     { t: 'Dividendos', x: 'Tus estrellas pagan: 3 monedas por cada estrella que tengas (y 1 de consuelo si no tienes).', f: p => paga(p, p.estrellas ? 3 * p.estrellas : 1) },
     { t: 'Aguinaldo adelantado', x: 'Quien va más atrás recibe 6 monedas.', f: () => paga(ultimo(), 6) },
     { t: 'Regalo de la casa', x: 'Te tocó un objeto gratis.', f: p => regala(p, '') },
     { t: 'Día de suerte', x: 'Encuentras una billetera con 6 monedas… y nadie la reclama.', f: p => paga(p, 6) },
     { t: 'Level Up', x: 'Arreglaste tu CV y te llamaron al día siguiente. Ganas 6 monedas.', f: p => paga(p, 6) },
     { t: 'Beca aprobada', x: 'Te aprobaron la beca. Ganas 7 monedas.', f: p => paga(p, 7) },
-    { t: 'Noche de tacos', x: 'Hoy invitas tú: le das 2 monedas a cada jugador.', f: p => { J.jug.forEach(q => { if (q !== p) { const k = Math.min(2, p.monedas); if (k) { paga(p, -k, true); paga(q, k, true); } } }); } },
+    { mala: 1, t: 'Noche de tacos', x: 'Hoy invitas tú: le das 2 monedas a cada jugador.', f: p => { J.jug.forEach(q => { if (q !== p) { const k = Math.min(2, p.monedas); if (k) { paga(p, -k, true); paga(q, k, true); } } }); } },
     { t: 'Tiramisú casero', x: 'Te quedó tan rico que te lo compran. Ganas 4 monedas.', f: p => paga(p, 4) },
-    { t: 'Función en el Cine Norte', x: 'Palomitas grandes y una cola bien fría. Pierdes 3 monedas, pero sales feliz.', f: p => { paga(p, -3); cara(p, 'feliz', 1800); } },
-    { t: 'Maratón de tu serie', x: 'Otra vez los seis amigos y el sofá naranja. Se te fue el día: tu siguiente dado solo saca 1, 2 o 3.', f: p => { p.lento = 1; } },
+    { mala: 1, t: 'Función en el Cine Norte', x: 'Palomitas grandes y una cola bien fría. Pierdes 3 monedas, pero sales feliz.', f: p => { paga(p, -3); cara(p, 'feliz', 1800); } },
+    { mala: 1, t: 'Maratón de tu serie', x: 'Otra vez los seis amigos y el sofá naranja. Se te fue el día: tu siguiente dado solo saca 1, 2 o 3.', f: p => { p.lento = 1; } },
     { t: 'Noche de karaoke', x: 'Cantaste tan bien que te dejaron propina. Ganas 4 monedas.', f: p => paga(p, 4) },
     { t: 'Día de gimnasio', x: 'Saliste con toda la energía. Tiras el dado otra vez.', f: p => { p.otra = 1; cara(p, 'wow'); } },
-    { t: 'Vuelo retrasado', x: 'Tu avión sale tarde. Retrocedes 2 casillas.', f: p => atras(p, 2, 'triste') },
+    { mala: 1, t: 'Vuelo retrasado', x: 'Tu avión sale tarde. Retrocedes 2 casillas.', f: p => atras(p, 2, 'triste') },
     { t: 'Empieza con el porqué', x: 'Releíste tu libro favorito y lo ves todo claro. Te llevas un objeto.', f: p => regala(p, '') },
     { t: 'Tinto de verano', x: 'Una tarde tranquila en la terraza. Todos ganan 2 monedas.', f: () => todos(2) },
     { t: 'Caja de chocolates', x: 'Te regalaron chocolates y vendiste casi todos. Ganas 3 monedas.', f: p => paga(p, 3) },
     { t: 'Inversión a largo plazo', x: 'No vendiste en la caída y te fue bien: 2 monedas, más 2 por cada estrella que tengas.', f: p => paga(p, 2 + 2 * p.estrellas) },
-    { t: 'Lasaña de domingo', x: 'Comiste de más. Pierdes 2 monedas en antiácidos.', f: p => paga(p, -2) },
+    { mala: 1, t: 'Lasaña de domingo', x: 'Comiste de más. Pierdes 2 monedas en antiácidos.', f: p => paga(p, -2) },
     { t: 'Nevado de café', x: 'Con tanta azúcar vas volando. Tiras el dado otra vez.', f: p => { p.otra = 1; cara(p, 'wow'); } },
     { t: 'Paseo con Frida y Baileys', x: 'Las perritas encontraron algo enterrado: 5 monedas.', f: p => { paga(p, 5); son('ladra'); } },
     { t: 'Partido de pádel', x: 'Ganaste el partido y la apuesta: quien tiene más monedas te paga 3.', f: p => { const r = J.jug.filter(q => q !== p && q.monedas > 0).sort((a, b) => b.monedas - a.monedas)[0]; if (r) { const k = Math.min(3, r.monedas); paga(r, -k, true); paga(p, k); } } },
-    { t: 'Maleta con sobrepeso', x: 'Empacaste de más para el viaje. Pagas 4 monedas.', f: p => paga(p, -4) }
+    { mala: 1, t: 'Maleta con sobrepeso', x: 'Empacaste de más para el viaje. Pagas 4 monedas.', f: p => paga(p, -4) }
   ];
   const TRAMPA = {
     ola: { x: p => `¡Ola gigante! Arrastra a ${p.n} 3 casillas atrás.`, f: p => atras(p, 3) },
@@ -227,41 +367,81 @@
     telarana: { x: p => `${p.n} quedó pegado en la telaraña y pierde su siguiente turno.`, f: p => { p.pierde = 1; } },
     ciclope: { x: p => `El cíclope cobra peaje: ${p.n} pierde 6 monedas.`, f: p => { paga(p, -6); } },
     videollamada: { x: p => `Videollamada sorpresa. ${p.n} va distraído: su siguiente dado solo saca 1, 2 o 3.`, f: p => { p.lento = 1; }, pose: 'triste' },
-    trading: { x: p => `${p.n} se puso a hacer trading… y perdió la mitad de sus monedas.`, f: p => { paga(p, -Math.ceil(p.monedas / 2)); son('trading'); }, pose: 'triste' },
+    trading: { x: p => `${p.n} se puso a hacer trading… y perdió la mitad de sus monedas.`, f: async p => { const k = Math.ceil(p.monedas / 2); motivo = 'trading'; paga(p, -k); son('trading'); await esperaGesto(gesto(p, 'trading', { n: k }), 0, 3600); }, pose: 'triste' },
     lava: { x: p => `¡Lava! ${p.n} regresa a la entrada del volcán.`, f: p => viaje(p, W.entradaVolcan, 9, 1.6) }
   };
   const PREMIO = {
-    tesoro: { x: p => `¡Un tesoro! ${p.n} gana 10 monedas.`, f: p => { paga(p, 10, true); son('monedas'); } },
+    tesoro: { x: p => `¡Un tesoro! ${p.n} gana ${xd(12)} monedas.`, f: p => { paga(p, xd(12), true); son('monedas'); } },
     quincena: { x: p => `¡Cayó la quincena! ${p.n} cobra 8 monedas.`, f: p => { paga(p, 8, true); son('monedas'); } },
     caballo: { x: () => '', f: p => regala(p, 'El caballo de Troya traía un regalo.') },
-    maleta: { x: () => '', f: async p => { paga(p, 4, true); son('monedas'); await regala(p, '¡Apareció la maleta perdida! Traía 4 monedas y algo más.'); } },
-    ofrenda: { x: p => `La ofrenda trae buena fortuna: ${p.n} gana 8 monedas.`, f: p => { paga(p, 8, true); son('monedas'); } },
-    veta: { x: p => `¡Una veta de plata! ${p.n} gana 12 monedas.`, f: p => { paga(p, 12, true); son('monedas'); } },
-    mirador: { x: p => `Desde el mirador se ve todo. ${p.n} gana 5 monedas y vuelve a tirar.`, f: p => { paga(p, 5); p.otra = 1; } }
+    maleta: { x: (p, pasa) => pasa ? `${p.n} ve la maleta perdida y saca ${xd(4)} monedas. Si cae justo ahí, la abre completa.` : '', f: async (p, pasa) => { paga(p, xd(4), true); son('monedas'); if (!pasa) await regala(p, `¡Apareció la maleta perdida! Traía ${xd(4)} monedas y algo más.`); } },
+    ofrenda: { x: p => `La ofrenda trae buena fortuna: ${p.n} gana ${xd(10)} monedas.`, f: p => { paga(p, xd(10), true); son('monedas'); } },
+    veta: { x: p => `¡Una veta de plata! ${p.n} gana ${xd(12)} monedas.`, f: p => { paga(p, xd(12), true); son('monedas'); } },
+    mirador: { x: (p, pasa) => `Desde el mirador se ve todo. ${p.n} gana ${xd(5)} monedas${pasa ? '' : ' y vuelve a tirar'}.`, f: (p, pasa) => { paga(p, xd(5)); if (!pasa) p.otra = 1; } }
   };
+  // en la partida larga (un dado) el desvío cuesta más turnos, así que sus premios pagan más
+  let xDes = 1; const xd = v => Math.round(v * xDes), xDesvio = () => (L && L.desvio) || 1;
+  // los premios de los desvíos se cobran con solo pasar (así el camino largo paga lo que tarda)
+  let DESVIO = new Set();
+  const cobraAlPasar = n => n.tipo === 'premio' && DESVIO.has(n.id);
   async function trampa(p, n) {
     const t = TRAMPA[n.sub] || TRAMPA.ola, f = figs[p.who];
     JG.vista('evento', n); const s = efecto(n.sub, n); son(n.sub === 'ola' ? 'ola' : 'trampa');
     if (quitaEscudo(p)) { cara(p, 'guiño', 1800); await aviso(`¡${SUBS[n.sub]}! El casco salva a ${p.n}.`, Math.max(1700, s * 900)); JG.vista('sigue', f); return; }
-    cara(p, 'triste', 2800); pose(p, t.pose || 'cae', 1500);
+    cara(p, 'triste', 2800); pose(p, t.pose || 'cae', 1500); if (n.sub !== 'trading') gesto(p, 'trampa', { sub: n.sub });
     aviso(t.x(p), 2400); await espera(Math.max(1200, Math.min(2300, s * 650)));
     JG.vista('sigue', f); await t.f(p); pinta(); await espera(650);
   }
-  async function premio(p, n) {
-    const t = PREMIO[n.sub] || PREMIO.tesoro, f = figs[p.who];
+  async function premio(p, n, pasa) {
+    const t = PREMIO[n.sub] || PREMIO.tesoro, f = figs[p.who]; motivo = n.sub; xDes = DESVIO.has(n.id) ? xDesvio() : 1;
     JG.vista('evento', n); const s = efecto(n.sub, n); cara(p, 'wow', 2400); pose(p, 'festeja', 1800);
-    if (t.x(p)) aviso(t.x(p), 2300);
-    await espera(Math.max(900, Math.min(1900, s * 550))); await t.f(p); await espera(900); JG.vista('sigue', f);
+    if (t.x(p, pasa)) aviso((pasa ? 'De paso: ' : '') + t.x(p, pasa), 2300);
+    await espera(Math.max(900, Math.min(1900, s * 550))); await t.f(p, pasa); await espera(pasa ? 500 : 900); JG.vista('sigue', f);
+  }
+  /* ---------- los lugares de la isla: casillas junto a un rincón famoso. La cámara va a verlo y pasa algo distinto en cada uno ---------- */
+  const LUGAR = {
+    farmacia: { t: 'Farmacia Simi', f: async p => {
+      if (p.objs.length < MOCHILA && !p.objs.includes('escudo')) { p.objs.push('escudo'); pinta(p); son('objeto'); gesto(p, 'objeto', { id: 'escudo' }); return `Consulta gratis en la Farmacia Simi: ${p.n} sale con un Casco: la próxima trampa o robo no le hará nada.`; }
+      paga(p, 4); return `Consulta gratis y unas vitaminas en la Farmacia Simi: ${p.n} gana 4 monedas.`; } },
+    gorditas: { t: 'Gorditas de la Cruz', f: p => { paga(p, 7, true); son('monedas'); return `${p.n} se come unas gorditas de la Cruz y sale con toda la energía: gana 7 monedas.`; } },
+    cine: { t: 'Cine Norte', f: async p => {
+      const riv = J.jug.filter(q => rival(p, q) && !q.gano && !q.lento);
+      if (!riv.length) return `En el Cine Norte no hay a quién invitar hoy.`;
+      if (p.monedas < 3) return `Los boletos del Cine Norte cuestan 3 monedas y a ${p.n} no le alcanza.`;
+      let v;
+      if (esIA(p)) v = [...riv].sort((a, b) => adelante(b) - adelante(a))[0];
+      else { const i = await carta({ img: ico('lugar', 0, 'cine'), titulo: 'Cine Norte', texto: 'Por 3 monedas invitas a un rival a una película larguísima: su próximo dado solo saca 1, 2 o 3. ¿A quién invitas?', ancha: 1, bot: [...riv.map(q => ({ t: q.n, sub: `Va en ${ZONAS[N[q.nodo].zona]} con ${q.estrellas} ★.`, img: RET[q.who] })), 'A nadie'] }); v = riv[i]; if (!v) return `${p.n} mejor se guarda sus monedas.`; }
+      motivo = 'cine'; paga(p, -3, true); v.lento = 1; cara(v, 'triste', 2000); gesto(v, 'trampa', { sub: 'cine' }); son('risa'); st('cine');
+      return `${p.n} invita a ${v.n} al Cine Norte: una película de tres horas. El próximo dado de ${v.n} solo saca 1, 2 o 3.`; } },
+    juegos: { t: 'Juegos de Mesa', f: p => { p.otra = 1; cara(p, 'wow'); return `Noche de juegos de mesa: ${p.n} gana la partida y vuelve a tirar el dado.`; } },
+    levelup: { t: 'Level Up', f: async p => { await regala(p, 'Le dan una beca en Level Up.'); return ''; } },
+    bolsa: { t: 'La Bolsa', f: async p => {
+      if (p.monedas < 5) return `${p.n} se asoma a la Bolsa, pero para apostar hacen falta 5 monedas.`;
+      let i;
+      if (esIA(p)) i = p.monedas < cuestaEstrella() || esUltimo(p) ? azar(2) : (Math.random() < .5 ? 2 : azar(2));
+      else i = await carta({ img: ico('lugar', 0, 'bolsa'), titulo: 'La Bolsa', texto: 'Apuestas 5 monedas: ¿la Bolsa sube o baja? Si aciertas, recuperas tus 5 y ganas 5 más.', bot: ['Sube', 'Baja', 'No apuesto'] });
+      if (i === 2) return `${p.n} prefiere no arriesgar en la Bolsa.`;
+      const sube = Math.random() < .5; st('bolsa');
+      if ((i === 0) === sube) { paga(p, 5); return `¡La Bolsa ${sube ? 'sube' : 'baja'}! ${p.n} le atinó y gana 5 monedas.`; }
+      paga(p, -5); return `La Bolsa ${sube ? 'sube' : 'baja'}… ${p.n} apostó a que ${sube ? 'bajaba' : 'subía'} y pierde 5 monedas.`; } },
+    karaoke: { t: 'Karaoke', f: async p => { const d = 1 + azar(6); if (!E.turbo) await JG.tiraDados(figs[p.who], [d], d); paga(p, d * 2, true); son('monedas'); pose(p, 'festeja', 1500); return `${p.n} canta en el karaoke y el público aplaude: sacó ${d} y gana ${d * 2} monedas.`; } }
+  };
+  async function enLugar(p, n) {
+    const lu = LUGAR[n.sub]; if (!lu) return; st('lugares'); const f = figs[p.who], lg = W.lugares && W.lugares[n.lugar];
+    if (!E.turbo && lg) { JG.vista('lugar', Object.assign({ giro: .04, foco: 60 }, lg)); son('evento'); HUD.zona(lu.t, ZONAS[n.zona]); await espera(1900); }
+    const txt = await lu.f(p);
+    if (txt) await carta({ img: ico('lugar', 0, n.sub), titulo: lu.t, texto: txt, bot: ['Seguir'], sola: esIA(p), ms: 2600 });
+    JG.vista('sigue', f); await espera(300);
   }
   /* ---------- lo nuevo: vuelos, túnel, duelos, cáscaras, cambiazo ---------- */
   async function ofreceVuelo(p) {
     const n = N[p.nodo], dest = N[n.otro], sube = dest.zona > n.zona, pase = p.objs.includes('pase'), cuesta = ev('promo') ? 3 : 6, a = sube ? 'La Altura' : 'la Playa';
-    if (sube && p.estrellas < 2) { if (!esIA(p)) await aviso(`Para aterrizar en La Altura hacen falta 2 ★. ${p.n} tiene ${p.estrellas}.`, 1500); return false; }
+    if (sube && p.estrellas < pideZ(0)) { if (!esIA(p)) await aviso(`Para volar a La Altura hace falta la estrella de la Playa.`, 1500); return false; }
     if (!pase && p.monedas < cuesta) { if (!esIA(p)) await aviso(`El vuelo cuesta ${cuesta} monedas y no te alcanza.`, 1300); return false; }
     let si;
-    if (esIA(p)) si = sube && (pase || p.monedas >= cuesta + (p.estrellas < 3 ? cuestaEstrella() : 0) || Math.random() < .3);
+    if (esIA(p)) si = sube && (pase || p.monedas >= cuesta + cuestaEstrella() || Math.random() < .3);
     else si = !(await carta({ img: ico('vuelo'), titulo: sube ? 'Aeropuerto de la Playa' : 'Aeropuerto de El Alto', texto: (pase ? 'Con tu Pase dorado vuelas gratis' : `Por ${cuesta} monedas vuelas`) + ` a ${a}. ¿Te subes al avión?`, bot: ['Volar', 'No'] }));
-    if (!si) return false; st('vuelos');
+    if (!si) return false; st('vuelos'); motivo = 'viaje'; if (sube) p.volo = 1;
     if (!usaPase(p)) paga(p, -cuesta, true);
     const f = figs[p.who]; JG.vista('evento', n); const s = efecto('vuelo', n); son('avion'); aviso(`${p.n} despega rumbo a ${a}.`, 1700); await espera(Math.max(700, Math.min(2600, s * 700)));
     JG.vista('sigue', f); await viaje(p, dest.id, 30, 2.6);
@@ -276,7 +456,7 @@
     let si;
     if (esIA(p)) si = pase || Math.random() < .85;
     else si = !(await carta({ img: ico('atajo'), titulo: 'El túnel de lava', texto: (pase ? 'Con tu Pase dorado pasas gratis por' : 'Por 5 monedas tomas') + ' un atajo escondido que sale más arriba del volcán. ¿Entras?', bot: ['Entrar', 'No'] }));
-    if (!si) return false; st('atajos');
+    if (!si) return false; st('atajos'); motivo = 'viaje';
     if (!usaPase(p)) paga(p, -cuesta, true);
     JG.vista('evento', n); const s = efecto('atajo', n); son('tunel'); aviso(`${p.n} se mete al túnel de lava.`, 1500); await espera(Math.max(500, Math.min(1900, s * 650)));
     JG.vista('sigue', figs[p.who]); await viaje(p, n.otro, 5, 1.5); efecto('atajoSale', N[n.otro]); await espera(500); return true;
@@ -300,7 +480,7 @@
       await aviso(`${p.n} saca ${a} y ${v.n} saca ${b}.`, 1500); gana = a > b ? p : v;
     }
     const pierde = gana === p ? v : p, k = Math.min(6, pierde.monedas);
-    paga(pierde, -k, true); paga(gana, k); gana.duelos = (gana.duelos | 0) + 1; cara(gana, 'risa', 2200); cara(pierde, 'triste', 2200); pose(gana, 'festeja', 1600);
+    paga(pierde, -k, true); paga(gana, k); gana.duelos = (gana.duelos | 0) + 1; gesto(gana, 'duelo-gana'); gesto(pierde, 'duelo-pierde'); cara(gana, 'risa', 2200); cara(pierde, 'triste', 2200); pose(gana, 'festeja', 1600);
     await aviso(k ? `${gana.n} gana el duelo y le quita ${mon(k)} a ${pierde.n}.` : `${gana.n} gana el duelo, pero ${pierde.n} no traía monedas.`, 1900);
   }
   // la cáscara de plátano que alguien dejó en una casilla
@@ -317,9 +497,9 @@
   const pintaCascaras = () => { Object.keys(cascaras).forEach(id => { if (!J || !J.cepos || !J.cepos[id]) cascara(id, false); }); if (J && J.cepos) Object.keys(J.cepos).forEach(id => cascara(+id, true)); };
   async function pisaCascara(p) {
     const w = J.cepos && J.cepos[p.nodo], d = w && J.jug.find(q => q.who === w); if (!d || !rival(p, d)) return;
-    delete J.cepos[p.nodo]; cascara(p.nodo, false); son('resbala'); st('cascaras');
+    delete J.cepos[p.nodo]; cascara(p.nodo, false); son('resbala'); st('cascaras'); motivo = 'cascara';
     if (quitaEscudo(p)) { cara(p, 'guiño', 1800); await aviso(`${p.n} pisa una cáscara de plátano, pero el casco lo salva.`, 1700); return; }
-    const k = Math.min(6, p.monedas); cara(p, 'triste', 2200); pose(p, 'cae', 1400); paga(p, -k, true); paga(d, k);
+    const k = Math.min(6, p.monedas); cara(p, 'triste', 2200); pose(p, 'cae', 1400); paga(p, -k, true); paga(d, k); gesto(p, 'trampa', { sub: 'cascara' });
     await aviso(`${p.n} resbala con la cáscara de ${d.n}` + (k ? ` y le paga ${mon(k)}.` : ', pero no traía monedas.'), 1900);
   }
   // con quién puede cambiar de lugar (hace falta tener las estrellas que pide la zona del otro)
@@ -340,14 +520,16 @@
     pinta(); await aviso(porque, 2400);
   }
   async function caer(p) {
-    const n = N[p.nodo], t = n.tipo;
-    await pisaCascara(p);
-    if (t === 'azul') { paga(p, AZUL()); await espera(600); }
-    else if (t === 'roja') { paga(p, -ROJA()); await espera(600); }
+    const n = N[p.nodo], t = n.tipo; if (J.cae) J.cae[n.id]++;
+    await pisaCascara(p); motivo = n.sub || t;
+    if (estrellaEn(n.id) >= 0) { await espera(400); return; }   // la casilla de la estrella no hace nada más
+    if (t === 'azul') { ultGesto = Promise.resolve(); paga(p, AZUL()); await esperaGesto(ultGesto); }
+    else if (t === 'roja') { ultGesto = Promise.resolve(); paga(p, -ROJA()); await esperaGesto(ultGesto); }
     else if (t === 'vuelo') await ofreceVuelo(p);
     else if (t === 'atajo') await ofreceAtajo(p);
     else if (t === 'duelo') await duelo(p);
-    else if (t === 'sorpresa') { const c = elige(CARTAS); await carta({ img: ico('sorpresa'), titulo: c.t, texto: c.x, bot: ['Seguir'], sola: esIA(p) }); await c.f(p); await espera(650); }
+    else if (t === 'lugar') await enLugar(p, n);
+    else if (t === 'sorpresa') { const c = elige(REG.consuelo && esUltimo(p) ? CARTAS.filter(c => !c.mala) : CARTAS); await carta({ img: ico('sorpresa'), titulo: c.t, texto: c.x, bot: ['Seguir'], sola: esIA(p) }); await c.f(p); await espera(650); }
     else if (t === 'robo') await robar(p);
     else if (t === 'trufi') await ofreceViaje(p, false);
     else if (t === 'teleferico') await ofreceViaje(p, true);
@@ -363,13 +545,15 @@
     let k = n; const f = figs[p.who]; HUD.pasos(k); acomoda(p.nodo, p);
     while (k > 0) {
       const a = N[p.nodo], to = await elegir(p, a); if (to == null) break;
-      const b = N[to]; if (!E.turbo) await JG.camina(f, a, b); p.nodo = to; k--; HUD.pasos(k); son('paso');
+      const b = N[to]; if (!E.turbo) await JG.camina(f, a, b); p.nodo = to; k--; HUD.pasos(k); son('paso'); if (J.pasa) J.pasa[to]++;
       if (b.tipo === 'cima') { p.gano = 1; llegaCima(p); break; }
-      if (b.tipo === 'puerta') { son('puerta'); son('nivel'); cara(p, 'wow'); HUD.zona(ZONAS[b.zona], LEMA[b.zona], true); musica(b.zona); aviso(`¡${p.n} sube de nivel: ${ZONAS[b.zona]}!`, 1500); if (b.zona === 3 && !J.recta) { await espera(2000); await rectaFinal(`${p.n} ya está en el volcán.`); } }
-      if (b.tipo === 'estrella' || b.tipo === 'tienda' || b.tipo === 'teleferico') HUD.pasos(0);   // el globito de pasos estorba en los acercamientos
-      if (b.tipo === 'estrella') await ofreceEstrella(p);
+      if (b.tipo === 'puerta') { son('puerta'); son('nivel'); cara(p, 'wow'); gesto(p, 'puerta'); HUD.zona(ZONAS[b.zona], LEMA[b.zona], true); musica(b.zona); aviso(`¡${p.n} sube de nivel: ${ZONAS[b.zona]}!`, 1500); if (b.zona === 3 && !J.recta) { await espera(2000); await rectaFinal(`${p.n} ya está en el volcán.`); } }
+      const ze = estrellaEn(b.id);
+      if (ze >= 0 || b.tipo === 'tienda' || b.tipo === 'teleferico') HUD.pasos(0);   // el globito de pasos estorba en los acercamientos
+      if (ze >= 0) await ofreceEstrella(p, ze);
       if (b.tipo === 'tienda') await tienda(p);
-      if (b.tipo === 'teleferico' && k > 0 && await ofreceViaje(p, true, true)) { k = 0; p.viajo = 1; }
+      if (k > 0 && cobraAlPasar(b)) { HUD.pasos(0); await premio(p, b, true); HUD.pasos(k); }
+      if (b.tipo === 'teleferico' && k > 0 && await ofreceViaje(p, true, k)) { k = 0; p.viajo = 1; }
       if (b.tipo === 'vuelo' && k > 0 && (esIA(p) ? N[b.otro].zona > b.zona : true) && (HUD.pasos(0), await ofreceVuelo(p))) { k = 0; p.viajo = 1; }
       if (b.tipo === 'atajo' && k > 0 && (HUD.pasos(0), await ofreceAtajo(p))) { k = 0; p.viajo = 1; }
       HUD.pasos(k);
@@ -405,14 +589,15 @@
       }
       usa = null; pedido = 0;
     }
-    if (usa) { p.objs.splice(p.objs.indexOf(usa), 1); pinta(p); son('objeto'); aviso(`${p.n} usa: ${OBJ[usa].n}.`, 1000); }
+    if (usa) { p.objs.splice(p.objs.indexOf(usa), 1); pinta(p); son('objeto'); gesto(p, 'objeto', { id: usa }); aviso(`${p.n} usa: ${OBJ[usa].n}.`, 1000); }
+    const ven = p.ventaja; p.ventaja = null; if (ven) { pinta(p); st('ventajas'); if (!usa) aviso(`Ventaja del minijuego: ${p.n} ${VENTAJA[ven].d}.`, 1100); }
     if (usa === 'trucado' && !esIA(p)) pedido = 1 + await carta({ img: HUD.icoObj('trucado'), titulo: 'Dado a elección', texto: '¿Qué número quieres?', bot: ['1', '2', '3', '4', '5', '6'] });
-    const nd = L.dados + (usa === 'doble' ? 1 : 0); let vals = Array.from({ length: nd }, () => 1 + azar(6));
+    const nd = L.dados + (usa === 'doble' ? 1 : 0) + (ven === 'dado' ? 1 : 0); let vals = Array.from({ length: nd }, () => 1 + azar(6));
     if (usa === 'trucado') vals[0] = pedido || 1 + azar(6);
     if (p.lento) { p.lento = 0; vals = vals.map(v => Math.ceil(v / 2)); }
     if (truco.length) { vals = [Math.min(6, truco.shift())]; }
-    let total = vals.reduce((a, b) => a + b, 0) + (usa === 'botas' ? 3 : 0);
-    if (!E.turbo) { JG.tw(.36, k => { f.fig.position.y = Math.sin(k * PI) * .55; }); await JG.tiraDados(f, vals, usa === 'botas' ? `${total - 3}+3` : total); }
+    const mas = (usa === 'botas' ? 3 : 0) + (ven === 'dos' ? 2 : ven === 'uno' ? 1 : 0); let total = vals.reduce((a, b) => a + b, 0) + mas;
+    if (!E.turbo) { await JG.tiraDados(f, vals, mas ? `${total - mas}+${mas}` : total); }
     return total;
   }
   async function turno(p) {
@@ -421,7 +606,7 @@
     QUIEN.forEach(q => { figs[q].flecha.visible = q === p.who && !E.turbo; figs[q].mira = null; });
     f.mira = f.rumbo; JG.CAM.G.yaw = .38; JG.vista('sigue', f); musica(N[p.nodo].zona);
     if (p.pierde) { p.pierde = 0; cara(p, 'triste', 2200); pose(p, 'triste', 2000); await carta({ img: RET[p.who], titulo: 'Turno perdido', texto: `${p.n} sigue atorado y no tira esta vez.`, bot: ['Ni modo'], sola: esIA(p) }); pinta(); return; }
-    await aviso(`Turno de ${p.n}`, 800);
+    gesto(p, 'turno'); await aviso(`Turno de ${p.n}`, 800);
     let tiros = 0;
     do {
       p.otra = 0; p.viajo = 0; tiros++;
@@ -442,36 +627,40 @@
     else {
       // que no se repita el mismo dos veces seguidas
       const disp = MINI.lista.filter(x => MINI.lista.length < 2 || x.id !== J.miniUlt), m = elige(disp); J.miniUlt = m.id; E.vel = 1;
-      await carta({ img: ico('estrella'), titulo: '¡Minijuego!', texto: `<b>${m.n}</b><br>${m.d || ''}<br><small>${J.equipos ? 'Por equipos: 8 monedas para cada quien del equipo que quede mejor y 3 para los demás.' : `Premios: ${PREMIOS[nj].join(', ')} monedas.`} Quien gana se lleva además un dado doble.</small>`, bot: ['¡Vamos!'] });
+      await carta({ img: ico('estrella'), titulo: '¡Minijuego!', texto: `<b>${m.n}</b><br>${m.d || ''}<br><small>${J.equipos ? 'Por equipos: 8 monedas para cada quien del equipo que quede mejor y 3 para los demás.' : `Premios: ${REG.premios[nj].join(', ')} monedas.`} Y para el siguiente turno: ${textoVentajas(nj)}.</small>`, bot: ['¡Vamos!'] });
       SON.musica(-1);
       orden = await JG.minijuego(m.id, J.jug.map(p => ({ who: p.who, look: p.look, n: p.n, tipo: p.tipo, col: DEF[p.who].col })), conf.mudo, conf.dif);
       if (!Array.isArray(orden) || orden.length !== nj) orden = J.jug.map((_, i) => i);
       JG.verMapa(false); JG.vista('isla'); musica(N[J.jug[0].nodo].zona);
     }
     // premios: cada quien por su lugar; por equipos gana el equipo que en promedio quedó mejor (si empatan, el del primer lugar) y cobra parejo
-    let pr = PREMIOS[nj], g = J.jug[orden[0]], cab = '';
+    let pr = REG.premios[nj], g = J.jug[orden[0]], cab = '';
     if (J.equipos) {
       const pts = [0, 0], cnt = [0, 0]; orden.forEach((ix, lugar) => { const e = J.jug[ix].eq; pts[e] += nj - lugar; cnt[e]++; });
       const m0 = pts[0] / (cnt[0] || 1), m1 = pts[1] / (cnt[1] || 1), eg = m0 === m1 ? J.jug[orden[0]].eq : m0 > m1 ? 0 : 1;
       pr = orden.map(ix => J.jug[ix].eq === eg ? 8 : 3); g = J.jug[orden.find(ix => J.jug[ix].eq === eg)]; cab = `<p>Gana el equipo de <b>${nombresEq(eg)}</b>.</p>`;
     }
-    orden.forEach((ix, lugar) => { const p = J.jug[ix]; p.monedas += pr[lugar] || 0; p.ganado = (p.ganado | 0) + (pr[lugar] || 0); });
-    g.minis = (g.minis | 0) + 1; let extra = ''; if (g.objs.length < MOCHILA) { g.objs.push('doble'); extra = ` ${g.n} se lleva también un dado doble.`; }
+    orden.forEach((ix, lugar) => { const p = J.jug[ix]; p.monedas += pr[lugar] || 0; p.ganado = (p.ganado | 0) + (pr[lugar] || 0); if (J.flujo) J.flujo.mini = (J.flujo.mini || 0) + (pr[lugar] || 0); });
+    g.minis = (g.minis | 0) + 1;
+    // el lugar en el minijuego también cuenta para la carrera: ventaja para el siguiente turno (el último no gana ventaja)
+    orden.forEach((ix, lugar) => { J.jug[ix].ventaja = lugar < nj - 1 ? REG.ventaja[lugar] || null : null; });
     pinta(); son('monedas');
-    if (!E.turbo && hayPersonas()) await carta({ titulo: 'Resultado del minijuego', texto: `${cab}<ol class="podio">${orden.map((ix, lugar) => `<li style="--c:${DEF[J.jug[ix].who].col}"><img src="${RET[J.jug[ix].who]}" alt=""><b>${J.jug[ix].n}</b><span>+${pr[lugar] || 0}</span></li>`).join('')}</ol>${extra}`, bot: ['Seguir'] });
+    if (!E.turbo && hayPersonas()) await carta({ titulo: 'Resultado del minijuego', ancha: 1, texto: `${cab}<ol class="podio">${orden.map((ix, lugar) => { const q = J.jug[ix], v = q.ventaja && VENTAJA[q.ventaja]; return `<li style="--c:${DEF[q.who].col}"><img src="${RET[q.who]}" alt=""><b>${q.n}</b>${v ? `<i class="ven">${v.n}</i>` : ''}<span>+${pr[lugar] || 0}</span></li>`; }).join('')}</ol><p class="nota-ven">La ventaja se usa en el siguiente turno.</p>`, bot: ['Seguir'] });
+    if (!E.turbo) orden.forEach((ix, lugar) => gesto(J.jug[ix], 'mini', { lugar: lugar + 1 }));
   }
+  const textoVentajas = nj => REG.ventaja.slice(0, nj - 1).map((k, i) => `${['1.º', '2.º', '3.º'][i]} ${VENTAJA[k].d}`).join(', ');
   /* ---------- eventos que cambian la isla ---------- */
   const EVENTOS = {
-    erupcion: { n: 'Erupción', t: '¡El volcán entra en erupción!', x: 'El camino corto de la quebrada queda cerrado 3 rondas. La ceniza le quita 3 monedas a quien esté en el volcán.', dur: 3, lugar: 'volcan', est: 'erupcion', cierra: tb => [[tb.Q[1].id, tb.Q[2].id]], al: () => J.jug.forEach(p => { if (N[p.nodo].zona === 3 && !p.gano) paga(p, -3, true); }) },
+    erupcion: { n: 'Erupción', t: '¡El volcán entra en erupción!', x: 'El camino corto de la quebrada queda cerrado 3 rondas. La ceniza le quita 3 monedas a quien esté en el volcán.', dur: 3, lugar: 'volcan', est: 'erupcion', cierra: tb => [[tb.X1, tb.Qc[0].id]], al: () => J.jug.forEach(p => { if (N[p.nodo].zona === 3 && !p.gano) paga(p, -3, true); }) },
     puente: { n: 'Puente tomado', t: '¡Un monstruo marino tomó el puente!', x: 'El desvío a la isla de la Odisea queda cerrado 3 rondas. Quien ya esté allá puede salir por el otro puente.', dur: 3, lugar: 'odisea', est: 'puenteCaido', cierra: tb => [[N.find(n => n.next.includes(tb.O[0].id)).id, tb.O[0].id]] },
     paro: { n: 'Paro de transporte', t: 'Paro de transporte', x: 'No hay trufis ni teleférico durante 2 rondas. Toca caminar.', dur: 2, lugar: 'valle', est: 'paro' },
     feria: { n: 'Día de feria', t: '¡Día de feria!', x: 'Todo en las tiendas cuesta 2 monedas menos durante 3 rondas.', dur: 3, lugar: 'plaza', est: 'feria' },
     alcista: { n: 'Mercado alcista', t: '¡Mercado alcista!', x: 'Las casillas azules dan 5 monedas durante 3 rondas.', dur: 3, lugar: 'oficinas' },
     promo: { n: 'Vuelos en oferta', t: '¡Vuelos en oferta!', x: 'Volar cuesta solo 3 monedas durante 3 rondas.', dur: 3, lugar: 'aeropuertoPlaya' },
-    rebaja: { n: 'Estrellas en oferta', t: '¡Estrellas en oferta!', x: 'Las estrellas cuestan 3 monedas menos durante 2 rondas.', dur: 2 },
+    rebaja: { n: 'Estrellas en oferta', t: '¡Estrellas en oferta!', get x() { return `Las estrellas cuestan ${Math.round(precioBase() / 4)} monedas menos durante 2 rondas.`; }, dur: 2 },
     lluvia: { n: 'Lluvia de monedas', t: '¡Lluvia de monedas!', x: 'Todos reciben 5 monedas.', dur: 0, al: () => todos(5) }
   };
-  const proxEvento = () => J.ronda + (L.rondas <= 14 ? 2 + azar(2) : 3 + azar(3));
+  const proxEvento = () => J.ronda + (L.rondas <= 16 ? 2 + azar(2) : 3 + azar(3));
   function ponEvento(id, hasta) {   // enciende (o al cargar, vuelve a encender) lo que el evento cambia
     const e = EVENTOS[id]; J.ev = { id, hasta }; J.cerrado = {};
     if (e.cierra) e.cierra(W.tab).forEach(([a, b]) => { J.cerrado[a + '>' + b] = 1; });
@@ -487,7 +676,7 @@
       HUD.zona('¡Evento!', e.n); await espera(1500);
       await carta({ titulo: e.t, texto: e.x, bot: ['Seguir'], sola: !hayPersonas(), ms: 3200 });
     }
-    if (e.al) e.al();
+    motivo = 'evento'; if (e.al) e.al();
     pinta();
   }
   async function eventos() {
@@ -498,7 +687,10 @@
     if (J.ronda >= L.rondas) { J.fin = 'rondas'; return; }
     E.vel = 1;
     if (conf.minis > 0 && J.ronda % conf.minis === 0) await minijuego();
-    J.ronda++; pinta();
+    J.ronda++;
+    // cada ronda empieza quien va más atrás (y así hasta quien va adelante): el que va perdiendo llega primero a la estrella
+    const antes = J.jug[0]; if (REG.orden) J.jug = orden().reverse();
+    pinta(); if (!E.turbo && J.jug[0] !== antes) aviso(`Esta ronda empieza ${J.jug[0].n}, que va más atrás.`, 1500);
     await eventos();
     if (J.ronda === L.rondas) await aviso('¡Última ronda!', 1500);
     else if (L.rondas - J.ronda === 4) await rectaFinal('Quedan 5 rondas.');
@@ -507,7 +699,7 @@
     while (!J.fin) {
       guardar();
       await turno(J.jug[J.turno]);
-      if (++J.turno >= J.jug.length) { J.turno = 0; if (J.cima) { J.fin = 'cima'; break; } await finRonda(); }
+      if (++J.turno >= J.jug.length) { J.turno = 0; if (J.fotos) J.fotos.push([...J.jug].sort((a, b) => a.asiento - b.asiento).map(p => [N[p.nodo].zona, N[p.nodo].rango, p.estrellas, p.monedas, p.gano | 0])); if (J.cima) { J.fin = 'cima'; break; } await finRonda(); }
     }
   }
   const baraja = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = azar(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -515,13 +707,13 @@
   const puedeEquipos = lista => { const q = lista.map(x => x[0]); return q.includes('lucho') && q.includes('yorka') && q.length > 2; };
   const nuevaJ = (largo, lista) => {
     const eq = !!conf.equipos && puedeEquipos(lista), L0 = LARGO[largo];
-    return { largo, ronda: 1, turno: 0, fin: null, equipos: eq, ev: null, evProx: L0.rondas <= 14 ? 2 + azar(2) : 3 + azar(2), cerrado: {}, cepos: {}, recta: 0,
-      jug: baraja(lista).map(([who, tipo]) => ({ who, tipo, n: DEF[who].name, look: conf.look[who], monedas: 10, estrellas: 0, nodo: W.inicio, pierde: 0, lento: 0, objs: [], eq: eq ? (who === 'lucho' || who === 'yorka' ? 0 : 1) : null, minis: 0, ganado: 0, duelos: 0 })) };
+    return { largo, ronda: 1, turno: 0, fin: null, equipos: eq, ev: null, evProx: L0.rondas <= 16 ? 2 + azar(2) : 3 + azar(2), cerrado: {}, cepos: {}, recta: 0, est: sitiosIniciales(largo),
+      jug: baraja(lista).map(([who, tipo], asiento) => ({ who, tipo, asiento, n: DEF[who].name, look: conf.look[who], monedas: L0.inicio || REG.inicio, estrellas: 0, nodo: W.inicio, pierde: 0, lento: 0, objs: [], eq: eq ? (who === 'lucho' || who === 'yorka' ? 0 : 1) : null, minis: 0, ganado: 0, duelos: 0, ventaja: null, ia: { prisa: +(.8 + Math.random() * .45).toFixed(2) } })) };
   };
   function guardar() {
     if (E.turbo || !J || J.fin) return;
-    escribir(CLAVE, { v: 3, largo: J.largo, ronda: J.ronda, turno: J.turno, cima: J.cima || 0, equipos: J.equipos, ev: J.ev, evProx: J.evProx, evUlt: J.evUlt, cepos: J.cepos, recta: J.recta, miniUlt: J.miniUlt,
-      jug: J.jug.map(p => ({ who: p.who, tipo: p.tipo, monedas: p.monedas, estrellas: p.estrellas, nodo: p.nodo, pierde: p.pierde || 0, lento: p.lento || 0, objs: p.objs, gano: p.gano || 0, eq: p.eq, minis: p.minis | 0, ganado: p.ganado | 0, duelos: p.duelos | 0 })) });
+    escribir(CLAVE, { v: 4, largo: J.largo, ronda: J.ronda, turno: J.turno, cima: J.cima || 0, equipos: J.equipos, ev: J.ev, evProx: J.evProx, evUlt: J.evUlt, cepos: J.cepos, recta: J.recta, miniUlt: J.miniUlt, est: J.est,
+      jug: J.jug.map(p => ({ who: p.who, tipo: p.tipo, monedas: p.monedas, estrellas: p.estrellas, nodo: p.nodo, pierde: p.pierde || 0, lento: p.lento || 0, objs: p.objs, gano: p.gano || 0, eq: p.eq, minis: p.minis | 0, ganado: p.ganado | 0, duelos: p.duelos | 0, ventaja: p.ventaja || null, ia: p.ia, asiento: p.asiento | 0 })) });
   }
   // premios del final: una estrella extra a quien ganó más minijuegos y otra a quien juntó más monedas en toda la partida
   function premiosFinales() {
@@ -554,7 +746,7 @@
     // la isla empieza sin eventos; al continuar una partida se vuelve a encender el que estaba
     ['erupcion', 'puenteCaido', 'paro', 'feria'].forEach(k => W.estado(k, false)); W.estado('recta', !!J.recta);
     if (J.ev && EVENTOS[J.ev.id]) ponEvento(J.ev.id, J.ev.hasta); else { J.ev = null; J.cerrado = {}; }
-    J.cepos = J.cepos || {}; pintaCascaras(); $('#bRap').setAttribute('aria-pressed', !!conf.rapido);
+    J.cepos = J.cepos || {}; pintaCascaras(); pintaEstrellas(); $('#bRap').setAttribute('aria-pressed', !!conf.rapido);
     if (nueva) await paseo();
     $('#hud').hidden = false; JG.vista('sigue', figs[J.jug[J.turno].who]); pinta();
     if (nueva && hayPersonas() && !conf.tuto) await tutorial();
@@ -564,10 +756,10 @@
   async function tutorial() {
     const T = [
       [ico('cima'), 'La meta', 'Gana quien llegue primero a la <b>cima del volcán</b>. La isla sube en cuatro zonas: la Playa, el Valle, la Altura y el Volcán.'],
-      [ico('estrella'), 'Estrellas y puertas', `Entre zona y zona hay una puerta que pide 1, 2 y 3 estrellas. Las estrellas se compran con monedas en los <b>postes de estrella</b>.`],
-      [ico('azul'), 'Las casillas', 'Las azules dan monedas y las rojas quitan. Hay sorpresas, premios, trampas, tiendas, duelos y hasta aeropuertos. En <b>¿Cómo se juega?</b> está la lista completa.'],
+      [ico('estrella'), 'La estrella viajera', `Entre zona y zona hay una puerta que pide 1, 2 y 3 estrellas. En la Playa, el Valle y la Altura flota una <b>estrella viajera</b>: pasa por su casilla con ${precioBase()} monedas y es tuya. Luego vuela a otro rincón de la zona, a veces a un desvío. Arriba a la derecha dice dónde está.`],
+      [ico('azul'), 'Las casillas', 'Las azules dan monedas y las rojas quitan. Hay sorpresas, premios, trampas, tiendas, duelos, aeropuertos y <b>lugares de la isla</b> como el Cine Norte o la Farmacia Simi, cada uno con su sorpresa. En <b>¿Cómo se juega?</b> está la lista completa.'],
       [HUD.icoObj('doble'), 'Objetos', 'En la tienda compras objetos: dados extra, un casco, la cáscara de plátano o el cambiazo. Elígelos <b>antes de tirar el dado</b>.'],
-      [ico('duelo'), 'Minijuegos y eventos', 'Cada cierto número de rondas hay un <b>minijuego</b> que reparte monedas. Y de vez en cuando la isla cambia: una erupción, un paro, una feria…']
+      [ico('duelo'), 'Minijuegos y eventos', 'Cada cierto número de rondas hay un <b>minijuego</b> que reparte monedas y ventajas: el 1.º tira un dado extra en su siguiente turno, el 2.º avanza 2 casillas más y el 3.º, 1 más. Y de vez en cuando la isla cambia: una erupción, un paro, una feria…']
     ];
     for (let i = 0; i < T.length; i++) { const r = await carta({ img: T[i][0], titulo: T[i][1], texto: T[i][2], bot: i < T.length - 1 ? ['Siguiente', 'Saltar'] : ['¡A jugar!'] }); if (r === 1) break; }
     conf.tuto = 1; escribir(CONF, conf);
@@ -584,6 +776,7 @@
     $('#hud').hidden = true; HUD.foco = null; HUD.pasos(0); HUD.evento(null); JG.verMapa(false);
     QUIEN.forEach(q => { figs[q].flecha.visible = false; });
     J.jug.forEach(p => { const x = figs[p.who]; clearTimeout(x.gt); clearTimeout(x.mt); x.gesto(ganan(p) ? 'risa' : 'triste'); x.modo = ganan(p) ? 'festeja' : 'triste'; x.mira = null; });
+    r.forEach((p, i) => gesto(p, 'final', { lugar: eqs ? (ganan(p) ? 1 : 2) : i + 1 }));
     JG.vista('lugar', { x: f.position.x, z: f.position.z, dy: 1.25, d: 7.5, az: f.rotation.y + .3, el: .1, giro: .16, ritmo: 2.2, foco: 30 });
     if (J.fin === 'cima') { const n = N[W.cima]; efecto('cima', n); fuegos = setInterval(() => efecto('cima', n), 5200); }
     const arriba = r.filter(p => p.gano).length;
@@ -626,7 +819,7 @@
     const hayMaq = act.some(q => conf.e[q] === 'maquina'), pe = puedeEquipos(act.map(q => [q]));
     $('#opDif').hidden = !hayMaq; $('#difs').innerHTML = DIFS.map((n, k) => `<button type="button" data-k="${k}" aria-pressed="${k === conf.dif}">${n}</button>`).join('');
     $('#opEq').hidden = !pe; $('#equipos').innerHTML = [['Todos contra todos', false], ['Lucho y Yorka contra los demás', true]].map(([n, v]) => `<button type="button" data-k="${v ? 1 : 0}" aria-pressed="${!!conf.equipos === v}">${n}</button>`).join('');
-    const l = LARGO[conf.largo]; $('#largoTxt').textContent = `${l.t} Máximo ${l.rondas} rondas.` + (pe && conf.equipos ? ' Por equipos: gana el equipo que ponga a alguien en la cima; si se acaban las rondas, el que sume más estrellas.' : '');
+    const l = LARGO[conf.largo]; $('#largoTxt').textContent = `${l.t} Cada estrella cuesta ${precioBase(conf.largo)} monedas. Máximo ${l.rondas} rondas.` + (pe && conf.equipos ? ' Por equipos: gana el equipo que ponga a alguien en la cima; si se acaban las rondas, el que sume más estrellas.' : '');
     const b = $('#bJugar'); b.disabled = act.length < 2; b.textContent = act.length < 2 ? 'Faltan jugadores' : '¡A jugar!';
     // los que juegan posan en la playa, de cara a la cámara
     QUIEN.forEach(q => { figs[q].visible = false; });
@@ -649,8 +842,9 @@
   $('#bCont').onclick = () => {
     const s = leer(CLAVE); if (!s || !LARGO[s.largo]) return; SON.despierta();
     J = { largo: s.largo, ronda: s.ronda, turno: s.turno, fin: null, cima: s.cima || 0, equipos: !!s.equipos, ev: s.ev || null, evProx: s.evProx || s.ronda + 2, evUlt: s.evUlt, cerrado: {}, cepos: s.cepos || {}, recta: s.recta || 0, miniUlt: s.miniUlt,
-      jug: s.jug.filter(p => DEF[p.who] && N[p.nodo]).map(p => Object.assign({ n: DEF[p.who].name, look: conf.look[p.who], objs: [], lento: 0, eq: null, minis: 0, ganado: 0, duelos: 0 }, p)) };
-    J.jug.forEach(p => { p.objs = (p.objs || []).filter(o => OBJ[o]); });
+      est: Array.isArray(s.est) && s.est.length === 3 && s.est.every((id, z) => spots(z).includes(id)) ? s.est : sitiosIniciales(s.largo),
+      jug: s.jug.filter(p => DEF[p.who] && N[p.nodo]).map(p => Object.assign({ n: DEF[p.who].name, look: conf.look[p.who], objs: [], lento: 0, eq: null, minis: 0, ganado: 0, duelos: 0, ventaja: null, ia: { prisa: 1 } }, p)) };
+    J.jug.forEach(p => { p.objs = (p.objs || []).filter(o => OBJ[o]); if (p.ventaja && !VENTAJA[p.ventaja]) p.ventaja = null; });
     if (J.jug.length < 2) return; J.turno = Math.min(J.turno, J.jug.length - 1); son('puerta'); empieza(false);
   };
   $('#bMini').onclick = async () => {
@@ -702,17 +896,19 @@
     SON.conf(conf); JG.calidad(conf.calidad);
     W = await JG.arma(conf.look); N = JG.N;
     const tb = W.tab;
+    // lo que ofrece cada desvío (la carta del cruce agrega cuántas casillas son y a cuántas queda la estrella)
     RUTAS = {
-      [tb.O[0].id]: { t: 'Cruzar a la isla de la Odisea', sub: 'Un desvío largo con estrella, tesoro y el caballo de Troya. Cuidado con el cíclope.', img: ico('premio', 0, 'caballo'), ia: p => p.estrellas < 3 ? .4 : .08 },
-      [tb.CR[0].id]: { t: 'Subir al cerro del Cristo', sub: 'Un desvío corto con estrella y un mirador con premio.', img: ico('premio', 0, 'mirador'), ia: p => p.estrellas < 3 ? .5 : .12 },
-      [tb.Q[2].id]: { t: 'La quebrada de las arañas', sub: 'El camino corto. Hay una telaraña más.', img: ico('trampa', 0, 'telarana'), ia: () => .6 },
-      [tb.Q[5].id]: { t: 'El camino largo', sub: 'Dos casillas más, tranquilo y con un tesoro.', img: ico('premio', 0, 'tesoro'), ia: () => .4 },
-      [tb.AP[0].id]: { t: 'Ir al aeropuerto de la Playa', sub: 'Un desvío con la maleta perdida y un duelo. Desde ahí se vuela a La Altura (6 monedas y 2 estrellas).', img: ico('vuelo'), ia: p => p.estrellas >= 2 && p.monedas >= 6 ? .75 : .2 },
-      [tb.QR[0].id]: { t: 'Pasear por Querétaro', sub: 'Un desvío por los arcos, con tienda, la ofrenda y un duelo.', img: ico('premio', 0, 'ofrenda'), ia: p => p.estrellas < 1 ? .35 : .15 },
-      [tb.EA[0].id]: { t: 'Ir al aeropuerto de El Alto', sub: 'Un desvío corto con un duelo y vuelos a la Playa. Termina en el teleférico.', img: ico('vuelo'), ia: () => .15 },
-      [tb.MI[0].id]: { t: 'Bajar a la mina', sub: 'Un desvío con una veta de plata que da 12 monedas… y un derrumbe.', img: ico('premio', 0, 'veta'), ia: p => p.estrellas < 3 ? .35 : .15 }
+      [tb.O[0].id]: { t: 'Cruzar a la isla de la Odisea', sub: 'El desvío más largo: el caballo de Troya y un tesoro de {12} monedas que te llevas con solo pasar, y una tienda. Cuidado con el cíclope.', img: ico('premio', 0, 'caballo') },
+      [tb.AP[0].id]: { t: 'Ir al aeropuerto de la Playa', sub: 'La maleta perdida ({4} monedas al pasar) y un duelo. Con la estrella de la Playa y 6 monedas vuelas directo a La Altura (ahí te faltarán 2 ★).', img: ico('vuelo') },
+      [tb.QR[0].id]: { t: 'Pasear por Querétaro', sub: 'La ofrenda ({10} monedas al pasar), las gorditas de la Cruz, una tienda y un duelo.', img: ico('lugar', 0, 'gorditas') },
+      [tb.CR[0].id]: { t: 'Subir al cerro del Cristo', sub: 'Un mirador que da {5} monedas al pasar (y si caes ahí, tiras otra vez). Te saltas un bloqueo.', img: ico('premio', 0, 'mirador') },
+      [tb.EA[0].id]: { t: 'Ir al aeropuerto de El Alto', sub: 'Otra maleta perdida ({4} monedas al pasar), un duelo y vuelos a la Playa. Te saltas una videollamada.', img: ico('vuelo') },
+      [tb.MI[0].id]: { t: 'Bajar a la mina', sub: 'Una veta de plata que da {12} monedas al pasar… y un derrumbe. Te saltas el teleférico.', img: ico('premio', 0, 'veta') },
+      [tb.Qc[0].id]: { t: 'La quebrada de las arañas', sub: 'El camino corto, pero con una telaraña.', img: ico('trampa', 0, 'telarana') },
+      [tb.Ql[0].id]: { t: 'El camino largo', sub: 'Dos casillas más, sin telarañas y con un tesoro (si caes en él).', img: ico('premio', 0, 'tesoro') }
     };
-    $('#lista').innerHTML = Object.keys(TIPOS).map(k => `<li><img src="${ico(k, 1, k === 'trampa' ? 'ola' : k === 'premio' ? 'tesoro' : null)}" alt=""><span><b>${TIPOS[k].n}.</b> ${TIPOS[k].d}</span></li>`).join('');
+    armaCruces(); DESVIO = new Set(['O', 'AP', 'QR', 'CR', 'EA', 'MI'].flatMap(k => (tb[k] || []).map(n => n.id)));
+    $('#lista').innerHTML = Object.keys(TIPOS).map(k => `<li><img src="${ico(k, 1, k === 'trampa' ? 'ola' : k === 'premio' ? 'tesoro' : k === 'lugar' ? 'cine' : null)}" alt=""><span><b>${TIPOS[k].n}.</b> ${TIPOS[k].d}</span></li>`).join('');
     $('#listaObj').innerHTML = VENTA.map(k => `<li><img src="${HUD.icoObj(k)}" alt=""><span><b>${OBJ[k].n}</b> (${OBJ[k].$} monedas). ${OBJ[k].d}</span></li>`).join('');
     $('#bCont').hidden = !leer(CLAVE); $('#bMini').hidden = !(typeof MINI !== 'undefined' && MINI.lista.length);
     portada(); pintaInicio(); JG.CAM.corta(); $('#inicio').hidden = false; $('#carga').hidden = true;
@@ -721,18 +917,50 @@
   // para pruebas desde la consola
   window.ISLA = {
     get J() { return J; }, get N() { return N; }, get W() { return W; }, JG, conf, LARGO, OBJ,
-    turbo: v => { E.turbo = v; }, vel: v => { E.vel = v; }, truco: a => { truco = a; }, evento: id => nuevoEvento(id), finEvento: () => { quitaEvento(); pinta(); }, EVENTOS, records: verRecords,
+    turbo: v => { E.turbo = v; }, vel: v => { E.vel = v; }, REG, get CRUCES() { return CRUCES; },
+    // cambia reglas para probar: ISLA.reglas({ REG: {...}, normal: { estrella: 15, rondas: 30 }, pide: [1, 2, 3] })
+    reglas(o = {}) { Object.assign(REG, o.REG || {}); Object.keys(LARGO).forEach(k => { if (o[k]) Object.assign(LARGO[k], o[k]); }); if (o.pide) W.puertas.forEach((g, z) => { if (N[g] && o.pide[z] != null) N[g].pide = o.pide[z]; }); return { REG, LARGO }; }, truco: a => { truco = a; }, evento: id => nuevoEvento(id), finEvento: () => { quitaEvento(); pinta(); }, EVENTOS, records: verRecords,
     pon(i, nodo, monedas, estrellas, objs) { const p = J.jug[i]; if (nodo != null) { p.nodo = nodo; JG.coloca(figs[p.who], N[nodo]); } if (monedas != null) p.monedas = monedas; if (estrellas != null) p.estrellas = estrellas; if (objs) p.objs = objs; pinta(); },
-    async sim(veces = 30, largo = 'normal', nj = 4, equipos = false) {   // juega partidas completas entre máquinas, sin animación, para afinar reglas
-      const res = [], sum = {}; E.turbo = true; const minis0 = conf.minis, eq0 = conf.equipos; conf.equipos = equipos;
+    // juega partidas completas entre máquinas, sin animación, para afinar reglas; o = { minis } y devuelve un resumen con todo lo medido
+    async sim(veces = 30, largo = 'normal', nj = 4, equipos = false, o = {}) {
+      const res = [], sum = {}; E.turbo = true; const minis0 = conf.minis, eq0 = conf.equipos; conf.equipos = equipos; if (o.minis != null) conf.minis = o.minis;
+      const tb = W.tab, grupo = new Array(N.length).fill('?'), GR = { P: 'Playa', O: 'Odisea', AP: 'Aeropuerto playa', QR: 'Querétaro', S1: 'Subida 1', V: 'Valle', CR: 'Cristo', S2: 'Subida 2', A: 'Altura', EA: 'El Alto', MI: 'Mina', Q: 'Quebrada', SP: 'Espiral' };
+      Object.keys(GR).forEach(k => (tb[k] || []).forEach(n => { grupo[n.id] = GR[k]; })); grupo[tb.cima] = 'Espiral';
+      const pasa = new Array(N.length).fill(0), cae = new Array(N.length).fill(0), cruce = {}, cruceL = {}, flujo = {}, estR = [], rEst = [[], [], [], [], [], []];
+      let lidGana = 0, ultTop2 = 0, ultGana = 0, nMit = 0, volaron = 0, volaronGanan = 0; const lugarFin = {}, posFin = [];
+      const rk = f => f.map((x, i) => i).sort((a, b) => f[b][4] - f[a][4] || f[b][1] - f[a][1] || f[b][2] - f[a][2] || f[b][3] - f[a][3]);
       for (let i = 0; i < veces; i++) {
-        J = nuevaJ(largo, QUIEN.slice(0, nj).map(q => [q, 'maquina'])); L = LARGO[largo]; await corre(); premiosFinales(); const g = orden()[0], rf = J.st && J.st.recta;
+        J = nuevaJ(largo, QUIEN.slice(0, nj).map(q => [q, 'maquina'])); L = LARGO[largo]; mide(); await corre(); premiosFinales();
+        const ord = orden(), g = ord[0]; if (o.guarda) window.__ultJ = J;
         Object.keys(J.st || {}).forEach(k => { sum[k] = (sum[k] | 0) + J.st[k]; });
-        res.push({ fin: J.fin, ronda: J.ronda, gana: g.who, asiento: J.jug.indexOf(g), eq: J.equipos ? ordenEq()[0].e : -1, bonos: J.jug.map(p => p.bono | 0).join(''), estrellas: J.jug.map(p => p.estrellas).join(''), zonas: J.jug.map(p => N[p.nodo].zona).join(''), monedas: J.jug.map(p => p.monedas).join(',') });
+        J.pasa.forEach((v, k) => { pasa[k] += v; }); J.cae.forEach((v, k) => { cae[k] += v; });
+        Object.keys(J.cruce).forEach(a => { const c = cruce[a] || (cruce[a] = {}); Object.keys(J.cruce[a]).forEach(t => { c[t] = (c[t] | 0) + J.cruce[a][t]; }); });
+        Object.keys(J.cruceL || {}).forEach(a => { const c = cruceL[a] || (cruceL[a] = {}); Object.keys(J.cruceL[a]).forEach(t => { c[t] = (c[t] | 0) + J.cruceL[a][t]; }); });
+        Object.keys(J.flujo).forEach(k => { flujo[k] = (flujo[k] || 0) + J.flujo[k]; });
+        // estrellas por ronda (la última foto se repite hasta la ronda 40 para promediar parejo)
+        for (let r = 0; r < 40; r++) { const fo = J.fotos[Math.min(r, J.fotos.length - 1)]; if (!fo) continue; estR[r] = (estR[r] || 0) + fo.reduce((x, y) => x + y[2], 0) / nj; }
+        const yaE = J.jug.map(() => 0); J.compras.forEach(([r, pi]) => { if (yaE[pi] < 6) rEst[yaE[pi]++].push(r); });
+        // remontadas: quién iba primero y último a media partida y dónde terminó
+        const mid = J.fotos[Math.max(0, Math.floor(J.fotos.length / 2) - 1)];
+        const porAs = [...J.jug].sort((a, b) => a.asiento - b.asiento);
+        if (mid && !J.equipos) { const r0 = rk(mid), lid = porAs[r0[0]], ult = porAs[r0[r0.length - 1]]; nMit++; if (lid === g) lidGana++; if (ult === g) ultGana++; if (ord.indexOf(ult) < 2) ultTop2++; }
+        J.jug.forEach(p => { const k = ord.indexOf(p); (lugarFin[p.who] = lugarFin[p.who] || [0, 0, 0, 0])[k]++; if (p.volo) { volaron++; if (k === 0) volaronGanan++; } });
+        res.push({ fin: J.fin, ronda: J.ronda, gana: g.who, asiento: g.asiento, eq: J.equipos ? ordenEq()[0].e : -1, estrellas: J.jug.map(p => p.estrellas).join(''), zonas: J.jug.map(p => N[p.nodo].zona).join(''), monedas: J.jug.map(p => p.monedas).join(',') });
       }
       E.turbo = false; J = null; conf.minis = minis0; conf.equipos = eq0;
-      const c = res.filter(r => r.fin === 'cima'), rs = c.map(r => r.ronda).sort((a, b) => a - b), por = {}; Object.keys(sum).forEach(k => { por[k] = +(sum[k] / veces).toFixed(2); });
-      return { veces, cima: c.length, rondasMin: rs[0], rondasMed: rs[rs.length >> 1], rondasMax: rs[rs.length - 1], asientos: [0, 1, 2, 3].slice(0, nj).map(a => res.filter(r => r.asiento === a).length).join(' '), quien: QUIEN.slice(0, nj).map(q => q + ' ' + res.filter(r => r.gana === q).length).join(', '), equipos: equipos ? [0, 1].map(e => res.filter(r => r.eq === e).length).join(' ') : '', monedasMed: res.map(r => r.monedas.split(',').reduce((x, y) => x + +y, 0) / nj).sort((a, b) => a - b)[res.length >> 1], porPartida: por, muestra: res.slice(0, 2) };
+      const c = res.filter(r => r.fin === 'cima'), rs = c.map(r => r.ronda).sort((a, b) => a - b), q = k => rs[Math.min(rs.length - 1, Math.floor(rs.length * k))], por = {}; Object.keys(sum).forEach(k => { por[k] = +(sum[k] / veces).toFixed(2); });
+      const med = a => { const b = [...a].sort((x, y) => x - y); return b[b.length >> 1]; };
+      // uso de cada parte del tablero: entradas por casilla y por partida
+      const uso = {}; Object.values(GR).forEach(gn => { const ids = N.filter(n => grupo[n.id] === gn).map(n => n.id); if (ids.length) uso[gn] = +(ids.reduce((x, k) => x + pasa[k], 0) / ids.length / veces).toFixed(2); });
+      // cruces: cuántas veces se eligió cada opción
+      const cruces = Object.keys(cruce).map(a => { const tot = Object.values(cruce[a]).reduce((x, y) => x + y, 0), n = N[a]; return { en: +a, zona: grupo[a], tot: +(tot / veces).toFixed(2), op: Object.keys(cruce[a]).map(t => ({ a: +t, n: N[t].tipo === 'puerta' ? 'puerta' : grupo[t] !== grupo[a] ? grupo[t] : 'seguir (' + grupo[t] + ')', pct: Math.round(cruce[a][t] / tot * 100), libre: cruceL[a] ? Math.round((cruceL[a][t] | 0) / Object.values(cruceL[a]).reduce((x, y) => x + y, 0) * 100) : null })), nLibre: cruceL[a] ? +(Object.values(cruceL[a]).reduce((x, y) => x + y, 0) / veces).toFixed(2) : 0 }; });
+      const fl = {}; Object.keys(flujo).forEach(k => { fl[k] = +(flujo[k] / veces / nj).toFixed(1); });
+      return { veces, largo, minis: o.minis != null ? o.minis : minis0, cima: c.length, pctCima: Math.round(c.length / veces * 100), rondasMin: rs[0], rondasP10: q(.1), rondasMed: q(.5), rondasP90: q(.9), rondasMax: rs[rs.length - 1], rondaMedia: +(res.reduce((x, r) => x + r.ronda, 0) / veces).toFixed(1),
+        asientos: [0, 1, 2, 3].slice(0, nj).map(a => res.filter(r => r.asiento === a).length).join(' '), quien: QUIEN.slice(0, nj).map(q => q + ' ' + res.filter(r => r.gana === q).length).join(', '), lugarFin,
+        equipos: equipos ? [0, 1].map(e => res.filter(r => r.eq === e).length).join(' ') : '', monedasMed: med(res.map(r => r.monedas.split(',').reduce((x, y) => x + +y, 0) / nj)),
+        estrellasPorRonda: estR.map(x => +(x / veces).toFixed(2)), rondaDeEstrella: rEst.map(a => a.length ? med(a) : null), compradasPorJugador: +(rEst.reduce((x, a) => x + a.length, 0) / veces / nj).toFixed(2),
+        liderMitadGana: nMit ? Math.round(lidGana / nMit * 100) : null, ultimoMitadTop2: nMit ? Math.round(ultTop2 / nMit * 100) : null, ultimoMitadGana: nMit ? Math.round(ultGana / nMit * 100) : null,
+        flujoPorJugador: fl, uso, cruces, volaron: +(volaron / veces).toFixed(2), volaronGanan: volaron ? Math.round(volaronGanan / volaron * 100) : null, porPartida: por, muestra: res.slice(0, 2) };
     }
   };
   arranca();
