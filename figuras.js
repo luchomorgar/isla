@@ -879,6 +879,8 @@ const FIG = (() => {
   }
 
   /* ---------- animación ---------- */
+  // Poses de otros archivos (gestos.js): FIG.poses[nombre] = (q, t, s, ix) => { ...cambia q... }. Se usan con fig.anim(t, nombre).
+  const POSES = {};
   function pose(t, m, ix) {
     const s = Math.sin, q = { ax0: 0, ax1: 0, az0: .16, az1: .16, lx0: 0, lx1: 0, lean: 0, bob: 0, hx: 0, hz: .04 * s(t * 1.1 + ix * 2), hy: 0, tw: 0, roll: 0 };
     if (m === true || m === 'anda') { const w = t * 9; q.ax0 = .55 * s(w); q.ax1 = -q.ax0; q.lx0 = -.62 * s(w); q.lx1 = -q.lx0; q.bob = .03 * Math.abs(s(w)); q.lean = .06; q.tw = .1 * s(w); }
@@ -887,6 +889,7 @@ const FIG = (() => {
     else if (m === 'triste') { q.hx = .4; q.lean = .13; q.az0 = q.az1 = .07; q.ax0 = q.ax1 = -.14; q.hz = .05 * s(t * .9); q.hy = .12 * s(t * .6); q.bob = -.015; }
     else if (m === 'cae') { const w = t * 17; q.az0 = 2.1 + .55 * s(w); q.az1 = 2.1 + .55 * s(w + 2); q.ax0 = .5 * s(w * .7); q.ax1 = -.5 * s(w * .7); q.lx0 = .75 * s(w); q.lx1 = -.75 * s(w); q.lean = -.32; q.hx = -.22; q.roll = .12 * s(w * .5); }
     else if (m === 'empuja') { const w = t * 10; q.ax0 = q.ax1 = -1.38 + .14 * s(w); q.az0 = q.az1 = .04; q.lean = .3; q.lx0 = .5 + .12 * s(w); q.lx1 = -.32 - .12 * s(w); q.hx = -.12; q.bob = -.02; }
+    else if (typeof m === 'string' && POSES[m]) POSES[m](q, t, s, ix);
     else { q.ax0 = .1 * s(t * 2.2 + ix); q.ax1 = -q.ax0; }
     return q;
   }
@@ -914,5 +917,5 @@ const FIG = (() => {
     root.dispose = () => lista.forEach(x => x.dispose());
     root.ix = 0; root.gesto = g.gesto; root.H = g.H; root.anim(0, false); return root;
   }
-  return { DEF, ROPA, LENTES, lookBase, make, libera };
+  return { DEF, ROPA, LENTES, lookBase, make, libera, poses: POSES };
 })();
