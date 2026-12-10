@@ -62,7 +62,8 @@
 .eb-ronda.eb-urge { background: linear-gradient(#ff7a5c, #e2412f); color: #fff; box-shadow: 0 3px 0 #a02416, 0 8px 22px rgba(226, 65, 47, .5); animation-duration: .34s; }
 .eb-ronda.eb-urge i { background: #fff; }
 .eb-ronda.eb-final:not(.eb-elige) { background: linear-gradient(#ff5fa2, #c23a8a); box-shadow: 0 3px 0 #8a1f5f, 0 8px 22px rgba(194, 58, 138, .4); }
-.eb-cartel { position: absolute; left: 50%; top: 31%; transform: translate(-50%, -50%); text-align: center; font: 600 clamp(46px, 11vh, 104px)/1 Fredoka, Nunito, sans-serif; color: #ffd23f; -webkit-text-stroke: 9px #43342c; paint-order: stroke fill; text-shadow: 0 8px 0 rgba(67, 52, 44, .3); white-space: nowrap; pointer-events: none; animation: eb-cartel 1.6s cubic-bezier(.2, 1.4, .4, 1) both; }
+.eb-cartel { position: absolute; left: 50%; top: 31%; transform: translate(-50%, -50%); text-align: center; font: 600 min(clamp(46px, 11vh, 104px), 13vw)/1 Fredoka, Nunito, sans-serif; color: #ffd23f; -webkit-text-stroke: 9px #43342c; paint-order: stroke fill; text-shadow: 0 8px 0 rgba(67, 52, 44, .3); white-space: nowrap; pointer-events: none; animation: eb-cartel 1.6s cubic-bezier(.2, 1.4, .4, 1) both; }
+@media (max-aspect-ratio: 3/4) { .eb-cartel { white-space: normal; width: 94vw; text-align: center; text-wrap: balance; } }
 .eb-cartel small { display: block; font-size: .38em; color: #fff; -webkit-text-stroke: 6px #43342c; margin-top: .14em; }
 .eb-cartel.eb-blanco { color: #fff; }
 .eb-cartel.eb-rosa { color: #ff7ab6; }
@@ -711,6 +712,7 @@
         const k = MINI.forma ? MINI.forma(W, Hh) : clamp((W / Hh - .53) / .97, 0, 1), el = MINI.mezcla ? MINI.mezcla(1.08, .74, k) : 1.08 + (.74 - 1.08) * k;
         const mg = MINI.margenes ? MINI.margenes(X.dom, { hud: '.eb-hud', tactil: 0, extra: { aba: tiras && !tiras.hidden ? (tiras.getBoundingClientRect().height + 4) * (angosto ? 1 : .3) : 0 } }) : { arr: 70, aba: 10, izq: 6, der: 6 };
         if (conDom && hud && hud.hidden) mg.arr = Math.max(mg.arr, angosto ? 110 : Hh < 520 ? 50 : 66);
+        if (angosto) { mg.izq = Math.max(mg.izq, 16); mg.der = Math.max(mg.der, 16); }   // parado: que los barriles de las orillas no rocen el borde
         if (typeof MINI.encuadre === 'function') Object.assign(JG, MINI.encuadre(cam, puntos(nb), { az: 0, el, W, H: Hh, margen: mg, y: .6 }));
         else { puntos(nb); JG.x = 0; JG.y = .6; JG.z = .4; JG.el = el; JG.az = 0; JG.d = 30 / Math.min(1, W / Hh); }
       }

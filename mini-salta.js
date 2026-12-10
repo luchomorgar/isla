@@ -72,14 +72,15 @@
 .sa-flash { position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 120px 34px var(--c, rgba(255, 140, 40, .75)); transition: opacity .12s; }
 .sa-flash.sa-on { animation: sa-destello .3s ease-in-out 4; }
 .sa-cartel { position: absolute; left: 50%; top: 31%; transform: translate(-50%, -50%); text-align: center; white-space: nowrap; animation: sa-cartel 2.5s both; }
-.sa-cartel b { display: block; font: 600 clamp(40px, 10.5vh, 100px)/1 Fredoka, Nunito, sans-serif; color: var(--c, #ffd23f); -webkit-text-stroke: 10px #2a2150; paint-order: stroke fill; text-shadow: 0 8px 0 rgba(20, 10, 50, .35); }
+.sa-cartel b { display: block; font: 600 min(clamp(40px, 10.5vh, 100px), 13vw)/1 Fredoka, Nunito, sans-serif; color: var(--c, #ffd23f); -webkit-text-stroke: 10px #2a2150; paint-order: stroke fill; text-shadow: 0 8px 0 rgba(20, 10, 50, .35); }
+@media (max-aspect-ratio: 3/4) { .sa-cartel { white-space: normal; width: 94vw; text-align: center; text-wrap: balance; --sube: 9vh; } }
 .sa-cartel span { display: inline-block; margin-top: 10px; font: 600 clamp(18px, 4.2vh, 30px)/1 Fredoka, Nunito, sans-serif; color: #fff; background: #2a2150; border-radius: 99px; padding: 7px 18px 9px; box-shadow: 0 4px 0 #15102e; }
 .sa-ley { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 auto 14px; max-width: 620px; }
 .sa-ley div { display: grid; justify-items: center; align-content: start; gap: 1px; background: #fff; border-radius: 16px; padding: 8px 6px 8px; box-shadow: 0 3px 0 var(--borde); }
 .sa-ley svg { display: block; width: 46px; height: 38px; }
 .sa-ley b { font-size: 15.5px; line-height: 1.15; }
 .sa-ley span { font-size: 12.5px; line-height: 1.2; color: var(--dim); text-wrap: balance; }
-.sa-raiz .mn-aviso { top: max(78px, calc(env(safe-area-inset-top, 0px) + 68px)); }
+.sa-raiz .mn-aviso { top: max(78px, calc(env(safe-area-inset-top, 0px) + 68px)); } .sa-raiz.mn-practica .mn-aviso { top: max(var(--prac-y, 128px), 78px); }   /* en la práctica, debajo de la píldora */
 @keyframes sa-baja { from { opacity: 0; transform: translate(-50%, -22px); } }
 @keyframes sa-late { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
 @keyframes sa-tiembla { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px) rotate(-3deg); } 60% { transform: translateX(4px) rotate(3deg); } }

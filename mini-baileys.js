@@ -28,6 +28,7 @@
   const BAL = { pre: [12, 27], preD: 1.7, preErr: 2, tentada: 1, come: .4, espera: 1, alc: .7, alcM: .55, carV: 8.6, carT: .28, carCd: 2.1, lanV: 8.6, lanT: .3, lanS: .46, lanL: .26, lanCd: .7 };
   const PRE_R = .55, PRE_V = .85, PRE_VIDA = 6, PRE_SOLO = 11;   // premio: radio, cuánto vuela, cuánto queda tirado y cuánto espera a que alguien lo agarre
   const TURBO = 2.5, TURBO_K = 1.12;                         // después de comerse un premio corre más un ratito
+  const LAN0 = 5;                                            // al empezar, los cazadores esperan a que se cargue su primer lanzarse
   const MINV = 2.6;                                          // dentro de un hoyito, el túnel o bajo la banca Baileys no se puede quedar quieta
   // Según cuántos cazadores hay: su velocidad (vC), la de Baileys (vB), cuánto aprietan al final (fin) y qué hoyitos del seto están
   // abiertos (con menos cazadores se tapan con una maceta).
@@ -187,7 +188,8 @@
 .ab-vs { font: 600 13px/1 Fredoka, Nunito, sans-serif; color: #fff; background: rgba(67, 52, 44, .55); border-radius: 99px; padding: 4px 9px 5px; }
 .ab-brillo { position: absolute; inset: 0; box-shadow: inset 0 0 120px 28px rgba(255, 90, 120, .35); opacity: 0; transition: opacity .9s; pointer-events: none; }
 .ab-brillo.ab-on { opacity: 1; animation: ab-brilla .6s ease-in-out infinite alternate; }
-.ab-cartel { position: absolute; left: 50%; top: 29%; transform: translate(-50%, -50%); font: 600 clamp(44px, 12.5vh, 112px)/1.02 Fredoka, Nunito, sans-serif; color: #fff; -webkit-text-stroke: 10px #43342c; paint-order: stroke fill; text-shadow: 0 9px 0 rgba(67, 52, 44, .3); white-space: nowrap; text-align: center; animation: ab-cartel 2.4s cubic-bezier(.2, 1.4, .4, 1) both; pointer-events: none; }
+.ab-cartel { position: absolute; left: 50%; top: 29%; transform: translate(-50%, -50%); font: 600 min(clamp(44px, 12.5vh, 112px), 13vw)/1.02 Fredoka, Nunito, sans-serif; color: #fff; -webkit-text-stroke: 10px #43342c; paint-order: stroke fill; text-shadow: 0 9px 0 rgba(67, 52, 44, .3); white-space: nowrap; text-align: center; animation: ab-cartel 2.4s cubic-bezier(.2, 1.4, .4, 1) both; pointer-events: none; }
+@media (max-aspect-ratio: 3/4) { .ab-cartel { white-space: normal; width: 94vw; text-align: center; text-wrap: balance; } }
 .ab-cartel span { display: block; }
 .ab-cartel small { display: block; font-size: .42em; -webkit-text-stroke-width: 7px; margin-top: .15em; }
 .ab-cartel.ab-rosa { color: #ff6f8e; }
@@ -249,7 +251,7 @@
       for (let i = hs.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)), x = hs[i]; hs[i] = hs[j]; hs[j] = x; }
       B.x = s0[0] * fx; B.z = s0[1]; B.mira = 0;
       C.forEach((p, k) => { p.x = hs[k % hs.length][0] * fx; p.z = hs[k % hs.length][1]; p.mira = Math.atan2(B.x - p.x, B.z - p.z); });
-      for (const p of P) { p.vx = p.vz = 0; p.est = 'corre'; p.cd = 0; }
+      for (const p of P) { p.vx = p.vz = 0; p.est = 'corre'; p.cd = p.perro ? 0 : LAN0; p.cdT = LAN0; }   // el primer lanzarse se carga al empezar: así casi nunca la atrapan en los primeros segundos
     }
     reparte(ip);
 
@@ -325,7 +327,7 @@
         p.dL = Math.min(p.dL, dist(p, B));
         if (p.tE <= 0 && (muestra(M.D1, p.x, p.z) >= 0 || p.tE < -.3)) { p.est = 'suelo'; p.tE = BAL.lanS; p.vx *= .55; p.vz *= .55; if (V) V.cae(p); if (juego && p.dL < 1.3 && fase === 'juego') { p.casi++; if (V) V.casi(p, p.dL); } }
       } else if (p.est === 'suelo') { const f = Math.exp(-7 * h); p.vx *= f; p.vz *= f; p.tE -= h; if (p.tE <= 0) { p.est = 'levanta'; p.tE = BAL.lanL; } }
-      else if (p.est === 'levanta') { p.vx = p.vz = 0; p.tE -= h; if (p.tE <= 0) { p.est = 'corre'; p.cd = BAL.lanCd; } }
+      else if (p.est === 'levanta') { p.vx = p.vz = 0; p.tE -= h; if (p.tE <= 0) { p.est = 'corre'; p.cd = p.cdT = BAL.lanCd; } }
       else if (p.est === 'tira') { const f = Math.exp(-10 * h); p.vx *= f; p.vz *= f; p.tE -= h; if (p.tE <= 0) { p.est = 'corre'; tiraPremio(p); } }
       p.x += p.vx * h; p.z += p.vz * h; despega(p.est === 'lanza' ? M.D2 : M.D1, p);
       if (p.est !== 'lanza' && muestra(M.D1, p.x, p.z) < -.05) despega(M.D1, p);
@@ -1017,7 +1019,7 @@
       }
       function mideHud() { hudAb = hud && !hud.hidden ? hud.offsetTop + hud.offsetHeight : 0; }
       function cartel(txt, clase, peq) { if (!conDom) return; if (cartelE) cartelE.remove(); cartelE = MINI.el('div', 'ab-cartel' + (clase ? ' ' + clase : ''), null, X.dom); txt.split('|').forEach(s => MINI.el('span', null, s, cartelE)); if (peq) MINI.el('small', null, peq, cartelE); }
-      const carga = p => p.perro ? (p.est === 'corre' && p.cd <= 0 ? 1 : p.est === 'corre' ? 1 - p.cd / BAL.carCd : 0) : (p.est === 'corre' ? (p.cd > 0 ? 1 - p.cd / BAL.lanCd : 1) : p.est === 'tira' ? 1 : 0);
+      const carga = p => p.perro ? (p.est === 'corre' && p.cd <= 0 ? 1 : p.est === 'corre' ? 1 - p.cd / BAL.carCd : 0) : (p.est === 'corre' ? (p.cd > 0 ? 1 - p.cd / (p.cdT || BAL.lanCd) : 1) : p.est === 'tira' ? 1 : 0);
       function marcador() {
         for (const p of P) {
           const f = fichas[p.i]; if (!f) continue; const k = Math.round(carga(p) * 20) / 20;

@@ -183,7 +183,7 @@ void main(){
     }
 
     /* casillas */
-    const AROS = { duelo: '#ff6b6b', vuelo: '#eaf6ff', llegada: '#eaf6ff', cruce: '#ffffff', teleferico: '#b8fff4', bajada: '#ff8f7a', borde: '#ffc93d' };   // las casillas nuevas llevan su aro de color, para verlas de lejos
+    const AROS = { duelo: '#ff6b6b', vuelo: '#eaf6ff', llegada: '#eaf6ff', paracaidas: '#eaf6ff', cruce: '#ffffff', teleferico: '#b8fff4', bajada: '#ff8f7a', borde: '#ffc93d' };   // las casillas nuevas llevan su aro de color, para verlas de lejos
     const sGeoC = estrellaGeo(.24, .05), padGeo = new T.CylinderGeometry(1.2, 1.27, .24, 40), topGeo = new T.CylinderGeometry(1.06, 1.06, .1, 40), icoGeo = new T.CircleGeometry(1.0, 40).rotateX(-PI / 2), aroGeo = new T.TorusGeometry(1.14, .07, 6, 40).rotateX(PI / 2), icoMats = {};
     const icoMat = n => { const key = n.tipo + (n.pide || '') + (n.sub || ''); if (!icoMats[key]) { const tx = new T.CanvasTexture(icono(n.tipo, n.pide, n.sub)); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 8; icoMats[key] = new T.MeshPhysicalMaterial({ map: tx, roughness: .38, clearcoat: .7, clearcoatRoughness: .25, envMapIntensity: .5 }); } return icoMats[key]; };
     N.forEach(n => {

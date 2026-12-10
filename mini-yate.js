@@ -102,7 +102,8 @@
 .yt-ola svg { width: 50px; height: 42px; }
 .yt-ola b { position: absolute; bottom: -24px; left: 50%; transform: translateX(-50%); font: 600 17px/1 Fredoka, Nunito, sans-serif; color: #fff; -webkit-text-stroke: 5px #b8441a; paint-order: stroke fill; white-space: nowrap; }
 .yt-cartel { position: absolute; left: 50%; top: 31%; transform: translate(-50%, -50%); text-align: center; white-space: nowrap; animation: yt-cartel 2.6s both; }
-.yt-cartel b { display: block; font: 600 clamp(40px, 10.5vh, 96px)/1 Fredoka, Nunito, sans-serif; color: var(--c, #ffd23f); -webkit-text-stroke: 10px #173a5e; paint-order: stroke fill; text-shadow: 0 8px 0 rgba(10, 30, 60, .3); }
+.yt-cartel b { display: block; font: 600 min(clamp(40px, 10.5vh, 96px), 13vw)/1 Fredoka, Nunito, sans-serif; color: var(--c, #ffd23f); -webkit-text-stroke: 10px #173a5e; paint-order: stroke fill; text-shadow: 0 8px 0 rgba(10, 30, 60, .3); }
+@media (max-aspect-ratio: 3/4) { .yt-cartel { white-space: normal; width: 94vw; text-align: center; text-wrap: balance; } }
 .yt-cartel span { display: inline-block; margin-top: 10px; font: 600 clamp(17px, 4vh, 28px)/1.1 Fredoka, Nunito, sans-serif; color: #fff; background: #173a5e; border-radius: 99px; padding: 7px 18px 9px; box-shadow: 0 4px 0 #0c2238; }
 .yt-rayo { position: absolute; inset: 0; background: #eef3ff; opacity: 0; pointer-events: none; }
 .yt-rayo.yt-on { animation: yt-rayo .7s ease-out; }
@@ -932,8 +933,10 @@
           o.aro.scale.setScalar(p.cd <= 0 ? 1 + .05 * Math.sin(tv * 7 + i) : .86);
           if (p.aga && Math.random() < dt * 8) emite(p.x, .1, p.z, { n: 1, col: ['#ffffff', p.j.col], vel: .6, arriba: .6, tam: .08, vida: .3, g: 3 });
           if (p.emb > 0 && Math.random() < .6) emite(p.x, .4, p.z, { n: 1, col: ['#ffffff', p.j.col], vel: .7, arriba: 1, tam: .14, vida: .3, g: 3 });
+          // el nombre solo si también se ve el cuerpo: con los pies fuera de la pantalla (o tapados por el borde de abajo) no se pone
+          mundo(p.x, o.H * .35, p.z, v4); const sc0 = MINI.aPantalla(v4.x, v4.y, v4.z, cam, Wd, Hh), cuerpo = sc0[2] && sc0[1] < Hh - 6 && sc0[1] > 0 && sc0[0] > 0 && sc0[0] < Wd && o.g.visible !== false;
           mundo(p.x, o.H + .55, p.z, v4);
-          const s = MINI.aPantalla(v4.x, v4.y, v4.z, cam, Wd, Hh); pon(i, s[0], s[1], enCancha && s[2] && fase !== 'remate');
+          const s = MINI.aPantalla(v4.x, v4.y, v4.z, cam, Wd, Hh); pon(i, s[0], s[1], enCancha && s[2] && (cuerpo || p.inv > 0) && fase !== 'remate');
           o.w.copy(v4);
           return;
         }

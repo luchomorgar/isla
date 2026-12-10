@@ -87,7 +87,8 @@
 .ll-reloj.ll-ult { background: linear-gradient(#ff7a5c, #e2412f); color: #fff; box-shadow: 0 3px 0 #a02416, 0 8px 22px rgba(226, 65, 47, .5); animation-duration: .34s; }
 .ll-brillo { position: absolute; inset: 0; box-shadow: inset 0 0 110px 30px rgba(255, 190, 40, .5); opacity: 0; transition: opacity .9s; }
 .ll-brillo.ll-on { opacity: 1; animation: ll-brilla .8s ease-in-out infinite alternate; }
-.ll-cartel { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); font: 600 clamp(52px, 14vh, 124px)/1 Fredoka, Nunito, sans-serif; color: #ffd23f; -webkit-text-stroke: 10px #43342c; paint-order: stroke fill; text-shadow: 0 9px 0 rgba(67, 52, 44, .3); white-space: nowrap; animation: ll-cartel 1.9s cubic-bezier(.2, 1.4, .4, 1) both; }
+.ll-cartel { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); font: 600 min(clamp(52px, 14vh, 124px), 13vw)/1 Fredoka, Nunito, sans-serif; color: #ffd23f; -webkit-text-stroke: 10px #43342c; paint-order: stroke fill; text-shadow: 0 9px 0 rgba(67, 52, 44, .3); white-space: nowrap; animation: ll-cartel 1.9s cubic-bezier(.2, 1.4, .4, 1) both; }
+@media (max-aspect-ratio: 3/4) { .ll-cartel { white-space: normal; width: 94vw; text-align: center; text-wrap: balance; } }
 .ll-cartel.ll-blanco { color: #fff; }
 .ll-dale { position: absolute; left: 50%; top: max(122px, 16%); transform: translateX(-50%); display: flex; gap: .3em; font: 600 clamp(34px, 7.2vh, 62px)/1 Fredoka, Nunito, sans-serif; white-space: nowrap; pointer-events: none; animation: ll-dale .5s cubic-bezier(.2, 1.6, .4, 1) both; }
 .ll-pinon .mn-nom:not(.ll-yo) { opacity: .5; }
@@ -1055,6 +1056,7 @@
         for (const sx of [-1, 1]) for (const sz of [-1, 1]) pts.push([sx * anch, 0, sz * (BZ + (sz > 0 ? 1.2 : .3))], [sx * Math.min(AX, anch - .6), 2.7, sz * AZ]);
         for (const L of LIN) pts.push([-Math.min(XP - 1.9, anch), L.y + ya, L.z], [Math.min(XP - 1.9, anch), L.y + ya, L.z]);
         if (conDom) mg = MINI.margenes(X.dom, { hud: '.ll-hud', tactil: X.ent.humanos });
+        if (par && conDom) mg = Object.assign({}, mg, { aba: MINI.margenes(X.dom, { hud: '.ll-hud' }).aba + 30 });   // parado: la plaza baja hasta abajo (el botón solo tapa una esquina)
         Object.assign(JG, MINI.encuadre(cam, pts, { az: 0, el: par ? 1.18 : EL, W, H: Hh, margen: mg })); azCam = JG.az;
       }
       // en la franja angosta: hacia dónde correrse para seguir a las personas (sin salirse de la plaza)

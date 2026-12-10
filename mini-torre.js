@@ -45,9 +45,13 @@
 
   const CSS = `
 .tz-raiz .mn-palo, .tz-raiz .mn-emb { display: none !important; }
-.tz-raiz .mn-aviso { top: max(54px, calc(env(safe-area-inset-top, 0px) + 50px)); }
+.tz-raiz .mn-aviso { top: 50%; }
 .tz-reloj { position: absolute; left: 50%; top: max(7px, env(safe-area-inset-top, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px 0 9px; border-radius: 99px; background: rgba(255, 251, 246, .97); box-shadow: 0 3px 0 #e2c6a8, 0 8px 18px rgba(110, 60, 30, .2); font: 600 25px/1 Fredoka, Nunito, sans-serif; color: #43342c; font-variant-numeric: tabular-nums; animation: tz-baja .45s cubic-bezier(.2, 1.3, .4, 1) both; }
 .tz-reloj svg { display: block; width: 26px; height: 26px; }
+.tz-reloj.tz-eqs { padding: 0 4px; gap: 8px; }
+.tz-eq { min-width: 2.1em; height: 32px; padding: 0 10px; border-radius: 99px; display: grid; place-items: center; color: #fff; background: #2f7de1; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .16); font-variant-numeric: tabular-nums; transition: transform .25s cubic-bezier(.2, 1.7, .4, 1); }
+.tz-eq1 { background: #e5484d; }
+.tz-eq.tz-gana { transform: scale(1.12); }
 .tz-reloj.tz-ult { color: #e0402c; box-shadow: 0 3px 0 #f0a08a, 0 8px 18px rgba(200, 50, 30, .3); animation: tz-late .5s ease-in-out infinite alternate; }
 .tz-ficha { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: .34em; padding: .2em .62em .24em .3em; border-radius: 99px; background: rgba(255, 251, 246, .95); box-shadow: 0 2px 0 rgba(120, 70, 30, .22), 0 4px 10px rgba(110, 60, 30, .16); font: 600 var(--f, 15px)/1 Fredoka, Nunito, sans-serif; color: #43342c; white-space: nowrap; transition: background .25s; }
 .tz-ficha .tz-pto { flex: none; width: .95em; height: .95em; border-radius: 50%; background: var(--c); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .18), inset 0 1.5px 0 rgba(255, 255, 255, .45); }
@@ -108,7 +112,7 @@
     g.setAttribute('color', new T.BufferAttribute(cs, 3)); g.computeVertexNormals(); return g;
   }
   // Pared de azulejos con una repisa de frascos y una barra con cucharones (se repite hacia arriba).
-  function texPared() {
+  function texPared(lisa) {
     const cv = document.createElement('canvas'); cv.width = 256; cv.height = 1024; const g = cv.getContext('2d');
     const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
     g.fillStyle = '#e8d2b6'; g.fillRect(0, 0, 256, 1024);
@@ -120,6 +124,7 @@
     }
     // franja de azulejos de color
     for (const y0 of [480, 992]) for (let c = 0; c < 8; c++) { g.fillStyle = c & 1 ? '#7fcfc0' : '#f6a35c'; rr(c * 32 + 1.5, y0 + 1.5, 29, 13, 3); g.fill(); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(c * 32 + 4, y0 + 3, 18, 1.6); }
+    if (lisa) { const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; return t; }
     // repisa con frascos
     const yr = 270;
     g.fillStyle = 'rgba(80,40,20,.16)'; g.fillRect(14, yr + 10, 228, 10);
@@ -164,7 +169,7 @@
     const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; return t;
   }
 
-  MINI.registra({ id: 'torre', n: 'Torre de Lasaña', d: 'Toca para soltar cada capa justo encima de tu torre: lo que sobresale se cae. Gana la torre más alta.', crea });
+  MINI.registra({ id: 'torre', n: 'Torre de Lasaña', d: 'Toca para soltar cada capa justo encima de tu torre: lo que sobresale se cae. Gana la torre más alta.', formatos: ['libre', '2v2'], crea });
 
   function crea(X) {
     const jug = X.jug, n = jug.length, pr = X.prueba;
@@ -225,10 +230,14 @@
       if (fase !== 'juego' || !p.sl) return;
       for (let tt of l) { tt -= LAT; if (tt >= p.sl.t0 && tt <= t + .001) { suelta(p, tt); if (V) V.toco(p); break; } }
     }
+    // 2 contra 2: las capas de los dos se suman (gana el equipo más alto; si empatan, el de más perfectas)
+    const EQ = X.formato === '2v2' && n === 4 && X.equipo ? X.equipo.slice() : null;
+    const altEq = e => { let s = 0; for (const p of P) if (EQ[p.i] === e) s += p.h; return s; }, perfEq = e => { let s = 0; for (const p of P) if (EQ[p.i] === e) s += p.perf; return s; };
     function termina() {
       fase = 'remate'; tRem = 0;
       for (const p of P) { p.sl = null; p.ia.tt = Infinity; }
       const l = P.slice().sort((a, b) => b.h - a.h || b.perf - a.perf || a.tAlt - b.tAlt || a.des - b.des);
+      if (EQ) { const a = altEq(0), b = altEq(1), pa = perfEq(0), pb = perfEq(1), g = a !== b ? (a > b ? 0 : 1) : pa !== pb ? (pa > pb ? 0 : 1) : (Math.random() < .5 ? 0 : 1); l.sort((x, y) => (EQ[x.i] === g ? 0 : 1) - (EQ[y.i] === g ? 0 : 1) || y.h - x.h || y.perf - x.perf || x.tAlt - y.tAlt); }
       orden = l.map(p => p.i); ganador = l[0];
       if (pr) { hecho = true; finOk(orden); return; }
       V.tiempo();
@@ -446,7 +455,7 @@
         const ventana = new T.Mesh(new T.PlaneGeometry(5, 3.4), mVen); ventana.position.set(cxM, 5.6, -2.3); propios.push(ventana.geometry); cocina.add(ventana);
         const marcoV = new T.Mesh(funde(G(at(caja(5.4, .25, .2, '#ffffff', .3), cxM, 7.4, -2.26), at(caja(5.4, .25, .2, '#ffffff', .3), cxM, 3.8, -2.26), at(caja(.25, 3.8, .2, '#ffffff', .3), cxM - 2.6, 5.6, -2.26), at(caja(.25, 3.8, .2, '#ffffff', .3), cxM + 2.6, 5.6, -2.26), at(caja(.12, 3.4, .1, '#ffffff'), cxM, 5.6, -2.26), at(caja(5.6, .18, .5, '#ffffff', .3), cxM, 3.62, -2.1))), mLiso);
         cocina.add(marcoV);
-        const mPc = new T.MeshLambertMaterial({ map: texP.clone() }); mPc.map.needsUpdate = true; mPc.map.repeat.set((wM + 90) / TEXW, 90 / TEXH); propios.push(mPc, mPc.map);
+        const mPc = new T.MeshLambertMaterial({ map: texPared(true) }); mPc.map.repeat.set((wM + 90) / TEXW, 90 / TEXH); propios.push(mPc, mPc.map);
         const pc = new T.Mesh(new T.PlaneGeometry(wM + 90, 90), mPc); pc.position.set(cxM + 1, 42, -2.36); pc.receiveShadow = true; propios.push(pc.geometry); cocina.add(pc);
         const vh = new T.Mesh(funde(G(at(caja(2.1, 1.0, .02, '#ff9a3c'), xh, -1.45, 1.1))), mLuz); cocina.add(vh);
         const pisoK = new T.Mesh(new T.PlaneGeometry(wM + 90, 14), new T.MeshLambertMaterial({ map: (() => { const t = texS.clone(); t.needsUpdate = true; t.repeat.set((wM + 90) / 2.2, 14 / 2.2); propios.push(t); return t; })() }));
@@ -455,13 +464,14 @@
       const vapor = { t: 0 };
 
       /* ---------- textos encima ---------- */
-      let reloj = null, relN = -1; const fichas = [], pops = [], altos = []; let dedos = [];
+      let reloj = null, relS = null, relN = -1; const fichas = [], pops = [], altos = [], totE = []; let dedos = [];
       if (conDom) {
         if (!usos++) hoja = MINI.el('style', null, CSS, document.head);
         X.dom.classList.add('tz-raiz');
-        reloj = MINI.el('div', 'tz-reloj', null, X.dom); reloj.innerHTML = SVG.reloj; reloj.appendChild(document.createElement('span')); reloj.hidden = true;
+        reloj = MINI.el('div', 'tz-reloj', null, X.dom); reloj.innerHTML = SVG.reloj; relS = reloj.appendChild(document.createElement('span')); reloj.hidden = true;
+        if (EQ) { reloj.classList.add('tz-eqs'); for (let e = 0; e < 2; e++) { const b = MINI.el('b', 'tz-eq tz-eq' + e, '0'); if (e) reloj.appendChild(b); else reloj.prepend(b); totE.push(b); } }
         P.forEach(p => {
-          const f = MINI.el('div', 'tz-ficha', null, X.dom); f.style.setProperty('--c', p.j.col); f.hidden = true;
+          const f = MINI.el('div', 'tz-ficha', null, X.dom); f.style.setProperty('--c', p.j.col); f.hidden = true; if (EQ) f.style.boxShadow = '0 0 0 2.5px ' + (EQ[p.i] ? '#e5484d' : '#2f7de1') + ', 0 4px 10px rgba(110, 60, 30, .16)';
           const cor = MINI.el('i', 'tz-cor', null, f); cor.innerHTML = SVG.corona; MINI.el('i', 'tz-pto', null, f); MINI.el('b', null, p.j.n, f);
           const num = MINI.el('span', 'tz-n', '0', f), ra = MINI.el('span', 'tz-racha', '', f);
           fichas.push({ f, num, ra, h: 0, r: 0 });
@@ -485,7 +495,11 @@
 
       /* ---------- dónde va cada cosa en la pantalla ---------- */
       // Orden de los carriles: la primera persona a la izquierda y la segunda a la derecha (así cada quien toca su mitad).
-      const VIS = (() => { const h = HUM.map(p => p.i), m = P.filter(p => !p.hum).map(p => p.i); return h.length === 2 ? [h[0], ...m, h[1]] : [...h, ...m]; })();
+      const VIS = (() => {
+        const h = HUM.map(p => p.i), m = P.filter(p => !p.hum).map(p => p.i);
+        if (EQ) { const e0 = h.length ? EQ[h[0]] : 0, pri = i => (EQ[i] === e0 ? 0 : 2) + (P[i].hum ? (h.length === 2 && EQ[i] !== e0 ? 1 : 0) : (EQ[i] === e0 ? 1 : 0)); return P.map(p => p.i).sort((a, b) => pri(a) - pri(b)); }
+        return h.length === 2 ? [h[0], ...m, h[1]] : [...h, ...m];
+      })();
       function insets() {
         const pr0 = MINI.el('div', null, null, X.dom); pr0.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
         const s = getComputedStyle(pr0); insT = parseFloat(s.paddingTop) || 0; insR = parseFloat(s.paddingRight) || 0; insB = parseFloat(s.paddingBottom) || 0; insL = parseFloat(s.paddingLeft) || 0; pr0.remove();
@@ -673,12 +687,14 @@
         });
       }
       function lider() {
+        if (EQ) return null;   // en equipos la corona es del equipo (en el marcador de arriba)
         let m = -1, l = null, emp = false; for (const p of P) { if (p.h > m) { m = p.h; l = p; emp = false; } else if (p.h === m) emp = true; }
         return emp || m <= 0 ? null : l;
       }
       let lid = null;
       function marcador() {
         const l = lider();
+        if (totE.length) { const v = [altEq(0), altEq(1)]; totE.forEach((b, e) => { if (b.textContent !== String(v[e])) b.textContent = v[e]; b.classList.toggle('tz-gana', v[e] > v[1 - e]); }); }
         C.forEach((c, i) => {
           const p = c.p, fi = fichas[i];
           c.corona.visible = l === p;
@@ -731,7 +747,7 @@
         carriles(dt); cocineros(dt); pintaManchas(dt); frida(dt); ch.tick(dt);
         if (modo === 'juego') {
           temb = Math.max(0, temb - dt * 3); const s = temb * temb * .08; pose(Math.sin(tv * 47) * s, Math.cos(tv * 41) * s);
-          if (reloj && fase === 'juego') { const r = Math.max(0, Math.ceil(DUR - t)); if (r !== relN) { relN = r; reloj.lastChild.textContent = r; if (r <= ULT && r > 0) X.son.tono(1500, 1500, .035, 'square', r <= 3 ? .06 : .035); } }
+          if (reloj && fase === 'juego') { const r = Math.max(0, Math.ceil(DUR - t)); if (r !== relN) { relN = r; relS.textContent = r; if (r <= ULT && r > 0) X.son.tono(1500, 1500, .035, 'square', r <= 3 ? .06 : .035); } }
           marcador();
         }
         for (let k = pops.length - 1; k >= 0; k--) { pops[k].t -= dt; if (pops[k].t <= 0) { pops[k].e.remove(); pops.splice(k, 1); } }
@@ -746,12 +762,13 @@
         }
         if (modo === 'cocina' || modo === 'podio') {
           tCoc += dt;
-          const alto = Math.max(...P.map(p => YB + p.h * TH)) + 3.3, x0 = xsCoc[0] - 1.6, x1 = xsCoc[n - 1] + 1.6;
+          const tops = P.map(p => YB + p.h * TH), alto = Math.max(...tops) + 2.2, bajo = clamp(Math.min(...tops) - 3.6, -2.8, alto - 9), x0 = xsCoc[0] - 1.6, x1 = xsCoc[n - 1] + 1.6;
+          const tag = rc => ({ x: rc.x, y: rc.y + 50, w: rc.w, h: rc.h - 50 });   // arriba queda lugar para la etiqueta (y la corona) de la más alta
           let m;
-          if (modo === 'podio' && libre) m = encuadre(x0, x1, -2.8, alto, libre);
+          if (modo === 'podio' && libre) m = encuadre(x0, x1, bajo, alto, tag(libre));
           else {
             const a = clamp((tCoc - .3) / 2.4, 0, 1), e = a * a * (3 - 2 * a), full = { x: insL + 10, y: insT + 10, w: W - insL - insR - 20, h: H - insT - insB - 20 };
-            const ini = encuadre(x0, x1, -2.8, 2.6, full), finE = encuadre(x0, x1, -2.8, alto, full);
+            const ini = encuadre(x0, x1, -2.8, 2.6, full), finE = encuadre(x0, x1, bajo, alto, tag(full));
             m = {}; for (const k in ini) m[k] = ini[k] + (finE[k] - ini[k]) * e;
             if (tCoc > 2.9 && !festeYa) festeYa = true;
           }
@@ -763,7 +780,7 @@
           if (!resYa && tCoc > 3.4) {
             resYa = true;
             if (X.demo) setTimeout(remata, 900);
-            else X.ui.resultado(orden, { nota: i => P[i].h + (P[i].h === 1 ? ' capa' : ' capas') }).then(remata);
+            else X.ui.resultado(orden, { nota: (i, k) => (EQ && k % 2 === 0 ? 'equipo ' + altEq(EQ[i]) + ' · ' : '') + P[i].h + (P[i].h === 1 ? ' capa' : ' capas') }).then(remata);
             if (!X.demo) { modo = 'podio'; X.dom.classList.add('tz-podio'); requestAnimationFrame(() => mideLibre()); setTimeout(mideLibre, 700); }
           }
         }
@@ -825,7 +842,7 @@
           if (modo === 'juego') { arma(); camJuego(); C.forEach(c => { if (c.L) c.g.position.set(c.L.cx, c.L.yb - c.L.k * c.ysb, c.L.z - c.L.k * c.ysb * Math.tan(PIT)); }); fichasPos(); }
           else { if (modo === 'podio') mideLibre(); pose(); }
         },
-        muestra() { if (reloj) { reloj.hidden = false; reloj.lastChild.textContent = DUR; } fichas.forEach(f => { f.f.hidden = false; }); dedos.forEach(o => { o.d.hidden = false; }); fichasPos(); },
+        muestra() { if (reloj) { reloj.hidden = false; relS.textContent = DUR; } fichas.forEach(f => { f.f.hidden = false; }); dedos.forEach(o => { o.d.hidden = false; }); fichasPos(); },
         ya() { MUS.on = true; },
         toco(p) { const o = dedos.find(d => d.p === p); if (o) { o.d.classList.add('tz-fuera'); setTimeout(() => { o.d.hidden = true; }, 350); } },
         suelta(p, res, s, x, tt, h0) {
@@ -882,7 +899,7 @@
     if (!pr) {
       V = vista();
       if (!X.demo) {
-        X.ui.intro({ titulo: 'Torre de Lasaña', regla: 'Toca justo cuando la capa esté encima de tu torre: lo que sobresale se cae. ¡Gana la torre más alta!', accion: 'soltar la capa', pista: 'La capa va más rápido mientras más alta es tu torre. Se acaba cuando suena el horno.', espera: 4200 })
+        X.ui.intro({ titulo: 'Torre de Lasaña', regla: EQ ? 'Dos contra dos: toca justo cuando la capa esté encima de tu torre. Las capas de tu torre y la de tu compañero se suman: ¡gana el equipo más alto!' : 'Toca justo cuando la capa esté encima de tu torre: lo que sobresale se cae. ¡Gana la torre más alta!', accion: 'soltar la capa', pista: 'La capa va más rápido mientras más alta es tu torre. Se acaba cuando suena el horno.', espera: 4200 })
           .then(() => { if (hecho) return; fase = 'cuenta'; V.muestra(); return X.ui.cuenta(); })
           .then(() => { if (hecho) return; X.ent.limpia(); for (const p of HUM) p.toques.length = 0; t = 0; fase = 'juego'; V.ya(); });
         const cj = X.dom.querySelector('.mn-caja');

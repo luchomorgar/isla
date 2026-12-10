@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="minis.css?v=5">
+<link rel="stylesheet" href="minis.css?v=6">
 <style>
   :root { --ink: #43342c; --dim: #8a776b; --pan: rgba(255, 251, 246, .93); --borde: #eadbcd; --oro: #ffc93d; --oro2: #e3a100; --sombra: 0 12px 32px rgba(110, 60, 30, .26); }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -47,6 +47,9 @@
   .fila > span { font-size: 14.5px; color: var(--dim); margin-right: 4px; }
   .op { font: 600 16px Fredoka, Nunito, sans-serif; background: #fff; border-radius: 99px; min-height: 42px; padding: 0 18px; box-shadow: 0 3px 0 var(--borde); }
   .op[aria-pressed=true] { background: var(--ink); color: #fff; box-shadow: 0 3px 0 #1f1713; }
+  .op:disabled { opacity: .4; cursor: default; box-shadow: none; }
+  #bEq { font-size: 14.5px; }
+  #bEq i { font-style: normal; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin: 0 4px 0 2px; }
   #bJugar { font: 600 21px Fredoka, Nunito, sans-serif; background: var(--oro); border-radius: 18px; padding: 0 44px; min-height: 56px; box-shadow: 0 5px 0 var(--oro2), var(--sombra); margin-top: 16px; }
   #bJugar:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--oro2); }
   #ultimo { font-size: 14.5px; color: var(--dim); margin-top: 10px; }
@@ -55,7 +58,7 @@
   @media (max-height: 440px) { .sub { display: none; } h1 { font-size: 23px; margin: 0 0 6px; } .slot { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; row-gap: 1px; align-items: center; justify-items: start; padding: 5px 8px; } .slot img { grid-row: 1 / 3; width: 40px; height: 40px; } .slot i { font-size: 12px; padding: 1px 9px; } #juegos button { padding: 5px 12px; } #juegos b { font-size: 17px; } #juegos span { font-size: 13px; } .op { min-height: 36px; font-size: 15px; } .fila { margin-top: 7px; } #bJugar { margin-top: 7px; min-height: 42px; } #ultimo { margin-top: 4px; } }
   @media (max-width: 560px) { #slots { grid-template-columns: repeat(2, 1fr); } h1 { font-size: 30px; } }
   /* celular parado: «Salir» chiquito abajo al centro (entre los dos pulgares), para que no tape el marcador del minijuego */
-  @media (max-aspect-ratio: 5/4) and (max-width: 480px) { #bSalir { font-size: 13px; min-height: 30px; padding: 0 12px; top: auto; left: 50%; transform: translateX(-50%); bottom: max(8px, env(safe-area-inset-bottom, 0px)); opacity: .8; } body:has(.mn-res, .mn-velo) #bSalir { bottom: auto; transform: none; left: max(6px, env(safe-area-inset-left, 0px)); top: max(6px, env(safe-area-inset-top, 0px)); } }
+  @media (max-aspect-ratio: 5/4) and (max-width: 480px) { #bSalir { font-size: 13px; min-height: 30px; padding: 0 12px; top: auto; left: 50%; transform: translateX(-50%); bottom: max(8px, env(safe-area-inset-bottom, 0px)); opacity: .8; } body:has(.mn-res, .mn-velo, .mn-prac) #bSalir { bottom: auto; transform: none; left: max(6px, env(safe-area-inset-left, 0px)); top: max(6px, env(safe-area-inset-top, 0px)); } }
 </style>
 </head>
 <body>
@@ -71,38 +74,39 @@
     <div id="juegos"></div>
     <div id="slots"></div>
     <div class="fila" id="niveles"><span>Máquinas:</span></div>
+    <div class="fila" id="formatos"><span>Formato:</span></div>
     <button id="bJugar" type="button">¡Jugar!</button>
     <p id="ultimo" hidden></p>
   </div>
 </section>
 
 <script src="three.min.js"></script>
-<script src="kit.js?v=5"></script>
-<script src="figuras.js?v=5"></script>
-<script src="minis.js?v=5"></script>
-<script src="mini-cima.js?v=5"></script>
-<script src="mini-piso.js?v=5"></script>
-<script src="mini-tanques.js?v=5"></script>
-<script src="mini-lluvia.js?v=5"></script>
-<script src="mini-bolsa.js?v=5"></script>
-<script src="mini-chile.js?v=5"></script>
-<script src="mini-salta.js?v=5"></script>
-<script src="mini-pinta.js?v=5"></script>
-<script src="mini-karaoke.js?v=5"></script>
-<script src="mini-trufis.js?v=5"></script>
-<script src="mini-vagonetas.js?v=5"></script>
-<script src="mini-ciclope.js?v=5"></script>
-<script src="mini-baileys.js?v=5"></script>
-<script src="mini-barril.js?v=5"></script>
-<script src="mini-torre.js?v=5"></script>
-<script src="mini-yate.js?v=5"></script>
-<script src="mini-subasta.js?v=5"></script>
-<script src="mini-puertas.js?v=5"></script>
-<script src="mini-cuesta.js?v=5"></script>
-<script src="mini-memoria.js?v=5"></script>
-<script src="mini-futbol.js?v=5"></script>
-<script src="mini-reloj.js?v=5"></script>
-<script src="mini-apuesta.js?v=5"></script>
+<script src="kit.js?v=6"></script>
+<script src="figuras.js?v=6"></script>
+<script src="minis.js?v=6"></script>
+<script src="mini-cima.js?v=6"></script>
+<script src="mini-piso.js?v=6"></script>
+<script src="mini-tanques.js?v=6"></script>
+<script src="mini-lluvia.js?v=6"></script>
+<script src="mini-bolsa.js?v=6"></script>
+<script src="mini-chile.js?v=6"></script>
+<script src="mini-salta.js?v=6"></script>
+<script src="mini-pinta.js?v=6"></script>
+<script src="mini-karaoke.js?v=6"></script>
+<script src="mini-trufis.js?v=6"></script>
+<script src="mini-vagonetas.js?v=6"></script>
+<script src="mini-ciclope.js?v=6"></script>
+<script src="mini-baileys.js?v=6"></script>
+<script src="mini-barril.js?v=6"></script>
+<script src="mini-torre.js?v=6"></script>
+<script src="mini-yate.js?v=6"></script>
+<script src="mini-subasta.js?v=6"></script>
+<script src="mini-puertas.js?v=6"></script>
+<script src="mini-cuesta.js?v=6"></script>
+<script src="mini-memoria.js?v=6"></script>
+<script src="mini-futbol.js?v=6"></script>
+<script src="mini-reloj.js?v=6"></script>
+<script src="mini-apuesta.js?v=6"></script>
 <script>
 'use strict';
 (() => {
@@ -114,7 +118,7 @@
 
   const IDS = Object.keys(FIG.DEF).slice(0, 4), E = ['persona', 'maquina', 'no'], EN = { persona: 'Persona', maquina: 'Máquina', no: 'No juega' }, NIV = ['Fácil', 'Normal', 'Difícil'];
   const nom = w => FIG.DEF[w].name || FIG.DEF[w].n || w, colr = w => FIG.DEF[w].col || '#3b82f6';
-  let conf = { e: {}, nivel: 1, juego: MINI.lista[0].id, mudo: false };
+  let conf = { e: {}, nivel: 1, juego: MINI.lista[0].id, mudo: false, formato: 'libre', par: 1, solo: 0 };
   IDS.forEach((w, i) => { conf.e[w] = i ? 'maquina' : 'persona'; });
   try { const c = JSON.parse(localStorage.getItem(CLAVE)); if (c && c.e && IDS.every(w => E.includes(c.e[w]))) conf = Object.assign(conf, c); } catch (e) { /* sin memoria */ }
   if (!MINI.lista.some(j => j.id === conf.juego)) conf.juego = MINI.lista[0].id;
@@ -145,7 +149,21 @@
     });
     const nv = $('niveles'); [...nv.querySelectorAll('button')].forEach(b => b.remove());
     NIV.forEach((t, k) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'op'; b.textContent = t; b.setAttribute('aria-pressed', k === conf.nivel); b.onclick = () => { conf.nivel = k; guarda(); pinta(); }; nv.appendChild(b); });
+    // formato: libre, 2 contra 2 o 1 contra 3 (solo si el minijuego lo acepta y juegan los 4); el botón de al lado cambia quién va con quién
+    const fo = $('formatos'); [...fo.querySelectorAll('button')].forEach(b => b.remove());
+    const ok = FMT.filter(f => f === 'libre' || puede(f)); if (!ok.includes(conf.formato)) conf.formato = 'libre';
+    FMT.forEach(f => { const b = document.createElement('button'); b.type = 'button'; b.className = 'op'; b.textContent = FMTN[f]; b.disabled = !ok.includes(f); b.title = b.disabled ? 'Este minijuego no tiene ' + FMTN[f] + ' (o no juegan los 4)' : ''; b.setAttribute('aria-pressed', f === conf.formato); b.onclick = () => { conf.formato = f; guarda(); pinta(); }; fo.appendChild(b); });
+    if (conf.formato !== 'libre') {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'op'; b.id = 'bEq'; const eq = equipo(), lado = e => IDS.filter((w, i) => eq[i] === e).map(nom).join(' y ');
+      b.innerHTML = '<i style="background:' + MINI.EQUIPOS[0].col + '"></i><span></span> contra <i style="background:' + MINI.EQUIPOS[1].col + '"></i><span></span>'; const sp = b.querySelectorAll('span'); sp[0].textContent = lado(0); sp[1].textContent = lado(1);
+      b.onclick = () => { if (conf.formato === '2v2') conf.par = conf.par % 3 + 1; else conf.solo = (conf.solo + 1) % 4; guarda(); pinta(); }; fo.appendChild(b);
+    }
   }
+  const FMT = ['libre', '2v2', '1v3'], FMTN = { libre: 'Libre', '2v2': '2 contra 2', '1v3': '1 contra 3' };
+  const puede = f => MINI.formatos(conf.juego).includes(f) && IDS.every(w => conf.e[w] !== 'no');
+  // 2 contra 2: el compañero del primero (par = 1, 2 o 3); 1 contra 3: quién va solo
+  const equipo = () => conf.formato === '2v2' ? [0, 1, 2, 3].map(i => i === 0 || i === conf.par ? 0 : 1) : [0, 1, 2, 3].map(i => i === conf.solo ? 0 : 1);
+  const formato = () => conf.formato !== 'libre' && puede(conf.formato) ? { formato: conf.formato, equipo: equipo() } : {};
 
   let ctl = null, demo = false, vel = 1;
   const jugadores = () => IDS.filter(w => conf.e[w] !== 'no').map(w => ({ who: w, n: nom(w), tipo: conf.e[w], col: colr(w) }));
@@ -154,12 +172,12 @@
   // Mientras se ve el menú, de fondo juegan solas las máquinas.
   function fondo() {
     cierra(); demo = true;
-    ctl = MINI.abre(conf.juego, { renderer, capa, mudo: true, nivel: 1, demo: true, jugadores: IDS.map(w => ({ who: w, tipo: 'maquina' })) }); tam();
+    ctl = MINI.abre(conf.juego, Object.assign({ renderer, capa, mudo: true, nivel: 1, demo: true, jugadores: IDS.map(w => ({ who: w, tipo: 'maquina' })) }, IDS.every(w => conf.e[w] !== 'no') ? formato() : {})); tam();
     const yo = ctl; yo.fin.then(() => { if (ctl === yo && demo) fondo(); });
   }
   function juega() {
     cierra(); demo = false; menu.hidden = true; $('bSalir').hidden = false;
-    ctl = MINI.abre(conf.juego, { renderer, capa, mudo: conf.mudo, nivel: conf.nivel, jugadores: jugadores() }); tam();
+    ctl = MINI.abre(conf.juego, Object.assign({ renderer, capa, mudo: conf.mudo, nivel: conf.nivel, jugadores: jugadores() }, formato())); tam();
     const yo = ctl, js = jugadores();
     yo.fin.then(o => { if (ctl !== yo) return; const u = $('ultimo'); u.hidden = false; u.textContent = 'Última partida: ' + o.map((i, k) => (k + 1) + '.º ' + js[i].n).join(' · '); alMenu(); });
   }
@@ -176,7 +194,7 @@
     renderer.render(ctl.escena, ctl.camara);
   }
 
-  // Herramientas de prueba (consola): DEV.foto('x.jpg'), DEV.sim(100, 4, 1), DEV.vel(4)
+  // Herramientas de prueba (consola): DEV.foto('x.jpg'), DEV.sim(100, 4, 1), DEV.vel(4). DEV.abre(js, { formato: '2v2', equipo: [0, 1, 1, 0] }) también.
   window.DEV = {
     get ctl() { return ctl; }, renderer, conf,
     vel(v) { vel = Math.max(1, v | 0); return vel; },

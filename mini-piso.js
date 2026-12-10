@@ -949,7 +949,7 @@
         mallas.forEach((m, f) => { m.visible = f > 0; uFr.value[f] = 0; }); if (oro) oro.visible = false; uCerca.value = 0; uRad.value = 0;
         const base = K.cyl(5.6, 5.9, .5, '#77717f', { raw: true }); base.position.y = -.27; base.receiveShadow = true; const filo = K.torus(5.62, .11, '#ffc93d'); filo.rotation.x = PI / 2; filo.position.y = -.02; pod.g.add(base, filo);
         for (let k = 0; k < 4; k++) { const b = K.cyl(.15, .15, 7.6, '#4c4353', { raw: true }); b.rotation.set(PI / 2, 0, 0); const g = new T.Group(); g.rotation.y = PI / 4 + k * PI / 2; b.position.set(0, -.3, 9.4); g.add(b); pod.g.add(g); }
-        const xs = [[-1.6, 1.6], [0, -3.2, 3.2], [-1.6, -4.8, 1.6, 4.8]][ord.length - 2] || [0], SC = 1.75, hL = GRUESO * SC, monton = [[3, 2, 1], [3, 2], [3], []], pc = ['#ffc93d', '#dfe4ea', '#eda06a', '#fff3df'], tc = ['#b77700', '#6b7684', '#9a5320', '#a08a7a'];
+        const kx = cam.aspect <= 1.25 ? .72 : 1, xs = ([[-1.6, 1.6], [0, -3.2, 3.2], [-1.6, -4.8, 1.6, 4.8]][ord.length - 2] || [0]).map(x => x * kx), SC = 1.75, hL = GRUESO * SC, monton = [[3, 2, 1], [3, 2], [3], []], pc = ['#ffc93d', '#dfe4ea', '#eda06a', '#fff3df'], tc = ['#b77700', '#6b7684', '#9a5320', '#a08a7a'];
         pod.ancho = Math.max(...xs.map(Math.abs)) + 1.7;
         ord.forEach((pi, k) => {
           const o = PV[pi], x = xs[k], l = monton[Math.min(k, 3)]; let h = 0;
@@ -962,12 +962,12 @@
           pod.items.push({ o, k, h, ult: k === ord.length - 1 && ord.length > 2 });
         });
         son.notas([523, 659, 784, 1047], .13);
-        co.az = 0; co.el = .1; co.z = 0; co.fov = FOVG; sac = 0; encPodio();
+        co.az = 0; co.el = cam.aspect <= 1.25 ? .3 : .1; co.z = 0; co.fov = cam.aspect <= 1.25 ? 58 : FOVG; sac = 0; encPodio();
       }
       /* el podio se centra en lo que deja libre el panel de resultados (a la derecha; abajo si la pantalla es alta) */
       let libre = .58, tLib = .5;
       function encPodio() {
-        const asp = cam.aspect, tf = Math.tan(FOVG * PI / 360);
+        const asp = cam.aspect, tf = Math.tan(co.fov * PI / 360);
         if (asp <= 1.25) { co.x = 0; co.d = Math.max(11, (pod.ancho + .5) / (tf * asp), 2.9 / (tf * libre)); co.y = 2.1 - (1 - libre) * tf * co.d; pose(); return; }
         const pw = Hh <= 520 ? Math.min(300, W * .38) : Math.min(360, W * .4), f = Math.min(1, Math.max(.45, 1 - (pw + W * .035 + 16) / W));
         co.d = Math.max(11, (pod.ancho + .9) / (tf * asp * f)); co.x = (1 - f) * co.d * tf * asp; co.y = 2.6; pose();

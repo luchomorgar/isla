@@ -147,7 +147,7 @@
 .bo-bol.bo-va { animation: bo-bol 2.3s cubic-bezier(.2, 1.3, .4, 1) both; }
 .bo-placa.bo-hint { animation: bo-hint .5s ease-in-out infinite alternate; }
 .bo-raiz .mn-emb.bo-hint { animation: bo-emb .5s ease-in-out infinite alternate; }
-.bo-cartel { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); text-align: center; font: 600 clamp(50px, 13vh, 118px)/1 Fredoka, Nunito, sans-serif; color: #ffd23f; -webkit-text-stroke: 10px #2b2220; paint-order: stroke fill; text-shadow: 0 9px 0 rgba(43, 34, 32, .3); white-space: nowrap; animation: bo-cartel 1.9s cubic-bezier(.2, 1.4, .4, 1) both; pointer-events: none; }
+.bo-cartel { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); text-align: center; font: 600 min(clamp(50px, 13vh, 118px), 13vw)/1 Fredoka, Nunito, sans-serif; color: #ffd23f; -webkit-text-stroke: 10px #2b2220; paint-order: stroke fill; text-shadow: 0 9px 0 rgba(43, 34, 32, .3); white-space: nowrap; animation: bo-cartel 1.9s cubic-bezier(.2, 1.4, .4, 1) both; pointer-events: none; }
 .bo-cartel small { display: block; font-size: .42em; margin-bottom: .12em; color: #fff; -webkit-text-stroke-width: 7px; letter-spacing: .04em; }
 .bo-cartel.bo-chico { top: 60%; font-size: clamp(34px, 8.5vh, 76px); -webkit-text-stroke-width: 8px; }
 .bo-cartel.bo-verde { color: #3be08a; } .bo-cartel.bo-rojo { color: #ff6a55; } .bo-cartel.bo-blanco { color: #fff; }
@@ -204,6 +204,7 @@
 .bo-apre .bo-placa.bo-tac .bo-tecla { display: none; }
 @media (max-aspect-ratio: 5/4) { .bo-ley { grid-template-columns: repeat(2, 1fr); } }
 @media (max-aspect-ratio: 3/4) {
+  .bo-cartel { top: 40%; white-space: normal; width: 94vw; font-size: min(clamp(50px, 13vh, 118px), 15vw); line-height: .98; text-wrap: balance; }
   .bo-noti { max-width: calc(100vw - 14px); } .bo-noti .bo-txt { white-space: normal; font-size: 19px; line-height: 1.12; padding: 6px 10px 8px; text-wrap: balance; }
   .bo-noti .bo-tag { font-size: 11px; padding: 0 8px; writing-mode: vertical-rl; transform: rotate(180deg); letter-spacing: .06em; } .bo-noti .bo-fle { font-size: 15px; padding: 0 9px 0 7px; gap: 3px; } .bo-noti .bo-fle svg { width: 22px; height: 22px; }
   .bo-placa { min-width: 0; width: calc(50vw - 18px); }
@@ -815,18 +816,26 @@
       /* ---------- cámara ---------- */
       const JG = { d: 24, x: 0, y: 3.6, z: -1.6, el: .1 }, EL = .1, camP = new T.PerspectiveCamera();
       const co = { az: 0, el: EL, d: 30, x: 0, y: 4, z: -1.6 }, m = Object.assign({}, co);
-      let par = false, tEnc = 0, fil = 1, precioW = 0;
+      const FOV_PAR = 50;
+      let par = false, tEnc = 0, fil = 1, precioW = 0, plTop = 0;
       const k2 = p => { let k = 0; for (const q of P) if (XD[q.i] < XD[p.i]) k++; return k; };   // lugar del escritorio, de izquierda a derecha
       // Lo más cerca posible con la pantalla entera arriba (debajo del reloj) y los escritorios abajo, en la zona libre.
       // En el celular parado los letreros van en dos filas debajo de los escritorios (y el botón abajo): se les deja su lugar.
       function encuadra() {
         par = W / Hh < .8 && n > 2; fil = par ? Math.ceil(n / 2) : 1;
+        const fv = par && fase !== 'podio' && fase !== 'intro' ? FOV_PAR : 34; if (cam.fov !== fv) { cam.fov = fv; cam.updateProjectionMatrix(); }   // parado: más angular y más cerca, los escritorios se ven más grandes y no sobra piso
         const ld = par ? SW / 2 + .1 : SW / 2 + BZ + .3;   // parado: se recorta un poco el marco para que la gráfica llene el ancho
         const pts = [[-ld, SY + SH / 2 + BZ + .1, ZS], [ld, SY + SH / 2 + BZ + .1, ZS], [-SW / 2 + .95, SY + SH / 2 + BZ + 1.15, ZS], [-ld, SY, ZS], [ld, SY, ZS], [-rowHalf - .3, 1, .5], [rowHalf + .3, 1, .5], [-rowHalf, 0, .56], [rowHalf, 0, .56], [0, 0, .56]];
         const ph = placas.reduce((a, pl) => Math.max(a, pl.h || 0), 0) || (Hh < 520 ? 50 : 70 * UIZ);
         const mg = conDom ? MINI.margenes(X.dom, { hud: '.bo-reloj', tactil: X.ent.humanos, extra: { aba: par ? (fil - 1) * (ph + 8) + ph * 1.05 + 4 : 0 } }) : { arr: 8, aba: 8, izq: 6, der: 6 };
         if (!par) mg.aba = Math.max(mg.aba, ph * .5 + 6);   // el letrero va sobre el frente del escritorio
         const r = MINI.encuadre(cam, pts, { az: 0, el: par ? .2 : EL, W, H: Hh, margen: mg, y: 3.6 }); JG.d = r.d; JG.x = r.x; JG.y = r.y; JG.z = r.z; JG.el = r.el;
+        if (par && conDom) {
+          const mb = MINI.margenes(X.dom, { hud: '.bo-reloj' }).aba + 12; plTop = Hh - mb - (fil > 1 ? 46 * UIZ : 0) - fil * (ph + 8) + 4;   // las boletas son los botones: llegan hasta abajo
+          const ce = Math.cos(JG.el), se = Math.sin(JG.el); camP.fov = cam.fov; camP.aspect = cam.aspect; camP.updateProjectionMatrix(); camP.position.set(JG.x, JG.y + se * JG.d, JG.z + ce * JG.d); camP.lookAt(JG.x, JG.y, JG.z); camP.updateMatrixWorld(true);
+          v3.set(0, 0, .56).project(camP); const yD = (-v3.y * .5 + .5) * Hh, s = Math.max(0, plTop - 46 * UIZ - yD);   // 46 px: la boleta de la primera fila, entre el escritorio y su letrero
+          JG.y += s / Hh * 2 * JG.d * Math.tan(cam.fov * PI / 360) * .98;
+        }
         // ¿caben los letreros uno al lado del otro? si no, se usan los compactos
         if (conDom && n > 1) {
           const ce = Math.cos(JG.el), se = Math.sin(JG.el); camP.fov = cam.fov; camP.aspect = cam.aspect; camP.updateProjectionMatrix(); camP.position.set(JG.x, JG.y + se * JG.d, JG.z + ce * JG.d); camP.lookAt(JG.x, JG.y, JG.z); camP.updateMatrixWorld(true);
@@ -984,7 +993,7 @@
             if (!pl.h && !pl.e.hidden) pl.h = pl.e.getBoundingClientRect().height;
             if (par) {   // celular parado: en dos filas, en el orden de los escritorios (de izquierda a derecha)
               let k = 0; for (const p2 of P) if (XD[p2.i] < XD[p.i]) k++; const fila = k >> 1, solo = fila === fil - 1 && n % 2 === 1;
-              qq[0] = solo ? W / 2 : W * (k % 2 ? .75 : .25); qq[1] = qq[1] + pl.h * .55 + fila * (pl.h + 8);
+              qq[0] = solo ? W / 2 : W * (k % 2 ? .75 : .25); qq[1] = (plTop || qq[1] + 4) + pl.h * .5 + fila * (pl.h + 8);
             }
             const ab = par && qq[1] > Hh * .5 && k2(p) > 1; if (pl.ab !== ab) { pl.ab = ab; pl.e.classList.toggle('bo-abajo', ab); }   // la segunda fila muestra sus globitos hacia abajo
             qq[1] = Math.min(qq[1], Hh - pl.h / 2 - 5);
@@ -1043,6 +1052,7 @@
           pod.items.push({ o, k, h, ult: k === ord.length - 1 && ord.length > 2 });
         });
         son.notas([523, 659, 784, 1047], .13);
+        if (cam.fov !== 34) { cam.fov = 34; cam.updateProjectionMatrix(); }
         co.az = 0; co.el = -.02; co.z = 1.6; co.y = 2.6; sac = 0; encPodio();
       }
       function encPodio() {

@@ -18,6 +18,8 @@
   const XS = 4.4, XC = 6.2;                         // x de las bocas de los túneles y de los puentes
   const ZE = 25, ZCH = 5.2, ZB = -9, ZC = -16, ZF = -33, ZM = -41, ZS = -46, FONDO = -46;   // entrada, donde se elige, bocas, borde del pozo, otro lado, donde se juntan los rieles, salida y fondo del pozo
   const V_LLEGA = 7, V_CREEP = .42, V_VA = 9, V_OSC = 3, ACEL = 12, FRENO = 8, GRAV = 32;
+  const HUECO = 2.2;                                // largo del tramo sin riel del puente roto
+  const T_CAP = 65, T_CRUCE = 11.5;                 // desde aquí ya no empieza otro cruce (el último se anuncia) y lo que dura más o menos un cruce
   const T_ELIGE = 5, T_YA = .65, T_OSC = .7, T_ALIVIO = .8, T_SALE = .4, T_RESC = 2.3, RMAX = 8;
   const ADELANTE = 4.6;                             // la luz va por los puentes este tanto delante de la primera vagoneta
   const CASCOS = n => 2;                            // cascos de cada quien
@@ -87,7 +89,8 @@
 .vg-tec i { width: 14px; height: 14px; border-radius: 50%; background: var(--c); }
 .vg-tec kbd { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 5px; border-radius: 7px; background: #fff; border: 1.5px solid #e2cfbf; box-shadow: 0 2px 0 #e2cfbf; font: 600 13px/1 Fredoka, Nunito, sans-serif; color: var(--ink); }
 .vg-negro { position: absolute; inset: 0; background: #07050a; opacity: 0; pointer-events: none; }
-.vg-cartel { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); text-align: center; font: 600 clamp(40px, 11vh, 92px)/1 Fredoka, Nunito, sans-serif; color: #ffd23f; -webkit-text-stroke: 9px #2b1f2a; paint-order: stroke fill; text-shadow: 0 8px 0 rgba(20, 10, 20, .35); white-space: nowrap; animation: vg-cartel 1.9s cubic-bezier(.2, 1.4, .4, 1) both; pointer-events: none; }
+.vg-cartel { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); text-align: center; font: 600 min(clamp(40px, 11vh, 92px), 13vw)/1 Fredoka, Nunito, sans-serif; color: #ffd23f; -webkit-text-stroke: 9px #2b1f2a; paint-order: stroke fill; text-shadow: 0 8px 0 rgba(20, 10, 20, .35); white-space: nowrap; animation: vg-cartel 1.9s cubic-bezier(.2, 1.4, .4, 1) both; pointer-events: none; }
+@media (max-aspect-ratio: 3/4) { .vg-cartel { white-space: normal; width: 94vw; text-align: center; text-wrap: balance; } }
 .vg-cartel small { display: block; font-size: .4em; margin-bottom: .15em; color: #fff; -webkit-text-stroke-width: 6px; }
 .vg-cartel.vg-verde { color: #4be08f; } .vg-cartel.vg-rojo { color: #ff6a55; }
 .mn.vg-podio .vg-tac, .mn.vg-podio .vg-teclas, .mn.vg-podio .vg-reloj { display: none; }
@@ -135,7 +138,8 @@
       ronda++; tf = 0; if (ronda > 1) fase = 'llega';
       const vs = P.filter(p => p.vivo); R.vivos = vs; R.cayeron = []; R.rescate = false; R.frena = false; R.tUlt = 99; R.tTodos = -1; R.ola = ZC + 3;
       baraja(vs.slice()).forEach((p, k) => { p.fila = k; p.el = -1; p.tEl = -1; p.auto = false; p.cae = null; });
-      R.nb = ROTOS(ronda, vs.length);
+      R.ultimo = ronda >= RMAX || t + T_CRUCE >= T_CAP;   // ¡último cruce!: dos puentes rotos y, si quedan varios, gana quien tenga más cascos
+      R.nb = R.ultimo && vs.length >= 2 ? 2 : ROTOS(ronda, vs.length);
       const ks = baraja([0, 1, 2]); R.roto = [0, 0, 0]; for (let k = 0; k < R.nb; k++) R.roto[ks[k]] = 1;
       if (trampa) { R.roto = trampa.slice(); R.nb = R.roto.reduce((a, b) => a + b, 0); trampa = null; }
       for (let k = 0; k < 3; k++) R.zR[k] = R.roto[k] ? ZC - 5 - Math.random() * (ZC - ZF - 9.5) : -1e9;
@@ -180,7 +184,7 @@
     function finRonda() {
       const vs = P.filter(p => p.vivo);
       if (vs.length <= 1) return remata(vs[0] || fuera[fuera.length - 1], true);
-      if (ronda >= RMAX) { tope = true; baraja(vs).sort((a, b) => b.cas - a.cas || a.caidas - b.caidas); return remata(vs[0], true); }
+      if (ronda >= RMAX || R.ultimo) { tope = true; baraja(vs).sort((a, b) => b.cas - a.cas || a.caidas - b.caidas); return remata(vs[0], true); }
       nuevaRonda();
     }
 
@@ -532,14 +536,16 @@
       const bombis = new T.InstancedMesh(gBombi, mBombi, FOC.length), halos = new T.InstancedMesh(gBri, new T.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, blending: T.AdditiveBlending, color: '#ffbf66', side: T.DoubleSide }), FOC.length);
       propios.push(halos.material); bombis.frustumCulled = halos.frustumCulled = false; grB.add(bombis, halos);
       const APAG = new T.Color('#3a2a1c'), PREN = new T.Color('#fff1b8');
-      function ponPuentes() {
+      const hueco = (z, zr, a) => z <= zr + a && z >= zr - HUECO;   // el tramo sin riel del puente roto (más allá sigue el puente)
+      function ponPuentes(abre) {
         for (let k = 0; k < 3; k++) {
-          const x = (k - 1) * XC, zr = R.zR[k];
-          for (let i = 0; i < NS; i++) { const z = ZC - .5 - i, ok = z > zr + .45; d.position.set(x, 0, z); d.rotation.set(0, 0, 0); d.scale.setScalar(ok ? 1 : 0); d.updateMatrix(); segs.setMatrixAt(k * NS + i, d.matrix); }
-          for (let i = 0; i <= NPo; i++) { const z = ZC - 1.2 - i * 3, ok = z > zr + .6; d.position.set(x, 0, z); d.scale.setScalar(ok ? 1 : 0); d.updateMatrix(); poss.setMatrixAt(k * (NPo + 1) + i, d.matrix); }
-          const m = rotas[k]; m.visible = !!R.roto[k]; if (m.visible) m.position.set(x, 0, zr);
+          const x = (k - 1) * XC, zr = R.zR[k], ve = abre && abre[k];
+          for (let i = 0; i < NS; i++) { const z = ZC - .5 - i, ok = !ve || !hueco(z, zr, .45); d.position.set(x, 0, z); d.rotation.set(0, 0, 0); d.scale.setScalar(ok ? 1 : 0); d.updateMatrix(); segs.setMatrixAt(k * NS + i, d.matrix); }
+          for (let i = 0; i <= NPo; i++) { const z = ZC - 1.2 - i * 3, ok = !ve || !hueco(z, zr, .6); d.position.set(x, 0, z); d.scale.setScalar(ok ? 1 : 0); d.updateMatrix(); poss.setMatrixAt(k * (NPo + 1) + i, d.matrix); }
+          const m = rotas[k]; m.visible = !!(R.roto[k] && ve); if (m.visible) m.position.set(x, 0, zr);
         }
-        FOC.forEach((f, i) => { f.vis = f.z > R.zR[f.k] + .6; f.on = false; d.position.set(f.x, 1.05, f.z + .2); d.scale.setScalar(f.vis ? 1 : 0); d.updateMatrix(); bombis.setMatrixAt(i, d.matrix); bombis.setColorAt(i, APAG); d.scale.setScalar(0); d.updateMatrix(); halos.setMatrixAt(i, d.matrix); });
+        if (abre) { segs.instanceMatrix.needsUpdate = poss.instanceMatrix.needsUpdate = true; return; }
+        FOC.forEach((f, i) => { f.vis = !hueco(f.z, R.zR[f.k], .6); f.on = false; d.position.set(f.x, 1.05, f.z + .2); d.scale.setScalar(f.vis ? 1 : 0); d.updateMatrix(); bombis.setMatrixAt(i, d.matrix); bombis.setColorAt(i, APAG); d.scale.setScalar(0); d.updateMatrix(); halos.setMatrixAt(i, d.matrix); });
         segs.instanceMatrix.needsUpdate = poss.instanceMatrix.needsUpdate = bombis.instanceMatrix.needsUpdate = halos.instanceMatrix.needsUpdate = true; bombis.instanceColor.needsUpdate = true;
       }
 
@@ -800,7 +806,7 @@
         FOC.forEach((f, i) => { const on = f.vis && f.z > ola - .2; if (on !== f.on) { f.on = on; cambio = true; bombis.setColorAt(i, on ? PREN : APAG); d.position.set(f.x, 1.05, f.z + .2); d.scale.setScalar(on ? 1.5 : 0); d.updateMatrix(); halos.setMatrixAt(i, d.matrix); if (on && (fase === 'revela')) { son.tono(1500 + f.k * 200, 1400, .03, 'square', .015); } } });
         if (cambio) { bombis.instanceColor.needsUpdate = true; halos.instanceMatrix.needsUpdate = true; }
         // la punta rota se ve cuando llega la luz: chispas y crujido
-        for (let k = 0; k < 3; k++) if (R.roto[k] && !rotaV[k] && ola < R.zR[k] + 1 && fase === 'revela') { rotaV[k] = 1; ch.emite((k - 1) * XC, .2, R.zR[k], { n: 14, col: ['#ffe08a', '#ffb35a', '#ffffff'], vel: 2.2, arriba: 2, tam: .07, vida: .6 }); if (voz) voz.cruje(.16, .8); sac = Math.max(sac, .25); }
+        for (let k = 0; k < 3; k++) if (R.roto[k] && !rotaV[k] && ola < R.zR[k] + 1 && fase === 'revela') { rotaV[k] = 1; ponPuentes(rotaV); ch.emite((k - 1) * XC, .2, R.zR[k], { n: 14, col: ['#ffe08a', '#ffb35a', '#ffffff'], vel: 2.2, arriba: 2, tam: .07, vida: .6 }); if (voz) voz.cruje(.16, .8); sac = Math.max(sac, .25); }
         // faroles que titilan y estrellitas de la plata
         mFoco.color.setRGB(1, .82 + .06 * Math.sin(tv * 13), .48);
         for (let i = 0; i < vetas.length; i++) { const [x, y, z] = vetas[i], s = Math.max(0, Math.sin(tv * 1.7 + i * 2.3)) ** 6 * .9; d.position.set(x, y, z); d.rotation.set(0, 0, tv + i); d.scale.setScalar(s + .001); d.updateMatrix(); estrellas.setMatrixAt(i, d.matrix); }
@@ -917,7 +923,7 @@
           for (const p of P) { const o = PV[p.i]; o.sal = 0; o.fig.position.y = .58; }
           if (ronda > 1) { corte = true; oscurece(0, 2.2); for (const p of R.vivos) if (p.caidas && p.cae === null && PV[p.i].polvo) { PV[p.i].mareo = 2.5; PV[p.i].polvo = false; } }
           if (conDom) {
-            relT.textContent = 'Cruce ' + ronda; relS.textContent = R.nb > 1 ? '¡Dos puentes sin riel!' : 'Un puente sin riel'; relS.classList.toggle('vg-peligro', R.nb > 1);
+            relT.textContent = R.ultimo ? '¡Último cruce!' : 'Cruce ' + ronda; relS.textContent = R.nb > 1 ? '¡Dos puentes sin riel!' : 'Un puente sin riel'; relS.classList.toggle('vg-peligro', R.nb > 1);
             relN.textContent = String(T_ELIGE); anillo.setAttribute('stroke-dashoffset', '0'); reloj.classList.remove('vg-apura');
             bocasE.forEach(e => { e.dataset.k = 'x'; }); pintaBocas();
             if (R.nb > 1 && !this.yaDos) { this.yaDos = true; setTimeout(() => { if (fase === 'llega' || fase === 'elige') cartel('¡Dos sin riel!', 'vg-rojo', 'La mina se pone peligrosa', 2000); }, 250); son.tono(220, 110, .5, 'sawtooth', .05); }

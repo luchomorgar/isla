@@ -242,6 +242,52 @@ const JG = (() => {
     f.anda = 'cae';
     return tw(dur, k => { const s = Math.sin(k * PI), e = k * k * (3 - 2 * k); f.position.set(x0 + (n.x - x0) * e, y0 + (n.y + PY - y0) * e + s * h, z0 + (n.z - z0) * e); f.base = b0 + (n.y - b0) * e + s * h * .6; if (k >= 1) { f.anda = false; f.rumbo = f.mira = n.dir; } });
   }
+  /* ---------- el avión de la Playa: el muñeco sube al avión y baja en paracaídas sobre la casilla n ----------
+     1) en la pista se agacha, brinca y se pierde en el cielo (el avión despega: lo pone la zona del aeropuerto); 2) la vista salta a El Alto;
+     3) baja meciéndose con un paracaídas de gajos de colores; al tocar el piso el paracaídas se desinfla y se levanta polvo. */
+  let para = null;
+  function hazParacaidas() {
+    const g = new T.Group(), tela = new T.Group(), R = 1.45, cols = ['#ff6b6b', '#fffdf6', '#ffc93d', '#fffdf6', '#3b9cf2', '#fffdf6', '#2fbf6b', '#fffdf6'];
+    cols.forEach((c, i) => { const m = new T.Mesh(new T.SphereGeometry(R, 4, 7, i / 8 * PI * 2, PI / 4, 0, PI * .46), new T.MeshStandardMaterial({ color: c, roughness: .62, side: T.DoubleSide })); m.castShadow = true; tela.add(m); });
+    const ojal = new T.Mesh(new T.CylinderGeometry(.16, .16, .05, 12), new T.MeshStandardMaterial({ color: '#fffdf6', roughness: .6 })); ojal.position.y = R + .01; tela.add(ojal);
+    tela.scale.y = .58; g.add(tela);
+    // cuerdas: de la orilla de la tela a los hombros
+    const cu = new T.MeshBasicMaterial({ color: '#5a4636' }), y0 = R * Math.cos(PI * .46) * .58, rr = R * Math.sin(PI * .46), cuerdas = new T.Group();
+    for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + .3, p0 = new T.Vector3(Math.cos(a) * rr * .96, y0, Math.sin(a) * rr * .96), p1 = new T.Vector3(Math.cos(a) * .2, -1.05, Math.sin(a) * .16), L = p0.distanceTo(p1);
+      const m = new T.Mesh(new T.CylinderGeometry(.018, .018, L, 4), cu); m.position.copy(p0).add(p1).multiplyScalar(.5); m.quaternion.setFromUnitVectors(UP, p0.clone().sub(p1).normalize()); cuerdas.add(m); }
+    g.add(cuerdas); g.tela = tela; g.cuerdas = cuerdas; g.visible = false; scene.add(g); return g;
+  }
+  async function paracaidas(f, desde, n, alSaltar) {
+    if (E.turbo) return;
+    const pa = para || (para = hazParacaidas()), H = (f.H || 1.8) * .9, x0 = f.position.x, y0 = f.position.y, z0 = f.position.z, s0 = f.scale.x, fl = f.flecha.visible, aro = f.aroEq && f.aroEq.visible;
+    f.flecha.visible = false; if (f.aroEq) f.aroEq.visible = false;
+    // 1) despega: se agacha y brinca en arco hacia la pista, por donde sube el avión (que despega detrás de la terminal), y se pierde en el cielo
+    const ax = -4, az = 101, ay = 13;   // a dónde brinca: arriba de la pista, por donde pasa el avión
+    vista('lugar', { x: (x0 + ax) / 2 - 2, z: (z0 + az) / 2, dy: 5, d: 34, az: PI + .5, el: .3, giro: .02, ritmo: 3, foco: 34 });
+    f.modo = 'lanza'; GESTO.fase(f, 0); await tw(.45, k => GESTO.fase(f, k * .6)); f.modo = 'brinca'; E.son('boing');
+    f.mira = f.rumbo = Math.atan2(ax - x0, az - z0);
+    await tw(1.15, k => { const e = k * (2 - k); f.position.set(x0 + (ax - x0) * e, y0 + (ay - y0) * e + Math.sin(k * PI) * 6, z0 + (az - z0) * e); f.scale.setScalar(Math.max(.001, s0 * (1 - Math.max(0, k - .6) / .4))); });
+    f.visible = false; f.scale.setScalar(s0); f.modo = null;
+    await tw(.8, () => { });
+    if (alSaltar) await alSaltar();
+    // 2) la vista a El Alto: baja desde arriba con el paracaídas abierto; la cámara lo sigue de cerca mientras baja
+    const yF = n.y + PY, alto0 = 20, r0 = n.dir || 0, dx = -Math.sin(r0) * 3.5, dz = -Math.cos(r0) * 3.5;
+    f.position.set(n.x + dx, yF + alto0, n.z + dz); f.base = f.position.y - .4; f.visible = true; f.rumbo = f.mira = r0; f.modo = 'festeja'; f.gesto('risa');
+    pa.visible = true; pa.scale.setScalar(.01); pa.tela.scale.y = .58; pa.position.set(f.position.x, f.position.y + H + 1.15, f.position.z);
+    const el0 = CAM.G.el, d0 = CAM.G.d; CAM.G.el = .12; CAM.G.d = 12.5; vista('sigue', f); CAM.corta(); E.son('zas');
+    await tw(3.1, (k, dt) => {
+      const e = 1 - Math.pow(1 - k, 1.5), sw = Math.sin(k * PI * 3.2) * (1 - k) * .9;
+      f.position.set(n.x + dx * (1 - e) + Math.cos(r0) * sw, yF + alto0 * (1 - e), n.z + dz * (1 - e) - Math.sin(r0) * sw); f.base = f.position.y - .4 * (1 - k);
+      pa.position.set(f.position.x, f.position.y + H + 1.15, f.position.z); pa.rotation.z = -sw * .14; pa.rotation.x = Math.cos(k * PI * 3.2) * (1 - k) * .08;
+      pa.scale.setScalar(Math.min(1, .01 + k * 7)); CAM.G.el = .12 + .2 * k;
+    });
+    CAM.G.el = el0; CAM.G.d = d0;
+    f.position.set(n.x, yF, n.z); f.base = n.y; f.ultNodo = n; f.modo = null; f.flecha.visible = fl; if (f.aroEq && aro) f.aroEq.visible = true;
+    GESTO.polvo(f.position.clone().setY(n.y + .3), 8, '#f6ecdc', { sp: 1.1, s: .14, vy: .5 }); E.son('pisa'); GESTO.brinco(f, .25, .3);
+    // 3) el paracaídas se desinfla y cae a un lado
+    await tw(.5, k => { pa.tela.scale.y = .58 * (1 - k * .85); pa.position.y = f.position.y + (H + 1.15) * (1 - k * .7); pa.rotation.z = k * .9; pa.scale.setScalar(Math.max(.01, 1 - k * .5)); });
+    pa.visible = false; pa.rotation.set(0, 0, 0); vista('sigue', f);
+  }
   function coloca(f, n, i = 0, de = 1) { const h = HUECOS[de - 1][i]; f.position.set(n.x + h[0] * n.r, n.y + PY, n.z + h[1] * n.r); f.base = n.y; f.rumbo = n.dir; f.mira = null; }
   // reparte en la casilla a los muñecos que están en ella
   function acomoda(n, fs) {
@@ -319,17 +365,79 @@ const JG = (() => {
 
   /* ---------- minijuegos ---------- */
   // abre el minijuego y devuelve el orden en que quedaron (índices de `jugadores`, del primero al último)
-  async function minijuego(id, jugadores, mudo, dif = 1) {
+  // o = { formato: 'libre' | '2v2' | '1v3', equipo: [0 o 1 por jugador], solo (en 1v3, el índice del que va solo), foto (sacar la foto del final para el álbum) }
+  let fotoMini = null;
+  async function minijuego(id, jugadores, mudo, dif = 1, o = {}) {
     const capa = $('#mini'); capa.hidden = false; capa.innerHTML = ''; $('#hud').classList.add('fuera');
-    let orden;
+    let orden; fotoMini = null;
     try {
-      mini = MINI.abre(id, { renderer: S.renderer, jugadores, capa, mudo, nivel: dif });   // nivel = qué tan listas son las máquinas (0 fáciles … 2 difíciles)
+      const extra = o.formato && o.formato !== 'libre' && Array.isArray(o.equipo) ? { formato: o.formato, equipo: o.equipo.slice(), solo: o.formato === '1v3' ? o.solo : undefined, equipos: o.equipos || undefined } : { formato: 'libre' };
+      mini = MINI.abre(id, Object.assign({ renderer: S.renderer, jugadores, capa, mudo, nivel: dif }, extra));   // nivel = qué tan listas son las máquinas (0 fáciles … 2 difíciles)
       mini.tam(S.ancho, S.alto);
       orden = await mini.fin;
+      if (o.foto) fotoMini = await Promise.race([captura(), new Promise(r => setTimeout(() => r(null), 800))]);
     } catch (e) { console.error('minijuego', e); orden = jugadores.map((_, i) => i); }
     try { if (mini) mini.cierra(); } catch (e) { console.error(e); }
     mini = null; capa.hidden = true; capa.innerHTML = ''; $('#hud').classList.remove('fuera'); S.mide(); prev = performance.now();
     return orden;
+  }
+
+  /* ---------- fotos para el álbum del final ----------
+     captura() devuelve (en el próximo cuadro, justo después de pintarlo) la imagen del juego recortada a 4:3 y chiquita, en JPEG. */
+  const pedidas = [];
+  // captura(w, q, who): con who, la foto se saca con una cámara aparte, de frente y un poco desde arriba de esa figura (que no la tape el cerro)
+  // si esa figura no se ve (adentro del teleférico, en un minijuego…), se espera hasta 8 s a que aparezca; si no, no hay foto (nunca una de otro)
+  function captura(w = 560, q = .74, who = null, enc = null) { if (E.turbo || document.hidden) return Promise.resolve(null); return new Promise(res => pedidas.push({ w, q, res, who, enc, hasta: performance.now() + 8000 })); }
+  // el primer ángulo desde donde nada tapa a la figura (un rayo de la figura a la cámara: no cuentan los muñecos ni lo que no se ve)
+  const rayoF = new T.Raycaster(), vF = new T.Vector3(), dF = new T.Vector3();
+  function seVe(o) { for (let x = o; x; x = x.parent) { if (!x.visible) return false; if (x.userData && x.userData.esFig) return false; } return true; }
+  function buenAngulo(f, y, d, ops) {
+    QUIEN.forEach(q => { if (figs[q]) figs[q].userData.esFig = true; }); if (para) para.userData.esFig = true;
+    for (const [az, el] of ops) {
+      vF.set(f.position.x, y, f.position.z); dF.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
+      rayoF.set(vF, dF); rayoF.camera = cam; rayoF.near = .3; rayoF.far = d;
+      const h = rayoF.intersectObjects(scene.children, true).find(x => seVe(x.object) && !(x.object.material && x.object.material.transparent && x.object.material.opacity < .6));
+      if (!h) return [az, el];
+    }
+    return ops[ops.length - 2];   // todo tapado: desde bien arriba
+  }
+  function sacaFotos(tablero) {
+    if (!pedidas.length) return; const cv = S.renderer.domElement, l = pedidas.splice(0);
+    for (const o of l) {
+      try {
+        const f = o.who && figs[o.who];
+        if (o.who && (!tablero || !f || !f.visible)) { if (performance.now() < o.hasta) pedidas.push(o); else o.res(null); continue; }
+        if (f) {
+          // con paracaídas se aleja un poco y mira más arriba, para que salga la tela; los otros muñecos que estén pegados se esconden un momento
+          const e = o.enc || {}, p0 = cam.position.clone(), q0 = cam.quaternion.clone(), d = e.d || 6.8, y = f.position.y + (e.dy ?? 1.1), a0 = f.rotation.y;
+          W.poda(f.position, lejos());
+          const [az, el] = buenAngulo(f, y, d, [[a0 + .5, e.el ?? .6], [a0 - .6, e.el ?? .6], [a0 + 1.6, .75], [a0 - 1.7, .75], [a0 + .5, 1.15], [a0 + PI, .8]]);
+          const tapan = QUIEN.map(q => figs[q]).filter(g => g && g !== f && g.visible && g.position.distanceTo(f.position) < 2.6); tapan.forEach(g => { g.visible = false; });
+          cam.position.set(f.position.x + Math.sin(az) * Math.cos(el) * d, y + Math.sin(el) * d, f.position.z + Math.cos(az) * Math.cos(el) * d); cam.lookAt(f.position.x, y, f.position.z); cam.updateMatrixWorld();
+          W.poda(cam.position, lejos()); S.pinta(scene, cam, d, Object.assign({}, fxT, fx)); copia(o);
+          tapan.forEach(g => { g.visible = true; });
+          cam.position.copy(p0); cam.quaternion.copy(q0); cam.updateMatrixWorld(); W.poda(cam.position, lejos()); S.pinta(scene, cam, CAM.foco, Object.assign({}, fxT, fx)); continue;
+        }
+        copia(o);
+      } catch (e) { o.res(null); }
+    }
+    function copia(o) {
+      try {
+        const W0 = cv.width, H0 = cv.height, ar = 4 / 3; let sw = W0, sh = W0 / ar; if (sh > H0) { sh = H0; sw = H0 * ar; }
+        const c = document.createElement('canvas'); c.width = Math.round(Math.min(o.w, sw)); c.height = Math.round(c.width / ar);
+        c.getContext('2d').drawImage(cv, (W0 - sw) / 2, (H0 - sh) / 2, sw, sh, 0, 0, c.width, c.height); o.res(c.toDataURL('image/jpeg', o.q));
+      } catch (e) { o.res(null); }
+    }
+  }
+
+  /* ---------- el aro del equipo de color (minijuegos 2 contra 2 y 1 contra 3): azul, rojo o ninguno ---------- */
+  const AROEQ = { azul: '#2f7bf5', rojo: '#f03e3e' };
+  function aroEquipo(who, c) {
+    const f = figs[who]; if (!f) return; let a = f.aroEq;
+    if (!c) { if (a) a.visible = false; return; }
+    // el aro de color va encima de un borde blanco un poco más ancho (el borde queda abajo, para que no tape el color)
+    if (!a) { a = f.aroEq = new T.Group(); const t = new T.Mesh(new T.TorusGeometry(.7, .09, 8, 48).rotateX(PI / 2), new T.MeshBasicMaterial({ color: '#fff' })), b = new T.Mesh(new T.TorusGeometry(.7, .13, 6, 48).rotateX(PI / 2), new T.MeshBasicMaterial({ color: '#ffffff' })); t.position.y = .05; b.position.y = -.06; b.scale.y = .5; a.add(b, t); a.tor = t; a.position.y = .05; f.add(a); }
+    a.tor.material.color.set(AROEQ[c] || c); a.visible = true;
   }
 
   /* ---------- que vaya fluido ---------- */
@@ -394,7 +502,7 @@ const JG = (() => {
   function cuadro(now) {
     const crudo = (now - prev) / 1000, dt = Math.min(.05, crudo); prev = now; tiempo += dt;
     if (!E.pausa) for (let i = tweens.length - 1; i >= 0; i--) { const w = tweens[i]; w.t += dt * E.vel; const k = Math.min(1, w.t / w.dur); w.fn(k, dt); if (k >= 1) { tweens.splice(i, 1); w.res(); } }
-    if (mini) { S.renderer.shadowMap.autoUpdate = true; try { mini.tick(dt); S.pinta(mini.escena, mini.camara, 30, { dof: 0, vin: .16 }); } catch (e) { console.error(e); } requestAnimationFrame(cuadro); return; }
+    if (mini) { S.renderer.shadowMap.autoUpdate = true; try { mini.tick(dt); S.pinta(mini.escena, mini.camara, 30, { dof: 0, vin: .16 }); sacaFotos(); } catch (e) { console.error(e); } requestAnimationFrame(cuadro); return; }
     for (const f of W.anim) f(tiempo, dt);
     for (const q of QUIEN) {
       const f = figs[q]; if (!f || !f.visible) continue;
@@ -410,7 +518,7 @@ const JG = (() => {
     W.poda(cam.position, lejos());
     HUD.tick(dt, cam, S.ancho, S.alto, v3);
     const sm = S.renderer.shadowMap, cada = SOMBRA_CADA[qL]; sm.autoUpdate = false; sm.needsUpdate = cada === 1 || ++nCuadro % cada === 0;
-    fxT.t = tiempo; S.pinta(scene, cam, CAM.foco, Object.assign({}, fxT, fx)); mideFluidez(crudo);
+    fxT.t = tiempo; S.pinta(scene, cam, CAM.foco, Object.assign({}, fxT, fx)); sacaFotos(true); mideFluidez(crudo);
     requestAnimationFrame(cuadro);
   }
 
@@ -449,7 +557,8 @@ const JG = (() => {
   }
 
   return {
-    S, scene, cam, figs, RET, QUIEN, DEF, PY, tw, arma, ponFig, retrato, tiraDados, dadoEspera, brilla, premioDado, camina, salta, coloca, acomoda, vista, verMapa, explora, mirar, minijuego, calidad, foto, avanza,
+    S, scene, cam, figs, RET, QUIEN, DEF, PY, tw, arma, ponFig, retrato, tiraDados, dadoEspera, brilla, premioDado, camina, salta, coloca, acomoda, vista, verMapa, explora, mirar, minijuego, calidad, foto, avanza, paracaidas, captura, aroEquipo,
+    get fotoMini() { return fotoMini; },
     get mirando() { return mirando; },
     cadaCuadro: f => alCuadro.push(f),
     calidades: ['auto', 'ultra', 'alta', 'media', 'baja'], nombreCalidad: m => NOMCAL[m] || m, nivelNombre: () => NOMNIV[qL],

@@ -23,9 +23,10 @@ const TABLERO = (() => {
     teleferico: { c: '#19b8a6', n: 'Teleférico', d: 'Subes al teleférico: avanzas 10 casillas.' },
     bajada: { c: '#0b7a70', n: 'Bajada', d: 'El teleférico te regresa: retrocedes 10 casillas.' },
     estacion: { c: '#19b8a6', n: 'Estación', d: 'Aquí llega el teleférico. No pasa nada.' },
-    vuelo: { c: '#2748a8', n: 'Aeropuerto', d: 'Tiras un dado: con un 6 vuelas al aeropuerto de El Alto.' },
-    llegada: { c: '#2748a8', n: 'Aeropuerto de El Alto', d: 'Aquí aterrizan los aviones de la Playa. No pasa nada.' },
-    duelo: { c: '#5f3dc4', n: 'Duelo', d: 'Retas a un rival a un minijuego: el que gana avanza 4 y el otro retrocede 4.' },
+    vuelo: { c: '#2748a8', n: 'Aeropuerto', d: 'Tiras un dado: con un 6 subes al avión y bajas en paracaídas al comienzo de El Alto.' },
+    paracaidas: { c: '#4c8be8', n: 'Llegada en paracaídas', d: 'Aquí bajan en paracaídas los que vuelan desde la Playa. No pasa nada.' },
+    llegada: { c: '#2748a8', n: 'Aeropuerto de El Alto', d: 'Aquí paran los aviones. Si un derrumbe te tumba en el volcán, ruedas hasta aquí.' },
+    duelo: { c: '#5f3dc4', n: 'Duelo', d: 'Eliges a quién retar y cuánto apostar (2, 4 o 6 casillas): quien gana el minijuego avanza eso y el otro retrocede lo mismo.' },
     lugar: { c: '#0b7285', n: 'Lugar de la isla', d: 'Un rincón famoso de la isla. Cada uno hace algo distinto.' },
     cruce: { c: '#f59f00', n: 'Cruce', d: 'Aquí eliges: el camino largo y seguro o el atajo peligroso. Al entrar al atajo tiras un dado: con poco te caes y te quedas en el cruce.' },
     borde: { c: '#8a5412', n: 'Borde del cráter', d: 'Para entrar al cráter necesitas el número justo o un 6.' },
@@ -74,6 +75,8 @@ const TABLERO = (() => {
     else if (tipo === 'salida') { lin([[86, 54], [86, 208]], 15, W); x.fillStyle = W; x.beginPath(); x.moveTo(98, 54); x.lineTo(198, 94); x.lineTo(98, 134); x.closePath(); x.fill(); }
     else if (tipo === 'cima') { x.fillStyle = '#8a5412'; x.beginPath(); [[56, 172], [46, 86], [94, 126], [128, 60], [162, 126], [210, 86], [200, 172]].forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](p[0], p[1])); x.closePath(); x.fill(); rb(56, 182, 144, 22, 8, '#8a5412'); }
     else if (tipo === 'vuelo' || tipo === 'llegada') { if (tipo === 'llegada') { rb(40, 196, 176, 16, 8, W); } x.save(); x.translate(126, 132); x.rotate(PI / 4); x.fillStyle = W; x.beginPath(); x.ellipse(0, 0, 19, 96, 0, 0, PI * 2); x.fill(); x.beginPath(); x.moveTo(0, -34); x.lineTo(98, 34); x.lineTo(98, 56); x.lineTo(0, 24); x.lineTo(-98, 56); x.lineTo(-98, 34); x.closePath(); x.fill(); x.beginPath(); x.moveTo(0, 58); x.lineTo(42, 88); x.lineTo(42, 102); x.lineTo(0, 90); x.lineTo(-42, 102); x.lineTo(-42, 88); x.closePath(); x.fill(); x.restore(); }
+    else if (tipo === 'paracaidas') { x.beginPath(); x.moveTo(30, 112); x.bezierCurveTo(30, 30, 226, 30, 226, 112); for (let i = 4; i >= 0; i--) x.quadraticCurveTo(30 + (i + .5) * 39.2, 92, 30 + i * 39.2, 112); x.closePath(); x.fill(); x.fillStyle = bg; for (const px of [88, 168]) { x.beginPath(); x.moveTo(px, 50); x.quadraticCurveTo(px + (px < 128 ? -14 : 14), 80, px, 104); x.lineTo(px + (px < 128 ? 10 : -10), 104); x.quadraticCurveTo(px + (px < 128 ? -2 : 2), 78, px + (px < 128 ? 12 : -12), 46); x.closePath(); x.fill(); }
+      lin([[34, 112], [116, 178]], 6, W); lin([[108, 106], [122, 176]], 6, W); lin([[148, 106], [134, 176]], 6, W); lin([[222, 112], [140, 178]], 6, W); dot(128, 186, 17, W); rb(112, 196, 32, 40, 12, W); }
     else if (tipo === 'duelo') { for (const s of [1, -1]) { x.save(); x.translate(128, 126); x.rotate(s * PI / 4); rb(-9, -104, 18, 152, 8, W); rb(-36, 40, 72, 17, 8, W); rb(-8, 54, 16, 38, 6, W); dot(0, 98, 14, W); x.restore(); } }
     else if (tipo === 'atajo') { x.lineWidth = 24; x.strokeStyle = W; x.beginPath(); x.arc(88, 96, 40, 0, PI * 2); x.stroke(); lin([[118, 126], [204, 212]], 24, W); lin([[166, 176], [190, 152]], 20, W); lin([[198, 208], [222, 184]], 20, W); }
     else if (tipo === 'premio') {
@@ -192,6 +195,7 @@ const TABLERO = (() => {
     pon(CR, -86, 3, 'premio:mirador'); pon(CR, -73, 15, 'trampa:bloqueo');
     lugar(VN, -61.7, -6, 'juegos', 'juegosMesa'); pon(VN, -48, -12, 'duelo'); lugar(VN, -35.6, -12, 'cine', 'cine'); pon(VN, -31, -10, 'robo');
     const S2 = va(J2, [[-21, -10, 9.4], [-13, -9, 12.2], [-10, -15, 15.2], [-18, -22, 18.6]], null, 2, 'escalera', ['azul', 'sorpresa', 'azul', 'roja', 'azul', 'azul']), A0 = S2.pop();
+    A0.tipo = 'paracaidas'; A0.sub = null;   // el comienzo de El Alto: aquí bajan en paracaídas los que vuelan desde la Playa
 
     /* LA ALTURA: el barrio de ladrillo, la mina, el lado norte de la ciudad y, del cruce, la Green Tower, el teleférico y el aeropuerto de El Alto
        (o el atajo de la quebrada de las arañas) */
@@ -263,7 +267,7 @@ const TABLERO = (() => {
     return {
       N, E, P, O, QR, AP, C1, S1, V, CR, S2, A, MI, EA, C3, QA, Q2, SP, Qc: QA, Q0: [], Ql: [], Q: [...QA, ...C3, ...Q2],
       X1: cerca(QA, 30, -60).id, X2: X2.id, lazoA, calles, PUENTES, LLANOS, VC, cruces, ruta, meta: CI.paso,
-      lugares: N.filter(n => n.lugar).map(n => n.id), aeropuerto: [vu1.id, vu2.id], teleferico: [te1.id, TE.id],
+      lugares: N.filter(n => n.lugar).map(n => n.id), aeropuerto: [vu1.id, vu2.id], aterriza: A0.id, teleferico: [te1.id, TE.id],
       inicio: S.id, cima: CI.id, borde: borde.id, entradaVolcan: S0.id, puertas: [], trufi: [tr1.id, tr2.id]
     };
   }

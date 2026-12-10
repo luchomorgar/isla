@@ -78,7 +78,7 @@
   const gauss = () => { let u = 0; while (u === 0) u = Math.random(); return clamp(Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * Math.random()), -3, 3); };
 
   /* ---------- el escenario ---------- */
-  const SY0 = .62, ZJ = .3, FS = 1.1;                              // altura de la tarima, dónde se paran y tamaño de los muñecos
+  const SY0 = .62, ZJ = .3, FS = 1.1, PAR_K = 1.3, PAR_EL = .42;                              // altura de la tarima, dónde se paran y tamaño de los muñecos
   const SW = 14.2, SH = 5.6, SYc = 3.3 + SH / 2, SZ = -2.8;        // la pantalla grande: ancho, alto, centro (y, z)
   const MG = .2, TBH = .56, LBH = .56;                             // margen; alto de la banda del título y de la "letra"
   const XL = -SW / 2 + MG, XR = SW / 2 - MG, NW = 1.85, HX = XL + NW + .55, VEL = (XR - HX) / VE;
@@ -247,7 +247,8 @@
 .ka-j.ka-lider .ka-cor { transform: rotate(-16deg) scale(1); }
 .ka-j.ka-mas .ka-num { animation: ka-mas .26s cubic-bezier(.2, 1.6, .4, 1); }
 .ka-j.ka-pop .ka-x { animation: ka-pop .4s cubic-bezier(.2, 1.6, .4, 1); }
-.ka-cartel { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); font: 600 clamp(56px, 15vh, 130px)/1 Fredoka, Nunito, sans-serif; color: #ffd23f; -webkit-text-stroke: 10px #2a1240; paint-order: stroke fill; text-shadow: 0 9px 0 rgba(20, 8, 40, .35); white-space: nowrap; animation: ka-cartel 2.2s cubic-bezier(.2, 1.4, .4, 1) both; }
+.ka-cartel { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); font: 600 min(clamp(56px, 15vh, 130px), 13vw)/1 Fredoka, Nunito, sans-serif; color: #ffd23f; -webkit-text-stroke: 10px #2a1240; paint-order: stroke fill; text-shadow: 0 9px 0 rgba(20, 8, 40, .35); white-space: nowrap; animation: ka-cartel 2.2s cubic-bezier(.2, 1.4, .4, 1) both; }
+@media (max-aspect-ratio: 3/4) { .ka-cartel { white-space: normal; width: 94vw; text-align: center; text-wrap: balance; } }
 .ka-ley { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 auto 14px; max-width: 600px; }
 .ka-ley div { display: grid; justify-items: center; align-content: start; gap: 1px; background: #fff; border-radius: 16px; padding: 8px 6px 8px; box-shadow: 0 3px 0 var(--borde); }
 .ka-ley svg { display: block; width: 46px; height: 46px; }
@@ -482,7 +483,7 @@
       esc.add(hemi, sol, sol.target, luzA, luzB);
 
       /* ---------- el salón: piso, pared, cortinas ---------- */
-      const fijo = new T.Group(), liso = new T.Group(), luces = new T.Group();
+      const fijo = new T.Group(), liso = new T.Group(), luces = new T.Group(); let masM = [], NPUB0 = 0;
       {
         const pos = [], nor = [], cl = [], A = new T.Color('#3d2f75'), Bc = new T.Color('#2f245e'), L = 1.3;
         for (let i = -18; i < 18; i++) for (let j = -3; j < 16; j++) {
@@ -519,15 +520,18 @@
       }
       // las mesitas del público con sus bebidas
       const MESAS = [[-4.6, 4.2], [0, 4.6], [4.6, 4.2], [-2.4, 6.6], [2.4, 6.6], [-7.4, 6.2], [7.4, 6.2]];
+      // más mesas atrás: solo se ven con el celular parado (ahí la cámara mira el salón desde más arriba y sin ellas quedaba piso vacío)
+      const MESAS2 = [[-4.8, 9.1], [0, 9.3], [4.8, 9.1], [-2.4, 11.6], [2.4, 11.6], [-7.2, 11.2], [7.2, 11.2], [-4.8, 13.9], [0, 14.1], [4.8, 13.9]], NM = MESAS.length;
+      const masT = new T.Group(), masL = new T.Group();
       const TAPAS = ['#5fd3b6', '#ff7a6b', '#ffd166', '#8fb8ff', '#ff9ad1', '#b4f08c', '#ffb38a'];
-      MESAS.forEach(([x, z], i) => {
-        const tapa = TAPAS[i % TAPAS.length];
-        liso.add(at(cil(.66, .66, .08, tapa, 24), x, .8, z), at(cil(.62, .62, .03, '#ffffff', 24), x, .845, z), at(cil(.07, .09, .76, '#d9dde6', 8), x, .4, z), at(cil(.36, .4, .05, '#d9dde6', 16), x, .03, z));
+      MESAS.concat(MESAS2).forEach(([x, z], i) => {
+        const tapa = TAPAS[i % TAPAS.length], liso2 = i < NM ? liso : masT, luces2 = i < NM ? luces : masL;
+        liso2.add(at(cil(.66, .66, .08, tapa, 24), x, .8, z), at(cil(.62, .62, .03, '#ffffff', 24), x, .845, z), at(cil(.07, .09, .76, '#d9dde6', 8), x, .4, z), at(cil(.36, .4, .05, '#d9dde6', 16), x, .03, z));
         for (let k = 0; k < 3; k++) {
           const a = k * 2.1 + i, cx = x + Math.cos(a) * .32, cz = z + Math.sin(a) * .28, cc = ['#ff5c8a', '#ffd23f', '#3fd8c6', '#a66bf0'][(i + k) % 4];
-          liso.add(at(cil(.075, .06, .2, cc, 8), cx, .96, cz), at(rt(cil(.012, .012, .26, '#ffffff', 5), .3, 0, .25), cx + .03, 1.1, cz));
+          liso2.add(at(cil(.075, .06, .2, cc, 8), cx, .96, cz), at(rt(cil(.012, .012, .26, '#ffffff', 5), .3, 0, .25), cx + .03, 1.1, cz));
         }
-        luces.add(at(cil(.07, .07, .1, '#ffcf6e', 8), x + .05, .92, z - .1));
+        luces2.add(at(cil(.07, .07, .1, '#ffcf6e', 8), x + .05, .92, z - .1));
       });
       // la pantalla grande: marco, borde cromado y foquitos alrededor
       liso.add(at(caja(SW + .7, SH + .7, .36, '#17132c', .1), 0, SYc, SZ - .2));
@@ -560,6 +564,7 @@
         const mf = new T.Mesh(fundeGeo(fijo), mFondo); esc.add(mf);
         const ml = new T.Mesh(fundeGeo(liso), mLiso); ml.receiveShadow = true; ml.castShadow = true; esc.add(ml);
         const mz = new T.Mesh(fundeGeo(luces), mLuz); esc.add(mz);
+        masM = [new T.Mesh(fundeGeo(masT), mLiso), new T.Mesh(fundeGeo(masL), mLuz)]; masM.forEach(m => { m.visible = false; esc.add(m); });
       }
       const monitores = new T.Mesh(fundeGeo(monG), mLiso); monitores.castShadow = true; esc.add(monitores);   // aparte: en el podio se quitan
 
@@ -611,7 +616,7 @@
 
       /* ---------- el público: frijolitos de colores sentados a las mesas, de espaldas ---------- */
       const PUB = [];
-      MESAS.forEach(([x, z], i) => { const k = i < 3 ? 3 : 2; for (let q = 0; q < k; q++) { const a = (q - (k - 1) / 2) * .9; PUB.push({ x: x + Math.sin(a) * 1.05, z: z + Math.cos(a) * .95, ry: a + PI, c: elige(['#ff9ab3', '#8fd3ff', '#ffd27a', '#b4f08c', '#c9a7ff', '#ffb38a', '#7ee0d2', '#ff7a7a']), piel: elige(['#f3cba9', '#d9a273', '#f9dcc8', '#b97a52', '#efc6a4']), pelo: elige(['#2a1d1a', '#5a3b2a', '#e6bd52', '#c4451f', '#1d1d24']), f: rs() * TAU, v: .8 + rs() * .5 }); } });
+      MESAS.concat(MESAS2).forEach(([x, z], i) => { if (i === NM) NPUB0 = PUB.length; const k = i < 3 || i >= NM ? 3 : 2; for (let q = 0; q < k; q++) { const a = (q - (k - 1) / 2) * .9; PUB.push({ x: x + Math.sin(a) * 1.05, z: z + Math.cos(a) * .95, ry: a + PI, c: elige(['#ff9ab3', '#8fd3ff', '#ffd27a', '#b4f08c', '#c9a7ff', '#ffb38a', '#7ee0d2', '#ff7a7a']), piel: elige(['#f3cba9', '#d9a273', '#f9dcc8', '#b97a52', '#efc6a4']), pelo: elige(['#2a1d1a', '#5a3b2a', '#e6bd52', '#c4451f', '#1d1d24']), f: rs() * TAU, v: .8 + rs() * .5 }); } });
       const gCuerpo = fundeGeo(G(at(elip(.36, .44, .3, '#ffffff'), 0, .98, 0), at(cil(.3, .3, .1, '#ffffff', 12), 0, .66, 0)));
       const gCabeza = fundeGeo(G(at(bola(.29, '#ffffff', 14), 0, 1.62, 0))), gPelo = fundeGeo(G(at(elip(.305, .21, .31, '#ffffff', 14), 0, 1.73, -.035), at(elip(.24, .2, .12, '#ffffff', 10), 0, 1.6, -.22)));
       const gBanco = fundeGeo(G(at(cil(.3, .3, .1, '#ffffff', 14), 0, .58, 0), at(cil(.04, .04, .55, '#c9ced8', 6), 0, .28, 0)));
@@ -919,8 +924,13 @@
         const pts = [[-SW / 2 - .5, SYc + SH / 2 + .45, SZ], [SW / 2 + .5, SYc + SH / 2 + .45, SZ], [-SW / 2 - .5, SYc - SH / 2 - .4, SZ], [SW / 2 + .5, SYc - SH / 2 - .4, SZ]];
         if (ancha) pts.push([XP[0], SY0 + .6, 1.32], [XP[1], SY0 + .6, 1.32], [xs[0], SY0 + .8, ZJ], [xs[1], SY0 + .8, ZJ]);
         else pts.push([XP[0], SY0 + .03, 1.32 + .4], [XP[1], SY0 + .03, 1.32 + .4], [xs[0], SY0 - .04, ZJ + .3], [xs[1], SY0 - .04, ZJ + .3]);
+        // celular parado: la cámara mira el salón desde más arriba: la pantalla arriba, la tarima con los cantantes (más grandes)
+        // al medio y el público (con las mesas de atrás) llenando la parte de abajo; así no queda piso vacío
+        if (par) pts.push([-2.4, 0, 7.4], [2.4, 0, 7.4]);
+        masM.forEach(m => { m.visible = par; }); for (const m of [pubC, pubH, pubP, pubL, pubB]) m.count = par ? PUB.length : NPUB0;
+        PV.forEach(o => o.g.scale.setScalar(par && fase !== 'podio' ? PAR_K : 1));
         const mg = conDom ? MINI.margenes(X.dom, { hud: '.ka-hud', tactil: X.ent.humanos }) : { arr: 8, aba: 8, izq: 6, der: 6 };
-        const r = MINI.encuadre(cam, pts, { az: 0, el: par ? .2 : .07, W, H: Hh, margen: mg, z: SZ });
+        const r = MINI.encuadre(cam, pts, { az: 0, el: par ? PAR_EL : .07, W, H: Hh, margen: mg, z: SZ });
         JG.D = r.d; JG.yc = r.y; JG.x = r.x; JG.tz = r.z - SZ; JG.el = r.el;
         // la bola de espejos cuelga en la esquina de arriba a la izquierda, justo encima del marco de la pantalla
         camP.fov = cam.fov; camP.aspect = cam.aspect; camP.updateProjectionMatrix();
@@ -1099,6 +1109,7 @@
 
       /* ---------- el final: cada quien sobre su pila de discos ---------- */
       function podio(ord) {
+        PV.forEach(o => o.g.scale.setScalar(1));
         pod = { items: [], ancho: 0, g: new T.Group() }; esc.add(pod.g);
         if (hud) hud.hidden = true; if (cartelE) { cartelE.remove(); cartelE = null; }
         U.uModo.value = 1; U.uFiesta.value.set(P[ord[0]].j.col); monitores.visible = false;

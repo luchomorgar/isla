@@ -15,10 +15,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=7">
-<link rel="stylesheet" href="partida.css?v=7">
-<link rel="stylesheet" href="vestidor.css?v=7">
-<link rel="stylesheet" href="minis.css?v=7">
+<link rel="stylesheet" href="estilo.css?v=8">
+<link rel="stylesheet" href="partida.css?v=8">
+<link rel="stylesheet" href="vestidor.css?v=8">
+<link rel="stylesheet" href="minis.css?v=8">
 </head>
 <body>
 <div id="view"></div>
@@ -124,7 +124,7 @@
   <div class="caja ancha grande">
     <h2>Cómo se juega</h2>
     <p class="reglas"><b>La carrera:</b> gana quien entre primero al <b>cráter del volcán</b>. El camino sale de la playa y pasa por toda la isla: la Playa, el Valle, La Altura y el Volcán. Las flechitas del camino y el mapita marcan por dónde se va, y tu tarjeta dice en qué casilla vas. Por turnos, cada quien tira los dados y avanza (Rápida: 3 dados, Normal: 2, Larga: 1). <b>El cráter:</b> se entra con el número justo o sacando un 6; si no, esperas en el borde. Cada ronda empieza quien va más atrás.</p>
-    <p class="reglas"><b>Cruces:</b> en tres lugares eliges entre el <b>camino</b>, más largo y seguro, y el <b>atajo peligroso</b>, mucho más corto. Al entrar al atajo tiras un dado: con poco te caes y te quedas en el cruce; adentro hay trampas y un barranco que te regresa al cruce. <b>Transportes:</b> el trufi te lleva 3 casillas, el teleférico 10, y el avión de la Playa te lleva hasta El Alto si sacas un 6. Ojo: justo después de subir en teleférico hay una casilla que te baja otra vez. <b>Minijuegos:</b> cada cierto número de rondas. El 1.º gana un <b>dado de oro</b> (del 4 al 9), el 2.º uno de plata (del 3 al 8) y el 3.º uno de bronce (del 2 al 7); con 3 jugadores hay oro y plata, y con 2, solo oro. El dado de premio se usa en tu siguiente turno, en lugar de un dado normal. <b>Eventos:</b> de vez en cuando hay una erupción que cierra el atajo de la quebrada, un paro sin trufis ni teleférico ni aviones, o un día de fiesta en que las casillas azules dan 3. <b>Por equipos:</b> Lucho y Yorka contra los demás; gana el equipo de quien entre primero al cráter.</p>
+    <p class="reglas"><b>Cruces:</b> en tres lugares eliges entre el <b>camino</b>, más largo y seguro, y el <b>atajo peligroso</b>, mucho más corto. Al entrar al atajo tiras un dado: con poco te caes y te quedas en el cruce; adentro hay trampas y un barranco que te regresa al cruce. <b>Transportes:</b> el trufi te lleva 3 casillas, el teleférico 10, y en el aeropuerto de la Playa, si sacas un 6, subes al avión y bajas en paracaídas al comienzo de El Alto (52 casillas más adelante). Ojo: justo después de subir en teleférico hay una casilla que te baja otra vez. <b>Duelos:</b> en la casilla de duelo eliges a quién retar y cuántas casillas apostar (2, 4 o 6): quien gane el minijuego avanza eso y quien pierda retrocede lo mismo. <b>Minijuegos:</b> cada cierto número de rondas. Todos contra todos: el 1.º gana un <b>dado de oro</b> (del 4 al 9), el 2.º uno de plata (del 3 al 8) y el 3.º uno de bronce (del 2 al 7); con 3 jugadores hay oro y plata, y con 2, solo oro. El dado de premio se usa en tu siguiente turno, en lugar de un dado normal. <b>Equipos de color (con 4 jugadores):</b> la casilla donde caes con el dado te da equipo para el próximo minijuego. Casillas buenas (azul, premio, trufi, teleférico, casco): <b>equipo azul</b>. Casillas malas (roja, trampa, zorro, bajada): <b>equipo rojo</b>. Las demás no tienen color y el equipo sale al azar. Si los cuatro son del mismo color, es todos contra todos; si quedan 2 y 2, es <b>2 contra 2</b> (cada ganador se lleva un dado de plata); si quedan 3 y 1, es <b>1 contra 3</b> (si gana el que va solo, se lleva un dado de oro; si gana el trío, un dado de bronce cada uno). Tu color se ve en tu tarjeta y en el aro de tu muñeco. <b>Eventos:</b> de vez en cuando hay una erupción que cierra el atajo de la quebrada, un paro sin trufis ni teleférico ni aviones, o un día de fiesta en que las casillas azules dan 3. <b>Por equipos:</b> Lucho y Yorka contra los demás; gana el equipo de quien entre primero al cráter.</p>
     <div class="cols">
       <div><h3>Casillas</h3><ul id="lista"></ul></div>
       <div><h3>Dados de premio y casco</h3><ul id="listaObj"></ul>
@@ -149,60 +149,68 @@
     <h1 id="fTit"></h1>
     <p id="fSub" class="sub"></p>
     <ol id="fLista"></ol>
-    <div class="fila"><button id="fOtra" class="btn pri" type="button">Jugar otra vez</button></div>
+    <div class="fila"><button id="fOtra" class="btn pri" type="button">Jugar otra vez</button><button id="fAlbum" class="btn" type="button" hidden>Álbum y premios</button></div>
   </div>
 </section>
 
+<section id="album" hidden aria-label="Álbum de la carrera">
+  <header class="al-cab"><b class="f" id="alTit">Los mejores momentos</b><span id="alCuenta" class="f"></span><button id="alCerrar" class="chip f" type="button">Saltar <kbd>Esc</kbd></button></header>
+  <div id="alEsc"><div id="alPista"></div></div>
+  <button id="alAnt" class="al-fl" type="button" aria-label="Anterior"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button id="alSig" class="al-fl" type="button" aria-label="Siguiente"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  <footer class="al-pie"><div id="alPuntos"></div><button id="alOtra" class="btn pri" type="button">Jugar otra vez</button></footer>
+</section>
+
 <script src="three.min.js"></script>
-<script src="kit.js?v=7"></script>
-<script src="figuras.js?v=7"></script>
-<script src="gestos.js?v=7"></script>
-<script src="vestidor.js?v=7"></script>
-<script src="tablero.js?v=7"></script>
-<script src="terreno.js?v=7"></script>
-<script src="props.js?v=7"></script>
-<script src="mundo.js?v=7"></script>
-<script src="zona-playa.js?v=7"></script>
-<script src="zona-odisea.js?v=7"></script>
-<script src="zona-pradera.js?v=7"></script>
-<script src="zona-valle.js?v=7"></script>
-<script src="zona-altura.js?v=7"></script>
-<script src="zona-volcan.js?v=7"></script>
-<script src="zona-aeropuerto.js?v=7"></script>
-<script src="zona-horizonte.js?v=7"></script>
-<script src="mascota.js?v=7"></script>
-<script src="escena.js?v=7"></script>
-<script src="minis.js?v=7"></script>
-<script src="mini-cima.js?v=7"></script>
-<script src="mini-piso.js?v=7"></script>
-<script src="mini-tanques.js?v=7"></script>
-<script src="mini-lluvia.js?v=7"></script>
-<script src="mini-bolsa.js?v=7"></script>
-<script src="mini-chile.js?v=7"></script>
-<script src="mini-salta.js?v=7"></script>
-<script src="mini-pinta.js?v=7"></script>
-<script src="mini-karaoke.js?v=7"></script>
-<script src="mini-trufis.js?v=7"></script>
-<script src="mini-vagonetas.js?v=7"></script>
-<script src="mini-ciclope.js?v=7"></script>
-<script src="mini-baileys.js?v=7"></script>
-<script src="mini-barril.js?v=7"></script>
-<script src="mini-torre.js?v=7"></script>
-<script src="mini-yate.js?v=7"></script>
-<script src="mini-subasta.js?v=7"></script>
-<script src="mini-puertas.js?v=7"></script>
-<script src="mini-cuesta.js?v=7"></script>
-<script src="mini-memoria.js?v=7"></script>
-<script src="mini-futbol.js?v=7"></script>
-<script src="mini-reloj.js?v=7"></script>
-<script src="mini-apuesta.js?v=7"></script>
-<script src="sonido.js?v=7"></script>
-<script src="camara.js?v=7"></script>
-<script src="hud.js?v=7"></script>
-<script src="juego.js?v=7"></script>
-<script src="explora.js?v=7"></script>
-<script src="partida.js?v=7"></script>
-<script src="mando.js?v=7"></script>
+<script src="kit.js?v=8"></script>
+<script src="figuras.js?v=8"></script>
+<script src="gestos.js?v=8"></script>
+<script src="vestidor.js?v=8"></script>
+<script src="tablero.js?v=8"></script>
+<script src="terreno.js?v=8"></script>
+<script src="props.js?v=8"></script>
+<script src="mundo.js?v=8"></script>
+<script src="zona-playa.js?v=8"></script>
+<script src="zona-odisea.js?v=8"></script>
+<script src="zona-pradera.js?v=8"></script>
+<script src="zona-valle.js?v=8"></script>
+<script src="zona-altura.js?v=8"></script>
+<script src="zona-volcan.js?v=8"></script>
+<script src="zona-aeropuerto.js?v=8"></script>
+<script src="zona-horizonte.js?v=8"></script>
+<script src="mascota.js?v=8"></script>
+<script src="escena.js?v=8"></script>
+<script src="minis.js?v=8"></script>
+<script src="mini-cima.js?v=8"></script>
+<script src="mini-piso.js?v=8"></script>
+<script src="mini-tanques.js?v=8"></script>
+<script src="mini-lluvia.js?v=8"></script>
+<script src="mini-bolsa.js?v=8"></script>
+<script src="mini-chile.js?v=8"></script>
+<script src="mini-salta.js?v=8"></script>
+<script src="mini-pinta.js?v=8"></script>
+<script src="mini-karaoke.js?v=8"></script>
+<script src="mini-trufis.js?v=8"></script>
+<script src="mini-vagonetas.js?v=8"></script>
+<script src="mini-ciclope.js?v=8"></script>
+<script src="mini-baileys.js?v=8"></script>
+<script src="mini-barril.js?v=8"></script>
+<script src="mini-torre.js?v=8"></script>
+<script src="mini-yate.js?v=8"></script>
+<script src="mini-subasta.js?v=8"></script>
+<script src="mini-puertas.js?v=8"></script>
+<script src="mini-cuesta.js?v=8"></script>
+<script src="mini-memoria.js?v=8"></script>
+<script src="mini-futbol.js?v=8"></script>
+<script src="mini-reloj.js?v=8"></script>
+<script src="mini-apuesta.js?v=8"></script>
+<script src="sonido.js?v=8"></script>
+<script src="camara.js?v=8"></script>
+<script src="hud.js?v=8"></script>
+<script src="juego.js?v=8"></script>
+<script src="explora.js?v=8"></script>
+<script src="partida.js?v=8"></script>
+<script src="mando.js?v=8"></script>
 <script>
 // instalable como programa y jugable sin internet (solo en la página publicada; en las pruebas no se guarda copia)
 if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });

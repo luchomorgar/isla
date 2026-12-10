@@ -63,7 +63,8 @@
 .ch-ronda { display: flex; align-items: center; gap: 6px; background: #43342c; color: #fff; border-radius: 99px; padding: 6px 17px 8px 10px; box-shadow: 0 3px 0 #1f1713, 0 8px 18px rgba(60, 30, 10, .25); font: 600 21px/1 Fredoka, Nunito, sans-serif; white-space: nowrap; }
 .ch-ronda svg { display: block; width: 25px; height: 25px; }
 .ch-ronda.ch-pop { animation: ch-pop .5s cubic-bezier(.2, 1.6, .4, 1); }
-.ch-cartel { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); font: 600 clamp(48px, 13vh, 118px)/1 Fredoka, Nunito, sans-serif; color: #fff; -webkit-text-stroke: 10px #43342c; paint-order: stroke fill; text-shadow: 0 9px 0 rgba(67, 52, 44, .3); white-space: nowrap; animation: ch-cartel 1.6s cubic-bezier(.2, 1.4, .4, 1) both; }
+.ch-cartel { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); font: 600 min(clamp(48px, 13vh, 118px), 13vw)/1 Fredoka, Nunito, sans-serif; color: #fff; -webkit-text-stroke: 10px #43342c; paint-order: stroke fill; text-shadow: 0 9px 0 rgba(67, 52, 44, .3); white-space: nowrap; animation: ch-cartel 1.6s cubic-bezier(.2, 1.4, .4, 1) both; }
+@media (max-aspect-ratio: 3/4) { .ch-cartel { white-space: normal; width: 94vw; text-align: center; text-wrap: balance; } }
 .ch-cartel.ch-rojo { color: #ffd23f; -webkit-text-stroke-color: #8c1b0d; }
 .ch-pum { position: absolute; left: 0; top: 0; font: 600 clamp(52px, 15vh, 132px)/1 Fredoka, Nunito, sans-serif; color: #ffd23f; -webkit-text-stroke: 11px #8c1b0d; paint-order: stroke fill; text-shadow: 0 9px 0 rgba(122, 29, 14, .35); white-space: nowrap; animation: ch-pum 1.25s cubic-bezier(.2, 1.5, .4, 1) both; }
 .ch-raiz .mn-nom.ch-lo { animation: ch-late .5s ease-out; }

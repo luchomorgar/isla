@@ -52,6 +52,10 @@
 .pn-cd i { display: block; height: 100%; background: var(--c); transform-origin: left; }
 .pn-cor { position: absolute; left: 3px; top: -13px; width: 27px; height: 21px; transform: rotate(-16deg) scale(0); transition: transform .28s cubic-bezier(.2, 1.7, .4, 1); }
 .pn-cor svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 2px 0 rgba(120, 70, 0, .35)); }
+.pn-eq { padding-left: 8px; } .pn-eq .pn-pto { width: 15px; height: 15px; } .pn-eq .pn-pto + .pn-pto { margin-left: -9px; box-shadow: 0 0 0 2px var(--pan), inset 0 -3px 0 rgba(0, 0, 0, .16); }
+.pn-eq .pn-nom { max-width: 150px; } .pn-eq .pn-pct { color: var(--c); } .pn-eq::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 3px var(--c); opacity: .55; pointer-events: none; }
+.pn-barra .pn-nada { flex: 1; background: none; box-shadow: none; border: 0; } .pn-barra .pn-nada + i { border-left: 0; }
+@media (max-aspect-ratio: 5/4) and (max-width: 480px) { .pn-eqs .pn-eq .pn-nom { display: none; } }
 .pn-j.pn-lider { background: #fff3c9; box-shadow: 0 3px 0 #f0d98a, 0 8px 18px rgba(110, 60, 30, .18); }
 .pn-j.pn-lider .pn-cor { transform: rotate(-16deg) scale(1); }
 .pn-reloj { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 98px; background: #43342c; color: #fff; border-radius: 99px; padding: 7px 18px 9px 13px; box-shadow: 0 3px 0 #1f1713, 0 8px 18px rgba(60, 30, 10, .25); font: 600 30px/1 Fredoka, Nunito, sans-serif; font-variant-numeric: tabular-nums; }
@@ -62,7 +66,8 @@
 .pn-barra i + i { border-left: 2px solid rgba(255, 255, 255, .85); }
 .pn-brillo { position: absolute; inset: 0; box-shadow: inset 0 0 120px 28px rgba(255, 70, 120, .4); opacity: 0; transition: opacity .9s; }
 .pn-brillo.pn-on { opacity: 1; animation: pn-brilla .6s ease-in-out infinite alternate; }
-.pn-cartel { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); font: 600 clamp(44px, 12.5vh, 112px)/1.02 Fredoka, Nunito, sans-serif; color: #fff; -webkit-text-stroke: 10px #43342c; paint-order: stroke fill; text-shadow: 0 9px 0 rgba(67, 52, 44, .3); white-space: nowrap; text-align: center; animation: pn-cartel 2s cubic-bezier(.2, 1.4, .4, 1) both; }
+.pn-cartel { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); font: 600 min(clamp(44px, 12.5vh, 112px), 13vw)/1.02 Fredoka, Nunito, sans-serif; color: #fff; -webkit-text-stroke: 10px #43342c; paint-order: stroke fill; text-shadow: 0 9px 0 rgba(67, 52, 44, .3); white-space: nowrap; text-align: center; animation: pn-cartel 2s cubic-bezier(.2, 1.4, .4, 1) both; }
+@media (max-aspect-ratio: 3/4) { .pn-cartel { white-space: normal; width: 94vw; text-align: center; text-wrap: balance; } }
 .pn-cartel span { display: block; }
 .pn-cartel.pn-rosa { color: #ff6f8e; }
 .pn-ley { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 auto 14px; max-width: 620px; }
@@ -83,7 +88,7 @@
 `;
   let hoja = null, usos = 0;   // la hoja de estilos es una sola aunque se abra el juego varias veces
 
-  MINI.registra({ id: 'pinta', n: 'Pinta la Plaza', d: 'Pinta con tu color las baldosas que pisas; al final gana quien tenga más.', crea });
+  MINI.registra({ id: 'pinta', n: 'Pinta la Plaza', d: 'Pinta con tu color las baldosas que pisas; al final gana quien tenga más.', formatos: ['libre', '2v2'], crea });
 
   function crea(X) {
     const jug = X.jug, n = jug.length, pr = X.prueba, [NX, NZ] = DIM[clamp(n, 2, 4)], NT = NX * NZ, HX = NX * LB / 2, HZ = NZ * LB / 2, LX = HX - .34, LZ = HZ - .34;
@@ -94,6 +99,12 @@
     const TXs = new Float32Array(NX), TZs = new Float32Array(NZ);
     for (let i = 0; i < NX; i++) TXs[i] = (i - (NX - 1) / 2) * LB;
     for (let j = 0; j < NZ; j++) TZs[j] = (j - (NZ - 1) / 2) * LB;
+    /* ---------- 2 contra 2: cada equipo pinta con dos tonos del mismo color (azul o rojo) y nadie le pinta encima a su compañero ---------- */
+    const EQ = X.formato === '2v2' && n === 4 && X.equipo ? X.equipo.slice() : null;
+    const amigo = (o, yo) => o === yo || (EQ !== null && o >= 0 && EQ[o] === EQ[yo]), mate = (a, b) => EQ !== null && a !== b && EQ[a] === EQ[b];
+    const TINTA = jug.map(j => j.col);
+    if (EQ) { const EC = MINI.EQUIPOS || [{ col: '#2f7de1' }, { col: '#e5484d' }], TE = [[EC[0].col, '#62c4f5'], [EC[1].col, '#ff8a73']], k = [0, 0]; jug.forEach((j, i) => { TINTA[i] = TE[EQ[i]][k[EQ[i]]++ % 2]; }); }
+    const ptsEq = e => { let s = 0; for (let i = 0; i < n; i++) if (EQ[i] === e) s += cnt[i]; return s; };
     const own = new Int8Array(NT).fill(-1), cnt = new Int32Array(n), sel = new Uint32Array(NT), CUM = new Float32Array(40); let sello = 0, NOK = 0;
     for (let k = 0; k < NT; k++) if (Math.abs(TXs[k % NX]) < HF && Math.abs(TZs[(k / NX) | 0]) < HF) own[k] = -2; else NOK++;
     const tile = (x, z) => { const i = Math.round(x / LB + (NX - 1) / 2), j = Math.round(z / LB + (NZ - 1) / 2); return i < 0 || j < 0 || i >= NX || j >= NZ ? -1 : j * NX + i; };
@@ -116,21 +127,24 @@
         const dz = TZs[j] - z;
         for (let i = i0; i <= i1; i++) {
           const dx = TXs[i] - x, d2 = dx * dx + dz * dz; if (d2 > r2) continue;
-          const k = j * NX + i, o = own[k]; if (o === yo || o === -2) continue;
+          const k = j * NX + i, o = own[k]; if (o === -2 || amigo(o, yo)) continue;
           if (o >= 0) { cnt[o]--; p.e.robo++; } own[k] = yo; cnt[yo]++; nv++;
           if (V) V.pinta(k, dem ? Math.sqrt(d2) * dem : 0);
         }
       }
       p.e.pint += nv; return nv;
     }
-    const ajeno = (x, z, r, yo) => { let c = 0; const r2 = r * r; for (let j = 0; j < NZ; j++) { const dz = TZs[j] - z; if (dz * dz > r2) continue; for (let i = 0; i < NX; i++) { const dx = TXs[i] - x, o = own[j * NX + i]; if (dx * dx + dz * dz <= r2 && o !== yo && o !== -2) c++; } } return c; };
+    const ajeno = (x, z, r, yo) => { let c = 0; const r2 = r * r; for (let j = 0; j < NZ; j++) { const dz = TZs[j] - z; if (dz * dz > r2) continue; for (let i = 0; i < NX; i++) { const dx = TXs[i] - x, o = own[j * NX + i]; if (dx * dx + dz * dz <= r2 && o !== -2 && !amigo(o, yo)) c++; } } return c; };
     const deQuien = (x, z, r, q) => { let c = 0; const r2 = r * r; for (let j = 0; j < NZ; j++) { const dz = TZs[j] - z; if (dz * dz > r2) continue; for (let i = 0; i < NX; i++) { const dx = TXs[i] - x; if (dx * dx + dz * dz <= r2 && own[j * NX + i] === q) c++; } } return c; };
     // quién va primero (sin contar a `sin`); -1 si hay empate o nadie ha pintado
-    function lider(sin) { let l = -1, m = 0, emp = false; for (let i = 0; i < n; i++) { if (i === sin) continue; if (cnt[i] > m) { m = cnt[i]; l = i; emp = false; } else if (cnt[i] === m && m > 0) emp = true; } return emp ? -1 : l; }
+    function lider(sin) {
+      if (EQ) { const a = ptsEq(0), b = ptsEq(1); let e = a > b ? 0 : b > a ? 1 : -1; if (sin >= 0) e = 1 - EQ[sin]; if (e < 0 || (sin < 0 && !a && !b)) return -1; let l = -1, m = -1; for (let i = 0; i < n; i++) if (EQ[i] === e && cnt[i] > m) { m = cnt[i]; l = i; } return l; }
+      let l = -1, m = 0, emp = false; for (let i = 0; i < n; i++) { if (i === sin) continue; if (cnt[i] > m) { m = cnt[i]; l = i; emp = false; } else if (cnt[i] === m && m > 0) emp = true; } return emp ? -1 : l; }
 
     /* ---------- jugadores: cada quien empieza en una esquina al azar, para que ningún asiento salga favorecido ---------- */
     const SL = n === 2 ? [[-.56, 0], [.56, 0]] : n === 3 ? [[-.6, .5], [.6, .5], [0, -.64]] : [[-.6, -.5], [.6, -.5], [-.6, .5], [.6, .5]];
     const turno = jug.map((_, i) => i); for (let i = n - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)), a = turno[i]; turno[i] = turno[k]; turno[k] = a; }
+    if (EQ) { const dg = Math.random() < .5 ? [[0, 3], [1, 2]] : [[1, 2], [0, 3]], k = [0, 0]; if (Math.random() < .5) dg.forEach(d => d.reverse()); jug.forEach((j, i) => { turno[i] = dg[EQ[i]][k[EQ[i]]++]; }); }
     const P = jug.map((j, i) => {
       const s = SL[turno[i]] || [0, 0], x = s[0] * HX, z = s[1] * HZ, a = Math.atan2(-x, -z);
       return {
@@ -198,7 +212,7 @@
         const o = OLAS[k], s1 = Math.min(o.L, o.s + BALDE_V * h);
         for (let u = o.s; u < s1; u += .2) o.k += pinta(o.x + o.dx * u, o.z + o.dz * u, BALDE_R, o.p, 0);
         o.s = s1; const fx = o.x + o.dx * s1, fz = o.z + o.dz * s1;
-        for (const q of P) if (q !== o.p && q.trop <= 0 && q.giro <= 0 && Math.hypot(q.x - fx, q.z - fz) < .8) { q.trop = TROP; q.vx = o.dx * 6; q.vz = o.dz * 6; q.dash = 0; if (V) V.salpica(q); }
+        for (const q of P) if (q !== o.p && !mate(q.i, o.p.i) && q.trop <= 0 && q.giro <= 0 && Math.hypot(q.x - fx, q.z - fz) < .8) { q.trop = TROP; q.vx = o.dx * 6; q.vz = o.dz * 6; q.dash = 0; if (V) V.salpica(q); }
         if (s1 >= o.L) { o.k += pinta(fx, fz, 1.15, o.p, .06); OLAS.splice(k, 1); if (V) V.olaFin(o); }
       }
     }
@@ -209,7 +223,7 @@
     }
 
     /* ---------- máquinas ---------- */
-    const vale = (k, yo, li, L) => { const o = own[k]; return o === yo || o === -2 ? 0 : o < 0 ? 1 + (L.nuevo || 0) : o === li ? 1 + L.lider : 1; };
+    const vale = (k, yo, li, L) => { const o = own[k]; return o === -2 || amigo(o, yo) ? 0 : o < 0 ? 1 + (L.nuevo || 0) : o === li ? 1 + L.lider : 1; };
     // Recorre un rumbo y apunta en CUM lo que ganaría a cada paso de .4 (baldosas que no son suyas). Devuelve cuántos pasos se pueden dar.
     function rumbo(p, x0, z0, a, largo, li, L, offs) {
       const sx = Math.sin(a), sz = Math.cos(a); let g = 0, m = 0; sello++;
@@ -229,13 +243,14 @@
       const r = HF + RP + .75; Q.x = clamp(px * r + dx / Math.sqrt(L2) * .6, -LX, LX); Q.z = clamp(pz * r + dz / Math.sqrt(L2) * .6, -LZ, LZ); return Q;
     }
     function decide(p, L) {
-      const ia = p.ia, c = p.ctl, li0 = lider(), li = li0 === p.i ? lider(p.i) : li0, offs = p.rod > .8 ? OF7 : OF3;
+      const ia = p.ia, c = p.ctl, li0 = lider(), li = EQ || li0 === p.i ? lider(p.i) : li0, offs = p.rod > .8 ? OF7 : OF3;
       let best = 0, modo = 0, bx = p.x, bz = p.z, bA = ia.ang, bit = null, bd = 0, bta = 0, btq = 99;
       // los objetos: ¿llego antes que los demás?
       for (const it of IT) {
         const d = Math.hypot(it.x - p.x, it.z - p.z); if (d > L.objR) continue;
         const ta = Math.max(d / VEL, CAE - it.s); let tq = 99;
-        for (const q of P) if (q !== p) tq = Math.min(tq, Math.hypot(it.x - q.x, it.z - q.z) / VEL + q.giro + q.trop);
+        let tm = 99; for (const q of P) if (q !== p) { const tt = Math.hypot(it.x - q.x, it.z - q.z) / VEL + q.giro + q.trop; if (mate(p.i, q.i)) tm = Math.min(tm, tt); else tq = Math.min(tq, tt); }
+        if (tm < ta - .15) continue;   // que lo agarre el compañero
         const dado = ((it.id * 7 + p.i * 13) % 10 + .5) / 10;   // cada máquina decide una sola vez por objeto (si no, cambia de idea a cada rato)
         if (L.calc && tq < ta - .2 && dado < L.calc) continue;
         if (!L.ver && it.id !== ia.oid && dado > .7) continue;
@@ -276,7 +291,7 @@
       // el brochazo: para tumbar a alguien, para ganar un objeto o para pintar más rápido
       if (p.cd <= 0 && p.giro <= 0 && p.trop <= 0) {
         let v = null, pv = 0;
-        for (const q of P) if (q !== p && q.inv <= 0 && q.giro <= 0) {
+        for (const q of P) if (q !== p && !mate(p.i, q.i) && q.inv <= 0 && q.giro <= 0) {
           const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d < .6 || d > 2.9) continue;
           if (Math.abs(angdif(p.mira, Math.atan2(dx, dz))) > (p.niv === 2 ? 2.2 : p.niv ? 1.1 : .7)) continue;
           const w = 1 + (q.i === li0 ? L.lider * 2 : 0) + (q.rod > 0 ? 1.2 : 0) + Math.random(); if (w > pv) { pv = w; v = q; }
@@ -341,7 +356,7 @@
       for (let a = 0; a < n; a++) {
         const A = P[a]; A.obj = null; if (A.dash <= 0) continue; let md = DASH_R;
         for (let b = 0; b < n; b++) {
-          if (b === a) continue; const B = P[b], dx = B.x - A.x, dz = B.z - A.z, d = Math.hypot(dx, dz);
+          if (b === a || mate(a, b)) continue; const B = P[b], dx = B.x - A.x, dz = B.z - A.z, d = Math.hypot(dx, dz);
           if (d >= md || d < 1e-5 || A.dx * dx + A.dz * dz <= .15 * d) continue;
           if ((B.inv > 0 || B.giro > 0) && !(B.dash > 0 && B.dx * dx + B.dz * dz < -.15 * d)) continue;   // a alguien que no se puede tumbar solo cuenta si viene de frente
           md = d; A.obj = B;
@@ -364,6 +379,11 @@
     function termina() {
       t = DUR; fase = 'remate'; tRem = 0;
       const l = P.slice().sort((a, b) => cnt[b.i] - cnt[a.i] || b.e.pint - a.e.pint || a.des - b.des);
+      if (EQ) {   // gana el equipo con más baldosas (empate: el que pintó más en total; luego a la suerte); dentro del equipo, el que tiene más
+        const s = [ptsEq(0), ptsEq(1)], pt = [0, 0]; P.forEach(p => { pt[EQ[p.i]] += p.e.pint; });
+        const g = s[0] !== s[1] ? (s[0] > s[1] ? 0 : 1) : pt[0] !== pt[1] ? (pt[0] > pt[1] ? 0 : 1) : (Math.random() < .5 ? 0 : 1);
+        l.sort((a, b) => (EQ[a.i] === g ? 0 : 1) - (EQ[b.i] === g ? 0 : 1) || cnt[b.i] - cnt[a.i] || b.e.pint - a.e.pint || a.des - b.des);
+      }
       orden = l.map(p => p.i); ganador = l[0];
       if (pr) { hecho = true; finOk(orden); return; }
       V.tiempo(); IT.length = 0; OLAS.length = 0;
@@ -384,7 +404,8 @@
           else X.ui.flash().then(() => {
             if (hecho) return; fase = 'podio'; V.podio(orden);
             const pc = P.map(p => Math.round(cnt[p.i] / NOK * 100)), dup = new Set(pc).size < n;
-            return X.ui.resultado(orden, { nota: i => dup ? cnt[i] + ' baldosas' : pc[i] + ' %' });
+            if (EQ) { const pe = [0, 1].map(e => Math.round(ptsEq(e) / NOK * 100)); return X.ui.resultado(orden, { nota: (i, k) => (k % 2 ? '' : 'equipo ' + pe[EQ[i]] + ' % · ') + cnt[i] + (cnt[i] === 1 ? ' baldosa' : ' baldosas') }); }
+            return X.ui.resultado(orden, { nota: i => dup ? cnt[i] + (cnt[i] === 1 ? ' baldosa' : ' baldosas') : pc[i] + ' %' });
           }).then(() => { if (!hecho) { hecho = true; finOk(orden); } });
         }
       }
@@ -461,7 +482,7 @@
       /* ---------- las baldosas: una sola malla con una copia por baldosa ---------- */
       const gBal = KIT.rboxGeo(LB * .92, TH, LB * .92, .07, 3), mBal = new T.MeshPhongMaterial({ shininess: 55, specular: '#2e2e2e' });
       const bal = new T.InstancedMesh(gBal, mBal, NT); bal.receiveShadow = true; bal.frustumCulled = false; bal.instanceMatrix.setUsage(T.DynamicDrawUsage); esc.add(bal);
-      const BASE = [new T.Color('#fffaf3'), new T.Color('#f6ecdf')], VAR = new Float32Array(NT), PC = jug.map(j => new T.Color(j.col)), aT0 = new Float32Array(NT), enAct = new Uint8Array(NT), act = new Int32Array(NT), giroB = new Float32Array(NT); let nAct = 0;
+      const BASE = [new T.Color('#fffaf3'), new T.Color('#f6ecdf')], VAR = new Float32Array(NT), PC = TINTA.map(c => new T.Color(c)), aT0 = new Float32Array(NT), enAct = new Uint8Array(NT), act = new Int32Array(NT), giroB = new Float32Array(NT); let nAct = 0;
       for (let k = 0; k < NT; k++) {
         const i = k % NX, j = (k / NX) | 0, hs = Math.sin(k * 12.9898 + 4.1) * 43758.5453; VAR[k] = .9 + .14 * (hs - Math.floor(hs)); giroB[k] = (hs * 7.3) % TAU;
         ob.position.set(TXs[i], TY, TZs[j]); ob.rotation.set(0, 0, 0); ob.scale.setScalar(own[k] === -2 ? 0 : 1); ob.updateMatrix(); bal.setMatrixAt(k, ob.matrix); bal.setColorAt(k, col.copy(BASE[(i + j) & 1]).multiplyScalar(.985 + (VAR[k] - .97) * .2));
@@ -528,7 +549,8 @@
           } else g.add(at(caja(1.1, .1, .16, CANT), x, h1 + .42, .1));
         }
         for (let x = -w / 2 + .3; x <= w / 2 - .2; x += 1.3) g.add(at(cil(.07, .09, .3, CANT, 6), x, H + .76, -.03), at(bola(.09, CANT, 6), x, H + .97, -.03));
-        if (o.tinaco) g.add(at(cil(.34, .34, .7, '#2b2a30', 10), ra(-w / 3, w / 3), H + .55, -2.1), at(cil(.36, .36, .06, '#3a3940', 10), 0, 0, 0));
+        // tinaco de juguete en el techo (celeste con tapa clara: de arriba no se ve como un hueco negro)
+        if (o.tinaco) { const tx = ra(-w / 3, w / 3); g.add(at(cil(.34, .34, .7, '#6f9fcc', 12), tx, H + .55, -2.1), at(cil(.37, .37, .07, '#e9f1f8', 12), tx, H + .93, -2.1), at(bola(.12, '#e9f1f8', 8), tx, H + .98, -2.1)); }
         return g;
       }
       // una fila de casas de anchos y colores variados, de a a b (en x), con el frente en z = 0
@@ -829,8 +851,8 @@
         mar.position.y = (fig.H || 1.8) * FS + .28; mar.visible = false;
         const cor = new T.Mesh(gCor, mOro), f = fig.fig; cor.visible = false; cor.castShadow = true;
         if (f && f.head) { cor.position.set(0, (fig.H || 1.8) - (f.headY || 1.3) - .05, -.02); cor.rotation.x = -.1; f.head.add(cor); }
-        const gb = gBrocha(p.j.col), br = new T.Mesh(gb, mLiso); br.rotation.order = 'YXZ'; br.castShadow = true; esc.add(br);
-        const os = KIT.mix(p.j.col, '#000000', .22), gr = fundeGeo(G(at(rt(cil(.2, .2, 2.3, p.j.col, 16), 0, 0, PI / 2), 0, 0, 0), ...[0, 1, 2].map(q => at(caja(2.28, .035, .035, os), 0, Math.sin(q * 2.09) * .2, Math.cos(q * 2.09) * .2)), at(rt(cil(.21, .21, .05, '#fffaf2', 16), 0, 0, PI / 2), -1.16, 0, 0), at(rt(cil(.21, .21, .05, '#fffaf2', 16), 0, 0, PI / 2), 1.16, 0, 0)));
+        const gb = gBrocha(TINTA[p.i]), br = new T.Mesh(gb, mLiso); br.rotation.order = 'YXZ'; br.castShadow = true; esc.add(br);
+        const os = KIT.mix(TINTA[p.i], '#000000', .22), gr = fundeGeo(G(at(rt(cil(.2, .2, 2.3, TINTA[p.i], 16), 0, 0, PI / 2), 0, 0, 0), ...[0, 1, 2].map(q => at(caja(2.28, .035, .035, os), 0, Math.sin(q * 2.09) * .2, Math.cos(q * 2.09) * .2)), at(rt(cil(.21, .21, .05, '#fffaf2', 16), 0, 0, PI / 2), -1.16, 0, 0), at(rt(cil(.21, .21, .05, '#fffaf2', 16), 0, 0, PI / 2), 1.16, 0, 0)));
         const ro = new T.Mesh(gMarco, mLiso), rol = new T.Mesh(gr, mLiso); ro.rotation.order = 'YXZ'; ro.add(rol); ro.castShadow = rol.castShadow = true; ro.visible = false; esc.add(ro); propios.push(gb, gr);
         return { g, giro, porta, fig, mar, cor, br, ro, rol, yaw: p.mira, spin: 0, s: 0, vs: 0, y: 0, vy: 0, gesto: '', cc: PC[p.i], alto: (fig.H || 1.8) * FS, bEst: 0, bx: 0, by: 0, bz: 0, bvx: 0, bvy: 0, bvz: 0, brx: 0, bry: 0, bt: 0, hx: 0, hy: 0, hz: 0, hrx: 0, hry: 0, acum: 0, tS: 0, tp: 0, robo: 0 };
       });
@@ -851,7 +873,20 @@
         hud = MINI.el('div', 'pn-hud', null, X.dom); hud.hidden = true;
         const fl = MINI.el('div', 'pn-fila', null, hud), lados = [MINI.el('div', 'pn-lado', null, fl)]; reloj = MINI.el('div', 'pn-reloj', null, fl); reloj.innerHTML = SVG.reloj; relojN = MINI.el('b', null, String(DUR), reloj); lados.push(MINI.el('div', 'pn-lado', null, fl));
         const barra = MINI.el('div', 'pn-barra', null, hud);
-        jug.forEach((j, i) => {
+        if (EQ) {   // 2 contra 2: una ficha por equipo (los dos puntos son los de cada quien) y en la barra cada equipo empuja desde su lado
+          hud.classList.add('pn-eqs');
+          [0, 1].forEach(e => {
+            const m = P.filter(p => EQ[p.i] === e), c = MINI.el('div', 'pn-j pn-eq', null, lados[e]); c.style.setProperty('--c', TINTA[m[0].i]); c.style.setProperty('--c2', TINTA[m[1].i]);
+            const cor = MINI.el('i', 'pn-cor', null, c); cor.innerHTML = SVG.corona; m.forEach(p => { const d = MINI.el('i', 'pn-pto', null, c); d.style.setProperty('--c', p.j.col); });
+            MINI.el('b', 'pn-nom', m.map(p => p.j.n).join(' y '), c);
+            const num = MINI.el('b', 'pn-pct', '0', c); MINI.el('small', null, '%', num); const cd = MINI.el('span', 'pn-cd', null, c), rel = MINI.el('i', null, null, cd);
+            const hu = m.find(p => p.hum); if (!hu) cd.hidden = true; else cd.style.setProperty('--c', hu.j.col);
+            fichas.push({ c, num, rel, m, hu, segs: m.map(() => null), v: -1, w: -1, k: -1 });
+          });
+          // la barra: los dos tonos del azul desde la izquierda, lo sin pintar en medio y los del rojo desde la derecha
+          const sg = (p) => { const q = MINI.el('i', null, null, barra); q.style.setProperty('--c', TINTA[p.i]); return q; };
+          fichas[0].segs = fichas[0].m.map(sg); MINI.el('i', 'pn-nada', null, barra); fichas[1].segs = fichas[1].m.slice().reverse().map(sg).reverse();
+        } else jug.forEach((j, i) => {
           const c = MINI.el('div', 'pn-j', null, lados[i < Math.ceil(n / 2) ? 0 : 1]); c.style.setProperty('--c', j.col);
           const cor = MINI.el('i', 'pn-cor', null, c); cor.innerHTML = SVG.corona; MINI.el('i', 'pn-pto', null, c); MINI.el('b', 'pn-nom', j.n, c);
           const num = MINI.el('b', 'pn-pct', '0', c); MINI.el('small', null, '%', num); const cd = MINI.el('span', 'pn-cd', null, c), rel = MINI.el('i', null, null, cd);
@@ -862,6 +897,17 @@
       function mideHud() { hudAb = hud && !hud.hidden ? hud.offsetTop + hud.offsetHeight : 0; }
       function cartel(txt, clase) { if (!conDom) return; if (cartelE) cartelE.remove(); cartelE = MINI.el('div', 'pn-cartel' + (clase ? ' ' + clase : ''), null, X.dom); txt.split('|').forEach(s => MINI.el('span', null, s, cartelE)); }
       function marcador() {
+        if (EQ) {
+          const a = ptsEq(0), b = ptsEq(1), li = a > b ? 0 : b > a ? 1 : -1;
+          if (li !== lid) { lid = li; fichas.forEach((f, e) => f.c.classList.toggle('pn-lider', e === li)); if (li >= 0 && P.some(p => p.hum && EQ[p.i] === li) && fase === 'juego') son.notas([784, 1047], .07, 'triangle', .06); }
+          P.forEach((p, i) => { PV[i].cor.visible = EQ[i] === li && fase !== 'podio' && fase !== 'intro'; });
+          fichas.forEach((f, e) => {
+            const r = Math.round((e ? b : a) / NOK * 100); if (f.v !== r) { f.v = r; f.num.firstChild.nodeValue = r; }
+            f.m.forEach((p, q) => { const w = Math.round(cnt[p.i] / NOK * 400) / 4; if (f.segs[q] && f.segs[q].w !== w) { f.segs[q].w = w; f.segs[q].style.width = w + '%'; } });
+            if (f.hu) { const k = Math.round((1 - f.hu.cd / DASH_CD) * 20) / 20; if (f.k !== k) { f.k = k; f.rel.style.transform = 'scaleX(' + k + ')'; } }
+          });
+          return;
+        }
         const li = lider();
         if (li !== lid) { lid = li; fichas.forEach((f, i) => f.c.classList.toggle('pn-lider', i === li)); if (li >= 0 && P[li].hum && fase === 'juego') son.notas([784, 1047], .07, 'triangle', .06); }   // un tintín cuando una persona pasa al primer lugar
         P.forEach((p, i) => { PV[i].cor.visible = i === li && fase !== 'podio' && fase !== 'intro'; });
@@ -949,7 +995,7 @@
             const o = sl.o, s = Math.min(o.L, o.s + (jg ? BALDE_V * ex : 0)), x = o.x + o.dx * s, z = o.z + o.dz * s, ry = Math.atan2(o.dx, o.dz), pu = .5 + .5 * Math.sin(tv * 30);
             sl.m.position.set(x, TOP + .03, z); sl.m.rotation.set(0, ry, 0); sl.m.scale.set(.62 + pu * .08, .2 + pu * .05, .78);
             sl.bx = x + o.dx * .4; sl.by = 1.1 + Math.sin(s * 1.4) * .2; sl.bz = z + o.dz * .4; sl.giro += dt * 13; sl.b.position.set(sl.bx, sl.by, sl.bz); sl.b.rotation.set(sl.giro, ry, .3);
-            PINT.col[0] = o.p.j.col; PINT.dx = o.dx * 2; PINT.dz = o.dz * 2; ch.emite(x, .35, z, PINT); ch.emite(sl.bx, sl.by, sl.bz, PINT); PINT.dx = PINT.dz = 0;
+            PINT.col[0] = TINTA[o.p.i]; PINT.dx = o.dx * 2; PINT.dz = o.dz * 2; ch.emite(x, .35, z, PINT); ch.emite(sl.bx, sl.by, sl.bz, PINT); PINT.dx = PINT.dz = 0;
           } else {   // el balde rebota contra la pared y se cae
             sl.fin -= dt; sl.vy -= 22 * dt; sl.bx += sl.vx * dt; sl.by = Math.max(TOP, sl.by + sl.vy * dt); sl.bz += sl.vz * dt; sl.giro += dt * 9;
             sl.b.position.set(sl.bx, sl.by, sl.bz); sl.b.rotation.x = sl.giro; sl.b.scale.setScalar(Math.min(1, sl.fin / .25)); if (sl.fin <= 0) sl.b.visible = false;
@@ -985,7 +1031,7 @@
           if (o.bEst === 0) { herr.position.set(o.hx, o.hy, o.hz); herr.rotation.set(o.hrx, o.hry, 0); if (herr === o.ro) o.rol.rotation.x += sp * dt / .2; }
           else if (o.bEst === 1) {
             o.br.visible = true;
-            if (o.by > TOP + .05 || o.bvy > 0) { o.bvy -= 20 * dt; o.bx += o.bvx * dt; o.by = Math.max(TOP + .05, o.by + o.bvy * dt); o.bz += o.bvz * dt; o.brx += dt * 15; if (o.by <= TOP + .05 && o.bvy < 0) { o.bvy = 0; POLVO.col[0] = p.j.col; for (let q = 0; q < 4; q++) ch.emite(o.bx, .25, o.bz, POLVO); } }
+            if (o.by > TOP + .05 || o.bvy > 0) { o.bvy -= 20 * dt; o.bx += o.bvx * dt; o.by = Math.max(TOP + .05, o.by + o.bvy * dt); o.bz += o.bvz * dt; o.brx += dt * 15; if (o.by <= TOP + .05 && o.bvy < 0) { o.bvy = 0; POLVO.col[0] = TINTA[p.i]; for (let q = 0; q < 4; q++) ch.emite(o.bx, .25, o.bz, POLVO); } }
             else o.brx += angdif(o.brx % TAU, -PI / 2 + .12) * Math.min(1, dt * 12);
             o.br.position.set(o.bx, o.by, o.bz); o.br.rotation.set(o.brx, o.bry, 0);
             if (p.sinB <= 0) { o.bEst = 2; o.bt = 0; }
@@ -995,9 +1041,9 @@
             if (o.bt >= 1) o.bEst = 0;
           }
           // chispas de pintura al correr y el sonidito de pintar
-          if (p.dash > 0 && Math.random() < .9) { PINT.col[0] = p.j.col; ch.emite(o.hx, .3, o.hz, PINT); }
+          if (p.dash > 0 && Math.random() < .9) { PINT.col[0] = TINTA[p.i]; ch.emite(o.hx, .3, o.hz, PINT); }
           if (o.acum > 0) {
-            if (Math.random() < Math.min(.85, o.acum * .3)) { PINT.col[0] = p.j.col; ch.emite(o.hx, .26, o.hz, PINT); }
+            if (Math.random() < Math.min(.85, o.acum * .3)) { PINT.col[0] = TINTA[p.i]; ch.emite(o.hx, .26, o.hz, PINT); }
             o.tS -= dt; if (p.hum && o.tS <= 0) { o.tS = .13; const f = (o.robo > 0 ? 430 : 300) + Math.random() * 90; son.tono(f, f * .55, .06, 'sine', .035); son.ruido(.045, 1500, 700, .016, 1.2); }
             o.acum = 0;
           }
@@ -1017,10 +1063,10 @@
         // el final: el color que ganó salta en una ola y llueve confeti
         if (fase === 'remate' && ganador) {
           if (!dijo && tRem > 1.3) {
-            dijo = true; ui.aviso('¡' + ganador.j.n + ' pintó más!', ganador.j.col, 2600); son.notas([523, 659, 784, 1047], .1, 'triangle', .13);
-            for (let k = 0; k < NT; k++) if (own[k] === ganador.i) V.pinta(k, Math.hypot(TXs[k % NX] - ganador.x, TZs[(k / NX) | 0] - ganador.z) * .045);
+            dijo = true; if (EQ) { const m = P.filter(p => EQ[p.i] === EQ[ganador.i]); ui.aviso('¡' + m.map(p => p.j.n).join(' y ') + ' pintaron más!', TINTA[ganador.i], 2600); } else ui.aviso('¡' + ganador.j.n + ' pintó más!', ganador.j.col, 2600); son.notas([523, 659, 784, 1047], .1, 'triangle', .13);
+            for (let k = 0; k < NT; k++) if (own[k] >= 0 && amigo(own[k], ganador.i)) V.pinta(k, Math.hypot(TXs[k % NX] - ganador.x, TZs[(k / NX) | 0] - ganador.z) * .045);
           }
-          if (tRem > 1.3) { tConf -= dt; if (tConf <= 0) { tConf = .07; CONF1.col[0] = CONF1.col[3] = ganador.j.col; ch.emite((Math.random() * 2 - 1) * HX, 7, (Math.random() * 2 - 1) * HZ, CONF1); } }
+          if (tRem > 1.3) { tConf -= dt; if (tConf <= 0) { tConf = .07; CONF1.col[0] = CONF1.col[3] = TINTA[ganador.i]; ch.emite((Math.random() * 2 - 1) * HX, 7, (Math.random() * 2 - 1) * HZ, CONF1); } }
         }
         // reloj
         if (jg && relojN) { const s = Math.max(0, Math.ceil(DUR - t)); if (s !== ultSeg) { ultSeg = s; relojN.textContent = s; if (s <= 3 && s > 0) son.tono(880, 880, .11, 'square', .06); } }
@@ -1072,7 +1118,7 @@
         muestraHud() { if (hud) { hud.hidden = false; mideHud(); } },
         pinta(k, dem) { aT0[k] = tv + dem; if (!enAct[k]) { enAct[k] = 1; act[nAct++] = k; } },
         pintando(p, nv) { const o = PV[p.i]; o.acum += nv; if (p.e.robo !== o.rb) { o.rb = p.e.robo; o.robo = .25; } },
-        arranca() { for (const p of P) { const o = PV[p.i]; mancha(p.x, p.z, 1.9, o.cc, .6); onda(p.x, p.z, 2, p.j.col, .5); ch.emite(p.x, .4, p.z, { n: 14, col: [p.j.col, '#ffffff'], vel: 3, arriba: 3, tam: .13, vida: .5 }); o.vs += 3; } son.ruido(.22, 1800, 500, .12, .9); son.tono(220, 90, .2, 'sine', .12); },
+        arranca() { for (const p of P) { const o = PV[p.i]; mancha(p.x, p.z, 1.9, o.cc, .6); onda(p.x, p.z, 2, TINTA[p.i], .5); ch.emite(p.x, .4, p.z, { n: 14, col: [TINTA[p.i], '#ffffff'], vel: 3, arriba: 3, tam: .13, vida: .5 }); o.vs += 3; } son.ruido(.22, 1800, 500, .12, .9); son.tono(220, 90, .2, 'sine', .12); },
         objSale(it) {
           const sl = libre(it.tipo); sl.uso = 1; sl.it = it; sl.llego = false; sl.g.visible = true; sl.mo.visible = true; sl.mg.scale.setScalar(1); it.vis = sl;
           son.tono(1500, 760, .55, 'sine', .028); son.tono(1850, 930, .55, 'sine', .016, .03);
@@ -1084,32 +1130,32 @@
         },
         bomba(p, it, k) {
           const c = PC[p.i]; sac = Math.max(sac, .8);
-          ch.emite(it.x, .6, it.z, { n: 48, col: [p.j.col, p.j.col, '#ffffff'], vel: 6.5, arriba: 5, tam: .17, vida: .8 }); ch.emite(it.x, 1, it.z, { n: 18, col: [p.j.col, '#ffffff'], vel: 2.6, arriba: 6, tam: .22, vida: .9 });
+          ch.emite(it.x, .6, it.z, { n: 48, col: [TINTA[p.i], TINTA[p.i], '#ffffff'], vel: 6.5, arriba: 5, tam: .17, vida: .8 }); ch.emite(it.x, 1, it.z, { n: 18, col: [TINTA[p.i], '#ffffff'], vel: 2.6, arriba: 6, tam: .22, vida: .9 });
           mancha(it.x, it.z, BOMBA_R + .5, c, .9); for (let q = 0; q < 5; q++) { const a = q / 5 * TAU + Math.random(), r = 1.6 + Math.random() * 1.1; mancha(it.x + Math.sin(a) * r, it.z + Math.cos(a) * r, .6 + Math.random() * .4, c, .8); }
-          onda(it.x, it.z, BOMBA_R + 1.6, p.j.col, .55); onda(it.x, it.z, BOMBA_R + .4, '#ffffff', .4);
+          onda(it.x, it.z, BOMBA_R + 1.6, TINTA[p.i], .55); onda(it.x, it.z, BOMBA_R + .4, '#ffffff', .4);
           son.ruido(.35, 700, 140, .24, .6); son.tono(150, 48, .38, 'sine', .25); son.ruido(.24, 2600, 700, .12, 1); flota(p, k);
         },
-        rodillo(p) { const o = PV[p.i]; o.vs += 3.5; son.notas([523, 659, 784, 1047, 1319], .055, 'triangle', .1); ch.emite(p.x, 1, p.z, { n: 20, col: ['#ffd23f', '#ffffff', p.j.col], vel: 3, arriba: 3, tam: .12, vida: .55 }); onda(p.x, p.z, 2.4, '#ffd23f', .45); },
+        rodillo(p) { const o = PV[p.i]; o.vs += 3.5; son.notas([523, 659, 784, 1047, 1319], .055, 'triangle', .1); ch.emite(p.x, 1, p.z, { n: 20, col: ['#ffd23f', '#ffffff', TINTA[p.i]], vel: 3, arriba: 3, tam: .12, vida: .55 }); onda(p.x, p.z, 2.4, '#ffd23f', .45); },
         balde(o) {
           const sl = OV.find(q => !q.uso && q.fin <= 0) || OV[0]; sl.uso = true; sl.o = o; sl.fin = 0; sl.m.material.color.copy(PC[o.p.i]); sl.m.visible = true; sl.b.visible = true; sl.b.scale.setScalar(1); sl.giro = 0; o.vis = sl;
           mancha(o.x, o.z, 1.5, PC[o.p.i], .6); son.ruido(.5, 500, 2600, .12, .5); son.tono(190, 95, .25, 'sine', .1);
         },
         olaFin(o) {
           const sl = o.vis; if (sl) { sl.uso = false; sl.m.visible = false; sl.fin = .9; sl.vx = -o.dx * 2.4; sl.vz = -o.dz * 2.4; sl.vy = 6; }
-          const x = o.x + o.dx * o.L, z = o.z + o.dz * o.L; mancha(x, z, 2, PC[o.p.i], .8); onda(x, z, 2.3, o.p.j.col, .45); sac = Math.max(sac, .35);
-          ch.emite(x, .6, z, { n: 26, col: [o.p.j.col, '#ffffff'], vel: 4, arriba: 4.5, tam: .15, vida: .6 });
+          const x = o.x + o.dx * o.L, z = o.z + o.dz * o.L; mancha(x, z, 2, PC[o.p.i], .8); onda(x, z, 2.3, TINTA[o.p.i], .45); sac = Math.max(sac, .35);
+          ch.emite(x, .6, z, { n: 26, col: [TINTA[o.p.i], '#ffffff'], vel: 4, arriba: 4.5, tam: .15, vida: .6 });
           son.tono(560, 500, .12, 'square', .05); son.tono(840, 760, .22, 'triangle', .06, .02); son.ruido(.14, 3000, 1200, .08, 1.5); flota(o.p, o.k);
         },
         salpica(q) { const o = PV[q.i]; o.vy = 2.6; o.s = -.2; ch.emite(q.x, 1, q.z, { n: 12, col: ['#ffffff', '#bfe9f7'], vel: 2.4, arriba: 2.6, tam: .12, vida: .45 }); son.ruido(.16, 1900, 600, .1, 1); if (q.hum) ui.aviso('¡Te salpicaron!', q.j.col, 1000); },
         brochazo(p) {
           const o = PV[p.i]; o.vs -= 3; son.ruido(.2, 600, 3000, p.hum ? .1 : .05, .7); son.tono(260, 520, .12, 'triangle', p.hum ? .05 : .025);
-          ch.emite(p.x, .35, p.z, { n: 8, col: [p.j.col, '#ffffff'], vel: 2.4, arriba: 1.6, tam: .15, vida: .38, g: 6 }); onda(p.x, p.z, 1.4, p.j.col, .32); mancha(p.x + p.dx * .8, p.z + p.dz * .8, 1.25, PC[p.i], .5);
+          ch.emite(p.x, .35, p.z, { n: 8, col: [TINTA[p.i], '#ffffff'], vel: 2.4, arriba: 1.6, tam: .15, vida: .38, g: 6 }); onda(p.x, p.z, 1.4, TINTA[p.i], .32); mancha(p.x + p.dx * .8, p.z + p.dz * .8, 1.25, PC[p.i], .5);
         },
         golpe(A, B, k, nx, nz) {
           const o = PV[B.i]; o.s = -.3; o.vy = 3.6; sac = Math.max(sac, .45);
           o.bEst = 1; o.bx = o.hx; o.by = o.hy + .3; o.bz = o.hz; o.bvx = nx * 2.4 + (Math.random() - .5) * 1.5; o.bvy = 7; o.bvz = nz * 2.4 + (Math.random() - .5) * 1.5; o.brx = o.hrx; o.bry = o.hry;
-          ch.emite((A.x + B.x) / 2, 1.1, (A.z + B.z) / 2, { n: 16, col: ['#ffffff', '#ffe27a', A.j.col, B.j.col], vel: 3.8, arriba: 3, tam: .13, vida: .45 });
-          mancha(B.x, B.z, 1.6, PC[A.i], .7); onda(B.x, B.z, 1.8, A.j.col, .4);
+          ch.emite((A.x + B.x) / 2, 1.1, (A.z + B.z) / 2, { n: 16, col: ['#ffffff', '#ffe27a', TINTA[A.i], TINTA[B.i]], vel: 3.8, arriba: 3, tam: .13, vida: .45 });
+          mancha(B.x, B.z, 1.6, PC[A.i], .7); onda(B.x, B.z, 1.8, TINTA[A.i], .4);
           son.tono(250, 90, .15, 'sine', .17); son.ruido(.1, 2200, 700, .1, 1.2); son.tono(900, 280, .5, 'triangle', .045, .06);
           flota(A, k); if (B.hum) ui.aviso('¡Se te cayó la brocha!', B.j.col, 1200);
         },
@@ -1132,7 +1178,7 @@
     if (!pr) {
       V = vista();
       if (!X.demo) {
-        X.ui.intro({ titulo: 'Pinta la Plaza', regla: 'Pinta con tu color las baldosas que pisas, también las de los demás. Al final gana quien tenga más.', accion: 'brochazo', pista: 'El brochazo te lanza y pinta más ancho; si chocas a alguien, gira y se le cae la brocha. Los globos traen objetos.', espera: 3800 })
+        X.ui.intro({ titulo: 'Pinta la Plaza', regla: EQ ? 'Dos contra dos: tu equipo pinta de azul o de rojo. Pinta lo del otro equipo, no lo de tu compañero. Gana el equipo con más baldosas.' : 'Pinta con tu color las baldosas que pisas, también las de los demás. Al final gana quien tenga más.', accion: 'brochazo', pista: 'El brochazo te lanza y pinta más ancho; si chocas a alguien, gira y se le cae la brocha. Los globos traen objetos.', espera: 3800 })
           .then(() => { if (hecho) return; fase = 'cuenta'; V.muestraHud(); return X.ui.cuenta(); })
           .then(() => { if (hecho) return; X.ent.limpia(); fase = 'juego'; });
         const cj = X.dom.querySelector('.mn-caja'), rg = cj && cj.querySelector('.mn-regla');

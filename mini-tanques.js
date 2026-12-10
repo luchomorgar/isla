@@ -772,6 +772,12 @@
         return { g, cuerpo, torre, canon, tri, ant, porta, fig, ff, mt, mb, fogon, burb, aro, au, lab, cors, corsH, mas, arms, arm0: arms.map(a => a.rotation.z), aPrev: p.a, vPrev: 0, cab: 0, lad: 0, fog: 0, luzV: 0, gesto: '', hu: 0, pol: 0, listo: true, masV: '', vu: null, vg: null, pc: null, lx: -1, ly: -1 };
       });
       const gesto = (o, k) => { if (o.gesto !== k) { o.gesto = k; try { o.fig.gesto(k); } catch (e) { /* gesto que no existe */ } } };
+      // los avisos van debajo del marcador (en el celular parado, con «¡Marea!», el marcador ocupa dos filas)
+      function aviso(txt, c, ms) {
+        ui.aviso(txt, c, ms); if (!X.dom || X.prueba || !X.dom.querySelector) return;
+        const a = X.dom.querySelector('.mn-aviso'), h = X.dom.querySelector('.mn-hud'); if (!a) return; a.style.top = ''; a.style.zIndex = 30;   // por encima de los letreros de los tanques
+        if (!h || h.hidden) return; const b = h.getBoundingClientRect().bottom - X.dom.getBoundingClientRect().top + 8; if (b > a.offsetTop) a.style.top = b + 'px';
+      }
       // corazones y relojito en el marcador de arriba
       let reloj = null;
       { const h = X.dom.querySelector('.mn-hud'); if (h) { h.hidden = true; const cs = h.querySelectorAll('.mn-chip'); PV.forEach((o, i) => { if (cs[i]) o.corsH = corazones(cs[i]); if (cs[i]) { const lug = cs[i].querySelector('.mn-lug'); if (lug) cs[i].appendChild(lug); } }); reloj = MINI.el('div', 'tq-reloj'); MINI.el('i', null, null, reloj); MINI.el('span', null, String(TIEMPO), reloj); h.insertBefore(reloj, cs[Math.ceil(n / 2)] || null); } }
@@ -1072,7 +1078,7 @@
         },
         fuera(p, lugar) {
           const o = PV[p.i], quedan = P.filter(q => q.vivo).length; hud.fuera(p.i, lugar); vidas(p, false);
-          if (quedan > 1) ui.aviso('¡' + p.j.n + ' queda fuera!', p.j.col, 1600);
+          if (quedan > 1) aviso('¡' + p.j.n + ' queda fuera!', p.j.col, 1600);
           o.g.visible = false; o.aro.visible = false; if (o.lab) o.lab.hidden = true;
           const q = quemas[p.i]; q.position.set(p.x, .03, p.z); q.rotation.y = Math.random() * 6; q.visible = true;
           bum.position.set(p.x, .9, p.z); onda.position.set(p.x, .06, p.z); bum.visible = onda.visible = true; tBum = .3;
@@ -1090,8 +1096,8 @@
           if (cj.tipo === 0) { son.notas([660, 880, 1320], .07, 'sine', .12); flotante(p, '¡Escudo!', CCOL[0]); } else { son.notas([523, 659, 784], .06, 'square', .055); flotante(p, '¡Triple!', CCOL[1]); }
         },
         cajaFuera(cj) { const o = cajaDe(cj); if (o) o.sale = .18; ch.emite(cj.x, .4, cj.z, { n: 10, col: ['#ffffff', '#bdf0f4'], vel: 2, arriba: 3, tam: .14, vida: .5 }); },
-        marea() { ui.aviso('¡Sube la marea!', '#1787b8', 2400); son.ruido(1.7, 300, 1500, .16, .5); son.notas([392, 330, 262], .16, 'triangle', .12); },
-        gana(g) { son.notas([523, 659, 784], .1, 'triangle', .13); ui.aviso('¡' + g.j.n + ' gana la batalla!', g.j.col, 2600); },
+        marea() { aviso('¡Sube la marea!', '#1787b8', 2400); son.ruido(1.7, 300, 1500, .16, .5); son.notas([392, 330, 262], .16, 'triangle', .12); },
+        gana(g) { son.notas([523, 659, 784], .1, 'triangle', .13); aviso('¡' + g.j.n + ' gana la batalla!', g.j.col, 2600); },
         cierra() { cerrado = true; css.remove(); PV.forEach(o => { if (o.lab) o.lab.remove(); }); if (reloj) reloj.remove(); X.dom.querySelectorAll('.tq-flota').forEach(e => e.remove()); ch.cierra(); KD.dispose(); KB.dispose(); tmp.forEach(q => q.dispose()); [burbGeo, burbMat, fogGeo, fogMat, aroGeo, cajaGeo, anGeo, quemaGeo, quemaMat, mMate, mBri, mNube, grano].forEach(q => q.dispose()); cajaMat.forEach(q => { q.map.dispose(); q.dispose(); }); if (quemaMat.map) quemaMat.map.dispose(); PV.forEach(o => { o.mt.dispose(); o.mb.dispose(); if (o.fig.parent == null) MINI.suelta(o.fig); }); MINI.suelta(esc); }
       };
     }

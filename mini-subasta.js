@@ -123,7 +123,8 @@
 .su-rv .su-vale b { font: 600 26px/1 Fredoka, Nunito, sans-serif; color: var(--ink); }
 .su-rv .su-vale .su-ficha { width: 20px; height: 20px; }
 .su-rv .su-ver { font: 600 18px/1 Fredoka, Nunito, sans-serif; color: #fff; background: var(--c); border-radius: 99px; padding: 6px 16px 7px; }
-.su-ca { position: absolute; left: 50%; top: 20%; transform: translate(-50%, -50%); text-align: center; font: 600 clamp(44px, 11vh, 96px)/1 Fredoka, Nunito, sans-serif; color: #ffd23f; -webkit-text-stroke: 9px #2b1a24; paint-order: stroke fill; text-shadow: 0 8px 0 rgba(20, 8, 20, .35); white-space: nowrap; animation: su-ca 1.9s cubic-bezier(.2, 1.4, .4, 1) both; pointer-events: none; }
+.su-ca { position: absolute; left: 50%; top: 20%; transform: translate(-50%, -50%); text-align: center; font: 600 min(clamp(44px, 11vh, 96px), 13vw)/1 Fredoka, Nunito, sans-serif; color: #ffd23f; -webkit-text-stroke: 9px #2b1a24; paint-order: stroke fill; text-shadow: 0 8px 0 rgba(20, 8, 20, .35); white-space: nowrap; animation: su-ca 1.9s cubic-bezier(.2, 1.4, .4, 1) both; pointer-events: none; }
+@media (max-aspect-ratio: 3/4) { .su-ca { white-space: normal; width: 94vw; text-align: center; text-wrap: balance; } }
 .su-ca small { display: block; font-size: .42em; margin-top: .18em; color: #fff; -webkit-text-stroke-width: 6px; }
 .su-bts { position: absolute; inset: 0; pointer-events: none; transition: opacity .25s; }
 .su-bt { position: absolute; pointer-events: auto; display: grid; place-items: center; align-content: center; gap: 3px; width: 200px; height: 82px; border-radius: 24px; background: var(--c) !important; color: #fff !important; border: 4px solid #fff !important; box-shadow: 0 6px 0 rgba(40, 18, 30, .5), 0 10px 24px rgba(20, 8, 20, .35); font: 600 31px/1 Fredoka, Nunito, sans-serif !important; touch-action: none; transition: transform .07s, box-shadow .07s, filter .2s, opacity .2s, background .2s; -webkit-text-stroke: 0; text-shadow: 0 2px 0 rgba(0, 0, 0, .18); }
@@ -1147,6 +1148,9 @@
           if (fase !== 'podio') {
             o.fig.anim(tv + i * 1.3, modo);
             const sal = o.salto > 0 ? Math.sin(o.salto / .25 * PI) * .12 : 0; o.fig.position.y = .26 + sal;
+            // como en un concurso de la tele: de tres cuartos hacia la cámara (se les ve la cara) con la cabeza vuelta al escenario; al pujar, de frente con la paleta arriba
+            const sg = o.x >= 0 ? 1 : -1, vt = fase === 'puja' && o.tAlza < 1.15 ? 1 : 0; o.vue = (o.vue || 0) + (vt - (o.vue || 0)) * Math.min(1, dt * (vt ? 10 : 3.5));
+            o.fig.rotation.y = lerp(PI + sg * 2.25, -sg * .3, sm(o.vue));
             if (!modo && A.length > 1) {
               const m = o.mood;
               if (m === 'risa' && (fase === 'abre' || fase === 'lleva')) { A[0].rotation.x = A[1].rotation.x = -.3; A[0].rotation.z = .9; A[1].rotation.z = -.9; o.fig.position.y += Math.abs(Math.sin(tv * 18)) * .03; }
@@ -1155,7 +1159,7 @@
               else { A[0].rotation.x = lerp(-.55, -2.85, o.alza) + (o.alza > .5 ? Math.sin(tv * 10) * .05 : 0); A[0].rotation.z = lerp(.12, .25, o.alza); }
             }
             o.cab += (0 - o.cab) * Math.min(1, dt * 1.5);
-            if (F.head && !modo) { const mira = Math.atan2(-o.x, ZP - ZM) * .9; F.head.rotation.y = -mira * .6 + o.cab; }
+            if (F.head && !modo) { const mira = Math.atan2(-o.x, ZP - ZM) * .9; F.head.rotation.y = (sg * .25 + o.cab) * (1 - o.vue); }
             gesto(o, g2);
           }
           for (let kq = 0; kq < o.premios.length; kq++) { const gq = o.premios[kq]; if (gq.userData.f == null) gq.userData.f = Math.random() * 6; }
@@ -1189,7 +1193,9 @@
         // ---- pantallas que siguen a la escena ----
         if (conDom) {
           const vivo = muestraUI && fase !== 'podio';
-          P.forEach((p, i) => { const c = cards[i].c; if (!vivo) { if (!c.hidden) c.hidden = true; return; } if (c.hidden) c.hidden = false; ancla(c, PS[i].x + PS[i].mx * .35, 0, ZP + .55, .5, 0, 0, 4); const e = puE[i]; ancla(e, PS[i].x, 2.45, ZP, .5, 1); });
+          // en el primer plano de quien compró, las tarjetas de los demás quedarían flotando sobre la escena: solo la suya
+          const cerca = fase === 'remate' || fase === 'abre' && revT >= 0 && IT.t >= revT && IT.t < 2.3, foco = !cerca ? -1 : fase === 'remate' ? orden[0] : R ? R.comp : -1;
+          P.forEach((p, i) => { const c = cards[i].c; if (!vivo || cerca && i !== foco) { if (!c.hidden) c.hidden = true; return; } if (c.hidden) c.hidden = false; ancla(c, PS[i].x + PS[i].mx * .35, 0, ZP + .55, .5, 0, 0, 4); const e = puE[i]; ancla(e, PS[i].x, 2.45, ZP, .5, 1); });
           if (buT > 0) { buT -= dt; if (buT <= 0) buE.hidden = true; }
           if (!buE.hidden) { const r = ancla(buE, plu.position.x, plu.position.y + 2.15 * plu.scale.y / 1.25, plu.position.z, .12, 1); if (r && r[0] + r[2] > W - 8) buE.classList.add('su-izq'); else buE.classList.remove('su-izq'); }
           if (onE.t > 0) { onE.t -= dt; if (onE.t <= 0) onE.hidden = true; else ancla(onE, 0, MESA + s * (BOX.h + .1) + .45 + (fase === 'pistas' && tf < T_SAC1 ? [.85, .45, .1][pe] : 0), ZM, .5, 1); }

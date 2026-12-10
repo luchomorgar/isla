@@ -179,7 +179,7 @@ const HUD = (() => {
     x.lineWidth = 3.6 * k; x.strokeStyle = 'rgba(67,52,44,.5)'; EE.filter(esAt).forEach(traza);
     x.setLineDash([3.2 * k, 2.6 * k]); x.lineWidth = 2.2 * k; x.strokeStyle = '#ff5a4a'; EE.filter(esAt).forEach(traza); x.setLineDash([]);
     EE.forEach((e, i) => { if (esAt(e) || i % 3) return; const p = e.pts[6], q = e.pts[8], an = Math.atan2(Z(q.z) - Z(p.z), X(q.x) - X(p.x)); x.save(); x.translate(X(p.x), Z(p.z)); x.rotate(an); x.fillStyle = '#e8590c'; x.beginPath(); x.moveTo(2.6 * k, 0); x.lineTo(-1.6 * k, -1.9 * k); x.lineTo(-1.6 * k, 1.9 * k); x.closePath(); x.fill(); x.restore(); });
-    NN.forEach(n => { const g = ['cruce', 'cima', 'salida', 'vuelo', 'llegada'].includes(n.tipo); if (!g && n.tipo === 'azul') return; x.fillStyle = TABLERO.TIPOS[n.tipo] ? TABLERO.TIPOS[n.tipo].c : '#fff'; x.beginPath(); x.arc(X(n.x), Z(n.z), (g ? 3.4 : 1.7) * k, 0, PI * 2); x.fill(); if (g) { x.lineWidth = 1.2 * k; x.strokeStyle = '#fffaf0'; x.stroke(); } });
+    NN.forEach(n => { const g = ['cruce', 'cima', 'salida', 'vuelo', 'paracaidas'].includes(n.tipo); if (!g && n.tipo === 'azul') return; x.fillStyle = TABLERO.TIPOS[n.tipo] ? TABLERO.TIPOS[n.tipo].c : '#fff'; x.beginPath(); x.arc(X(n.x), Z(n.z), (g ? 3.4 : 1.7) * k, 0, PI * 2); x.fill(); if (g) { x.lineWidth = 1.2 * k; x.strokeStyle = '#fffaf0'; x.stroke(); } });
     mapaPinta([]);
   }
   const mapaMundo = (u, v) => [MX0 + u * (MX1 - MX0), MZ0 + v * (MZ1 - MZ0)];

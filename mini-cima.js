@@ -401,7 +401,12 @@
       /* el podio se centra en lo que deja libre el panel de resultados (a la derecha; abajo si la pantalla es alta) */
       function encPodio() {
         const asp = cam.aspect, tf = Math.tan(cam.fov * PI / 360);
-        if (asp <= 1.25) { co.x = PX; co.y = 3.1; co.d = Math.max(9.5, (pod.ancho + .5) / (tf * asp)); pose(); return; }
+        if (asp <= 1.25) {
+          // celular parado: la tarjeta va abajo, así que el podio (de los pies a las cabezas, y ≈ 0..4.2) entra entero en lo de arriba
+          const r = X.dom.querySelector('.mn-res'), tope = r ? r.offsetTop - 14 : Hh * .55, arr = Math.max(8, Hh * .03), lib = Math.max(Hh * .3, tope - arr);
+          const alto = 4.6, d = Math.max(9.5, (pod.ancho + .5) / (tf * asp), alto * Hh / (2 * tf * lib)), cy = 1 - (arr + tope) / Hh;   // centro de lo libre, de -1 a 1
+          co.x = PX; co.d = d; co.y = 2.1 - cy * d * tf; pose(); return;
+        }
         const pw = Hh <= 520 ? Math.min(300, W * .38) : Math.min(360, W * .4), f = Math.min(1, Math.max(.45, 1 - (pw + W * .035 + 16) / W));
         co.d = Math.max(9.5, (pod.ancho + .9) / (tf * asp * f)); co.x = PX + (1 - f) * co.d * tf * asp; co.y = 2.35; pose();
       }

@@ -176,6 +176,11 @@
 .cc-mon[data-e=v] .cc-iris { fill: #ffe14a; }
 .cc-mon b { position: absolute; left: 50%; top: calc(100% - 9px); transform: translateX(-50%); white-space: nowrap; font: 600 13px/1 Fredoka, Nunito, sans-serif; color: #fff; background: #3a2418; padding: 3px 8px 4px; border-radius: 9px; border: 2px solid #fff; }
 .cc-mon[data-e=a] b { background: #ff8a1e; } .cc-mon[data-e=v] b, .cc-mon[data-e=o] b { background: #ff3b2f; } .cc-mon[data-e=m] b { background: #5b7bd5; }
+.cc-reloj { position: absolute; left: 50%; top: calc(100% + 8px); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px 0 4px; border-radius: 99px; background: rgba(255, 251, 246, .95); box-shadow: 0 3px 0 #d9c3ae, 0 8px 18px rgba(40, 18, 8, .35); font: 600 22px/1 Fredoka, Nunito, sans-serif; color: #3a2418; font-variant-numeric: tabular-nums; }
+.cc-reloj svg { width: 24px; height: 24px; margin-left: 8px; }
+.cc-reloj { background: var(--c, #fffbf6); color: #fff; text-shadow: 0 1px 0 rgba(0, 0, 0, .25); }
+.cc-reloj.cc-ult { animation: cc-late .5s ease-in-out infinite alternate; }
+@keyframes cc-late { to { transform: translateX(-50%) scale(1.08); } }
 .cc-pista { position: relative; width: min(560px, 54vw); height: 42px; background: rgba(255, 251, 246, .95); border-radius: 99px; box-shadow: 0 3px 0 #d9c3ae, 0 8px 22px rgba(40, 18, 8, .4); }
 .cc-carril { position: absolute; left: 24px; right: 56px; top: 0; bottom: 0; }
 .cc-raya { position: absolute; left: -6px; right: -10px; top: 50%; height: 6px; margin-top: -3px; border-radius: 3px; background: repeating-linear-gradient(90deg, #d9c3ae 0 9px, transparent 9px 15px); }
@@ -187,7 +192,7 @@
 .cc-f.cc-yo { z-index: 2; box-shadow: 0 0 0 2.5px var(--c), 0 2px 6px rgba(40, 18, 8, .35); }
 .cc-f.cc-pum { animation: cc-pum .7s; box-shadow: 0 0 0 3px #ff3b2f, 0 2px 6px rgba(40, 18, 8, .35); }
 .cc-f.cc-gana i { transform: rotate(-12deg) scale(1); }
-.cc-cartel { position: absolute; left: 50%; top: 36%; transform: translate(-50%, -50%); font: 600 min(clamp(60px, 18vh, 168px), 17vw)/1 Fredoka, Nunito, sans-serif; color: #ff4a2f; -webkit-text-stroke: 11px #2b0d08; paint-order: stroke fill; text-shadow: 0 10px 0 rgba(30, 5, 0, .35); white-space: nowrap; letter-spacing: .02em; animation: cc-cartel 1.5s cubic-bezier(.2, 1.4, .4, 1) both; }
+.cc-cartel { position: absolute; left: 50%; top: 58%; transform: translate(-50%, -50%); font: 600 min(clamp(60px, 18vh, 168px), 17vw)/1 Fredoka, Nunito, sans-serif; color: #ff4a2f; -webkit-text-stroke: 11px #2b0d08; paint-order: stroke fill; text-shadow: 0 10px 0 rgba(30, 5, 0, .35); white-space: nowrap; letter-spacing: .02em; animation: cc-cartel 1.5s cubic-bezier(.2, 1.4, .4, 1) both; }
 .cc-cartel.cc-achu { color: #a8e6ff; -webkit-text-stroke-color: #12324a; }
 .cc-cartel.cc-tramo2 { color: #ffd23f; -webkit-text-stroke-color: #3a2200; font-size: min(clamp(42px, 12vh, 110px), 10.5vw); animation-duration: 1.9s; }
 .cc-cartel.cc-oro { color: #ffd23f; -webkit-text-stroke-color: #3a2200; font-size: min(clamp(44px, 13vh, 116px), 10vw); animation-duration: 2.6s; }
@@ -224,25 +229,30 @@
   .cc-ley { gap: 6px; margin-bottom: 8px; max-width: none; } .cc-ley div { grid-template-columns: auto 1fr; justify-items: start; align-items: center; column-gap: 8px; padding: 4px 8px; border-radius: 12px; text-align: left; } .cc-ley svg { width: 30px; height: 30px; grid-row: 1 / 3; } .cc-ley b { font-size: 13.5px; } .cc-ley span { font-size: 11.5px; }
   .cc-raiz .mn-aviso { top: 46px; }
 }
-@media (max-aspect-ratio: 5/4) { .cc-ley { grid-template-columns: 1fr; } .cc-pista { width: min(560px, 78vw); } }
+@media (max-aspect-ratio: 5/4) { .cc-ley { grid-template-columns: 1fr; } .cc-cartel { top: 56%; } .cc-pista { width: min(560px, 78vw); } }
 @media (prefers-reduced-motion: reduce) { .cc-mon, .cc-mon .cc-zz text, .cc-hud, .cc-cartel, .cc-velo.cc-on, .cc-f.cc-pum { animation: none; } }`;
   let hoja = null, usos = 0, nMon = 0;
 
-  MINI.registra({ id: 'ciclope', n: 'El Cíclope Dormido', d: 'Camina de puntitas mientras ronca y quédate quieto cuando abra el ojo. ¡Sal primero de la cueva!', crea });
+  MINI.registra({ id: 'ciclope', n: 'El Cíclope Dormido', d: 'Camina de puntitas mientras ronca y quédate quieto cuando abra el ojo. ¡Sal primero de la cueva!', formatos: ['libre', '1v3'], crea });
 
   function crea(X) {
     const jug = X.jug, n = jug.length, pr = X.prueba, demo = X.demo;
     const esc = new T.Scene(), cam = new T.PerspectiveCamera(46, 16 / 9, .3, 420);
 
     /* ---------- jugadores: el carril de cada quien sale al azar, para que ningún asiento salga favorecido ---------- */
-    const car = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)), x = car[i]; car[i] = car[j]; car[j] = x; }
+    const SOLO = X.formato === '1v3' && n === 4 && X.solo != null && X.solo >= 0 && X.solo < n ? X.solo : -1, ncar = SOLO >= 0 ? n - 1 : n;
+    const car = [...Array(ncar).keys()]; for (let i = ncar - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)), x = car[i]; car[i] = car[j]; car[j] = x; }
     const P = jug.map((j, i) => ({
       j, i, hum: j.humano, per: j.humano, niv: j.niv >= 3 ? j.niv | 0 : j.niv == null ? X.nivel : clamp(j.niv | 0, 0, 2),
-      x: (car[i] - (n - 1) / 2) * CARRIL, s: 0, v: 0, tB: 0, boton: false, anda: false, suelta: false, est: 'anda', tE: 0, s0: 0, s1: 0, mov: 0,
+      x: i === SOLO ? GX - 2.2 : (car[i - (SOLO >= 0 && i > SOLO ? 1 : 0)] - (ncar - 1) / 2) * CARRIL, s: 0, v: 0, tB: 0, boton: false, anda: false, suelta: false, est: 'anda', tE: 0, s0: 0, s1: 0, mov: 0,
       atr: 0, oculto: false, emp: null, tF: 0, des: Math.random(),
       ia: { k: 0, dk: -1, dd: 0, c: 0, tc: 0, ciego: false, gr: 0, espera: false, oveja: false, tPausa: 0 }
     }));
-    const PER = P.filter(p => p.per);
+    const Q = SOLO >= 0 ? P[SOLO] : null, PER = P.filter(p => p.per && p !== Q), CAM = P.filter(p => p !== Q);
+    // 1 contra 3: el equipo gana si uno de los tres sale antes de T1 segundos; si no, gana el cíclope. Con el cíclope persona: mantener el
+    // botón = despertar (primero un aviso, después abre el ojo, como mucho OJO_MAX s); soltar antes del aviso = solo gruñe. Luego descansa.
+    const T1 = 55, OJO_MAX = 2.6, DESC = 2;
+    if (Q) { Q.est = 'cic'; Q.s = L + 1.6; }
 
     /* ---------- las ovejas ---------- */
     const NO = n <= 2 ? 3 : 4, O = [];
@@ -254,7 +264,7 @@
     let fase = pr || demo ? 'juego' : 'intro', t = 0, tv = 0, acum = 0, hecho = false, orden = null, ganador = null, finOk, V = null, tRem = 0, podioYa = false, ultimo = false;
     const fin = new Promise(r => { finOk = r; });
     const pos = p => p.est === 'pillado' || p.est === 'vuela' ? p.s1 : p.s;
-    const lider = () => { let m = 0; for (const p of P) m = Math.max(m, pos(p)); return m; };
+    const lider = () => { let m = 0; for (const p of P) if (p !== Q) m = Math.max(m, pos(p)); return m; };
 
     function arranca() { C.e = 'duerme'; C.t = 0; C.d = pr || demo ? ra(2.2, 3.4) : ra(3.2, 4.4); C.cola.length = 0; }
     if (fase === 'juego') arranca();
@@ -266,7 +276,7 @@
       if (V) V.cic(e, antes, vuelta);
     }
     // cuánto duerme: a veces poquito, casi siempre un rato y a veces mucho (en el último tramo, menos; y si la partida se alarga, le gana el sueño)
-    const sueno = f => { const r = Math.random(), k = (f ? .74 : 1) * (1 + .7 * clamp((t - 48) / 24, 0, 1)); return k * (r < .25 ? ra(1.3, 2.3) : r < .75 ? ra(2.5, 4.4) : ra(4.6, 6.4)); };
+    const sueno = f => { const r = Math.random(), k = (f ? .74 : 1) * (Q ? [1.1, 1, .93][clamp(Q.niv, 0, 2)] : 1 + .7 * clamp((t - 48) / 24, 0, 1)); return k * (r < .25 ? ra(1.3, 2.3) : r < .75 ? ra(2.5, 4.4) : ra(4.6, 6.4)); };
     // Lo que hace después de dormir: despertar de verdad, solo gruñir, entreabrir el ojo (dormido, no ve) o estornudar (y a veces eso lo despierta).
     function planea() {
       const f = lider() > L * ULT, q = C.cola, r = Math.random(), W = () => f ? ra(WMIN, 1.15) : ra(.6, 1.5), M = () => f ? ra(1.9, 3.4) : ra(1.5, 3);
@@ -278,7 +288,22 @@
       else { q.push({ e: 'ah', d: ra(1, 1.4) }, { e: 'achu', d: .5 }); if (Math.random() < .3) { q.push({ e: 'eh', d: .38 }); mira(); } else q.push({ e: 'acomoda', d: ra(.5, .8) }); }
       q.push({ e: 'duerme', d: sueno(f) });
     }
+    // el cíclope que maneja una persona
+    const CP = { carga: 0, ojo: 0, ap: false };
+    function giganteP(h) {
+      C.t += h; CP.carga = Math.max(0, CP.carga - h); const b = Q.boton && fase === 'juego';
+      if (C.e === 'final') return;
+      if (C.e === 'atrapa') { if (C.t >= C.d) pon('mira', 9, '', true); CP.ojo += h; return; }
+      if (C.e === 'duerme' || C.e === 'acomoda') { if (C.e === 'acomoda' && C.t >= C.d) pon('duerme', 1e9); if (b && !CP.ap && CP.carga <= 0) pon('inquieto', 1e9, 'grune'); CP.ap = b; return; }
+      CP.ap = b;
+      if (C.e === 'inquieto') { const av = ultimo ? WMIN : .6; if (!b) { pon('acomoda', .4); CP.carga = .5; } else if (C.t >= av) { pon('abre', TA); CP.ojo = 0; } return; }
+      if (C.e === 'abre') { CP.ojo += h; if (C.t >= C.d) pon('mira', 9); return; }
+      if (C.e === 'mira') { CP.ojo += h; if (!b || CP.ojo >= OJO_MAX) pon('cierra', .45); return; }
+      if (C.e === 'cierra') { if (C.t >= C.d) { pon('acomoda', .5); CP.carga = DESC; } return; }
+      if (C.t >= C.d) pon('duerme', 1e9);
+    }
     function gigante(h) {
+      if (Q && Q.hum) return giganteP(h);
       C.t += h;
       if (C.e === 'medio' && !C.mv && C.t > .32) { C.mv = true; hist.push({ t, c: 8 }); }   // ya se nota que lo abrió a medias, dormido
       if (C.t < C.d || C.e === 'final') return;
@@ -297,7 +322,7 @@
         const dx = o.tx - o.x, ds = o.ts - o.s, dd = Math.hypot(dx, ds);
         if (dd < .05) { o.e = 'pasta'; o.t = 0; o.d = ra(1.5, 4.5); continue; }
         const st = Math.min(dd, .75 * h), nx = o.x + dx / dd * st, ns = o.s + ds / dd * st;
-        if (P.some(p => p.est !== 'fuera' && Math.abs(p.x - nx) < .95 && Math.abs(p.s - ns) < 1.15) || otraOveja(o, nx, ns)) { o.e = 'pasta'; o.t = 0; o.d = ra(.5, 1.4); continue; }
+        if (P.some(p => p.est !== 'fuera' && p !== Q && Math.abs(p.x - nx) < .95 && Math.abs(p.s - ns) < 1.15) || otraOveja(o, nx, ns)) { o.e = 'pasta'; o.t = 0; o.d = ra(.5, 1.4); continue; }
         o.x = nx; o.s = ns; o.yaw = Math.atan2(dx, -ds);
       }
     }
@@ -359,7 +384,7 @@
 
     /* ---------- un paso de física ---------- */
     function jugador(p, h) {
-      p.tE += h;
+      p.tE += h; if (p === Q) return;
       if (p.est === 'anda') {
         let q = fase === 'juego' && (p.hum ? p.boton : piensa(p, h));
         if (p.suelta) { if (!q || !p.hum) p.suelta = false; q = false; }   // después de caer hay que soltar el botón antes de volver a caminar
@@ -398,9 +423,10 @@
     function remata(g) {
       if (fase !== 'juego') return;
       fase = 'remate'; tRem = 0;
+      if (Q && !g) g = Q;   // se acabó el tiempo y nadie salió: gana el cíclope
       if (!g) g = P.reduce((a, b) => pos(b) > pos(a) ? b : a);
       ganador = g;
-      orden = P.slice().sort((a, b) => (a === g ? -1 : b === g ? 1 : 0) || pos(b) - pos(a) || a.atr - b.atr || a.des - b.des).map(p => p.i);
+      orden = P.slice().sort((a, b) => (a === g ? -1 : b === g ? 1 : 0) || (a === Q ? 1 : b === Q ? -1 : 0) || pos(b) - pos(a) || a.atr - b.atr || a.des - b.des).map(p => p.i);
       if (pr) { hecho = true; finOk(orden); return; }
       pon('final', 1e9); V.remate(g, g.est === 'fuera');
     }
@@ -409,7 +435,7 @@
       if (fase === 'juego') { gigante(h); if (!ultimo && lider() > L * ULT) { ultimo = true; if (V) V.tramo(); } }
       ovejas(h);
       for (const p of P) jugador(p, h);
-      if (fase === 'juego') { vigila(h); if (t >= T_MAX) remata(null); }
+      if (fase === 'juego') { vigila(h); if (t >= (Q ? T1 : T_MAX)) remata(null); }
     }
 
     /* ---------- lo que hacen las personas: teclado y mando (X.ent), dedos y ratón ---------- */
@@ -456,7 +482,7 @@
         if (tRem > 3.9 && !podioYa) {
           podioYa = true;
           if (demo) { hecho = true; finOk(orden); }
-          else X.ui.flash().then(() => { if (hecho) return; fase = 'podio'; V.podio(orden); return X.ui.resultado(orden, { nota: (i, k) => P[i].est === 'fuera' ? 'Escapó en ' + Math.round(P[i].tF) + ' s' : k === 0 ? 'Llegó más lejos' : 'Le faltaron ' + Math.max(1, Math.round(L - pos(P[i]))) + ' m' }); }).then(() => { if (!hecho) { hecho = true; finOk(orden); } });
+          else X.ui.flash().then(() => { if (hecho) return; fase = 'podio'; V.podio(orden); return X.ui.resultado(orden, { nota: (i, k) => P[i] === Q ? (ganador === Q ? 'Nadie salió de la cueva' : 'Mandó de regreso ' + P.reduce((a, p) => a + p.atr, 0) + ' veces') : P[i].est === 'fuera' ? 'Escapó en ' + Math.round(P[i].tF) + ' s' : k === 0 ? 'Llegó más lejos' : 'Le faltaron ' + Math.max(1, Math.round(L - pos(P[i]))) + ' m' }); }).then(() => { if (!hecho) { hecho = true; finOk(orden); } });
         }
       }
       if (V) V.cuadro(dt);
@@ -708,7 +734,7 @@
           for (let k = 0; k < nk; k++) {
             const u = k / (nk - 1) * 2 - 1, x = u * w, y = yj - (1 - u * u) * (j < 3 ? .42 : .22) + rr(-.05, .05);
             if (j < 2 && Math.abs(u) < (j ? .6 : .72)) continue;                            // ahí van la nariz, el bigote y la boca
-            if (j === 2 && Math.abs(u) < .3) continue;
+            if (j === 2 && Math.abs(u) < .42) continue;
             const s = rr(.27, .35), z = Math.max(cara0(x, y) - .05, panza(x, y) + s * .45, .55);
             mecha(l, (j + k) % 3 ? pelo : pelo2, x, y, z, s, s * 1.3, s * .9, rr(-.25, .1), 0, -u * .4 + rr(-.15, .15));
           }
@@ -730,7 +756,7 @@
         cara.nariz = new T.Group(); cara.nariz.position.set(0, -.62, 1.42); G.cab.add(cara.nariz);
         cara.nariz.add(new T.Mesh(funde([pz(bola, piel2, 0, .28, -.16, 0, 0, 0, .2, .3, .2), pz(bola, mezcla(piel2, rubor, .35), 0, 0, 0, 0, 0, 0, .46, .38, .4), pz(bola, mezcla(piel, '#fff3e0', .4), -.13, .11, .31, 0, 0, 0, .1, .07, .05), pz(bola, '#5a2a22', .15, -.21, .21, 0, 0, 0, .085, .06, .06), pz(bola, '#5a2a22', -.15, -.21, .21, 0, 0, 0, .085, .06, .06)]), mPiel));
         // la boca, dentro de la barba: labios, hueco, lengua y una fila de dientes de arriba (se abre al roncar y al gritar)
-        cara.boca = new T.Group(); cara.boca.position.set(0, -1.38, 1.32); G.cab.add(cara.boca);
+        cara.boca = new T.Group(); cara.boca.position.set(0, -1.5, 1.5); G.cab.add(cara.boca);
         cara.hueco = new T.Mesh(funde([pz(bola, '#c46a52', 0, 0, -.05, 0, 0, 0, .62, .4, .2), pz(bola, '#4a1620', 0, 0, 0, 0, 0, 0, .54, .32, .2), pz(bola, '#e0707a', 0, -.16, .07, 0, 0, 0, .34, .13, .13)]), mPiel); cara.boca.add(cara.hueco);
         cara.dientes = new T.Mesh(funde([pz(cajaR, '#fffaf0', 0, 0, 0, 0, 0, 0, .54, .12, .1)]), mPiel); cara.dientes.position.z = .12; cara.boca.add(cara.dientes);
         // el ojo: blanco, iris café (que se prende), pupila y brillo; con párpado de arriba que sube y baja y uno fijo abajo
@@ -746,7 +772,8 @@
         const br = new T.Mesh(bolita, mBr); br.scale.setScalar(.085); br.position.set(.15, .17, .86); cara.iris.add(br);
         const gPa = new T.SphereGeometry(.97, 28, 14, 0, TAU, 0, PI * .6), gPb = new T.SphereGeometry(.94, 28, 8, 0, TAU, PI * .66, PI * .34); propios.push(gPa, gPb);
         const pinta = (g, c) => { const cc = new T.Color(c), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = cc.r; a[i + 1] = cc.g; a[i + 2] = cc.b; } g.setAttribute('color', new T.BufferAttribute(a, 3)); };
-        pinta(gPa, mezcla(piel, piel2, .7)); pinta(gPb, piel3);
+        pinta(gPa, mezcla(piel, piel2, .7)); pinta(gPb, mezcla(piel, piel3, .5));
+        { const nn = gPb.attributes.normal, v = new T.Vector3(); for (let i = 0; i < nn.count; i++) { v.fromBufferAttribute(nn, i); v.y = v.y * .25 + .55; v.z = Math.max(v.z, 0) + .5; v.normalize(); nn.setXYZ(i, v.x, v.y, v.z); } }
         cara.parpado = new T.Group(); cara.ojo.add(cara.parpado); cara.parpado.add(new T.Mesh(gPa, mPiel)); cara.ojo.add(new T.Mesh(gPb, mPiel));
         // la orilla del párpado: una raya oscura con pestañas cortas (con el ojo cerrado se ve como un ojo que duerme)
         const gRaya = geo(new T.TorusGeometry(.94, .075, 6, 30, PI * .84).rotateZ(PI * .08).rotateX(PI / 2).translate(0, -.29, 0)), pe = [pz(gRaya, '#3a2016')];
@@ -824,7 +851,7 @@
       const gesto = (o, k) => { if (o.gesto !== k) { o.gesto = k; try { o.fig.gesto(k); } catch (e) { /* gesto que no existe */ } } };
 
       /* ---------- pantallas: marcador del camino, avisos grandes, velo rojo y botones para el dedo ---------- */
-      let hud = null, velo = null, mon = null, monT = null; const fichas = [], marcas = [], pon = conDom ? ui.etiquetas() : () => {};
+      let hud = null, velo = null, mon = null, monT = null, relE = null, relN = null, relV = -1; const fichas = [], marcas = [], pon = conDom ? ui.etiquetas() : () => {};
       if (conDom) {
         if (!usos++) hoja = MINI.el('style', null, CSS, document.head);
         X.dom.classList.add('cc-raiz');
@@ -833,7 +860,8 @@
         mon = MINI.el('div', 'cc-mon', null, hud); mon.dataset.e = 'z'; mon.innerHTML = SVG.mon(++nMon); monT = MINI.el('b', null, 'ronca', mon);
         const pista = MINI.el('div', 'cc-pista', null, hud), carril = MINI.el('div', 'cc-carril', null, pista);
         MINI.el('i', 'cc-raya', null, carril); MINI.el('i', 'cc-tramo', null, carril); const sa = MINI.el('span', 'cc-sal', null, pista); sa.innerHTML = SVG.sal;
-        P.forEach(p => { const f = MINI.el('b', 'cc-f' + (p.per ? ' cc-yo' : ''), (p.j.n || '?').slice(0, 1).toUpperCase(), carril); f.style.setProperty('--c', p.j.col); f.style.marginTop = (-13 + (p.i - (n - 1) / 2) * 5) + 'px'; const c = MINI.el('i', null, null, f); c.innerHTML = SVG.corona; fichas.push({ f, k: -1 }); });
+        if (Q) { mon.style.borderColor = Q.j.col; mon.style.boxShadow = '0 0 0 3px ' + Q.j.col + ', 0 8px 22px rgba(40, 18, 8, .4)'; relE = MINI.el('div', 'cc-reloj', null, hud); relE.style.setProperty('--c', Q.j.col); relE.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="8" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M12 9.5v4.2l2.8 1.8M9.5 3h5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>'; relN = MINI.el('b', null, String(T1), relE); }
+        P.forEach(p => { if (p === Q) { fichas.push(null); return; } const f = MINI.el('b', 'cc-f' + (p.per ? ' cc-yo' : ''), (p.j.n || '?').slice(0, 1).toUpperCase(), carril); f.style.setProperty('--c', p.j.col); f.style.marginTop = (-13 + (p.i - (n - 1) / 2) * 5) + 'px'; const c = MINI.el('i', null, null, f); c.innerHTML = SVG.corona; fichas.push({ f, k: -1 }); });
         P.forEach(() => { const m = MINI.el('div', 'cc-marca', '!', X.dom); m.hidden = true; marcas.push(m); });
       }
       function cartel(txt, clase, ms = 1500) { if (!conDom) return; if (cartelE) cartelE.remove(); const e = cartelE = MINI.el('div', 'cc-cartel' + (clase ? ' ' + clase : ''), txt, X.dom); setTimeout(() => { if (cartelE === e) { e.remove(); cartelE = null; } }, ms); }
@@ -841,8 +869,8 @@
       function botones() {   // un botón grande por persona (dos como mucho): mantenerlo es caminar
         if (!conDom || bots.length) return bots;
         humanos.slice(0, 2).forEach((p, h) => {
-          const b = MINI.el('button', 'cc-bot cc-bot' + (humanos.length === 1 ? 1 : h), null, X.dom); b.type = 'button'; b.dataset.h = h; b.style.setProperty('--c', p.j.col); b.setAttribute('aria-label', 'Caminar: ' + p.j.n);
-          b.innerHTML = SVG.pie; MINI.el('b', null, humanos.length > 1 ? p.j.n : 'Camina', b); bots.push({ b, p });
+          const b = MINI.el('button', 'cc-bot cc-bot' + (humanos.length === 1 ? 1 : h), null, X.dom); b.type = 'button'; b.dataset.h = h; b.style.setProperty('--c', p.j.col); b.setAttribute('aria-label', (p === Q ? 'Despertar: ' : 'Caminar: ') + p.j.n);
+          b.innerHTML = p === Q ? SVG.ojo : SVG.pie; MINI.el('b', null, humanos.length > 1 ? p.j.n : p === Q ? 'Despierta' : 'Camina', b); bots.push({ b, p });
         });
         return bots;
       }
@@ -854,7 +882,7 @@
       const FOC = []; let fCam = '';
       // Busca desde dónde se ve a quien va más atrás (abajo) y el ojo del cíclope (arriba), con la cámara a la altura justa.
       function encuadra(dt) {
-        FOC.length = 0; for (const p of PER) if (p.est !== 'fuera') FOC.push(p); if (!FOC.length) for (const p of P) if (p.est !== 'fuera') FOC.push(p);
+        FOC.length = 0; for (const p of PER) if (p.est !== 'fuera') FOC.push(p); if (!FOC.length) for (const p of CAM) if (p.est !== 'fuera') FOC.push(p);
         let sA = L, xm = 0; for (const p of FOC) { const s = p.est === 'vuela' || p.est === 'pillado' ? p.s1 : p.s; if (s < sA) sA = s; xm += p.x; } xm = FOC.length ? xm / FOC.length : 0;
         const zA = -sA + .4, By = OJO.y + 3.6, zB = OJO.z, k = .44 - .1 * clamp(sA / L, 0, 1), h0 = 1.5;
         if (cam.aspect < 1.2) return encuadraParado(sA, zA, By, zB, k, h0);
@@ -872,7 +900,7 @@
       function encuadraParado(sA, zA, By, zB, k, h0) {
         tHud -= 1 / 60; if (tHud <= 0 && hud && !hud.hidden && Hh > 0) { tHud = .5; const b = hud.getBoundingClientRect(), r = X.dom.getBoundingClientRect(); if (b.height > 0) mHud = clamp((b.bottom - r.top + 8) / Hh, .06, .2); }
         let x0 = 1e9, x1 = -1e9; for (const p of FOC) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); }
-        const todos = !PER.length, asp = cam.aspect, hw = todos ? 5.4 : Math.max(2.9, (x1 - x0) / 2 + 1.8), xc = todos ? 0 : (x0 + x1) / 2;
+        const todos = !PER.length && !Q, asp = cam.aspect, hw = todos ? 5.4 : Math.max(2.9, (x1 - x0) / 2 + 1.8), xc = todos ? 0 : (x0 + x1) / 2;
         const mT = mHud, mB = .1, Dmax = Math.max(6.5, Z0 - 2.5 - zA);
         let fov = 60, D = 8, H = 5, aB = 0, aT = 0;
         for (let i = 0; i < 5; i++) {
@@ -890,7 +918,8 @@
           cm.x = OJO.x + 1.5 + 2.2 * Math.sin(tv * .16); cm.y = OJO.y - 2.6 + .5 * Math.sin(tv * .23); cm.z = OJO.z + 15.5; cm.lx = OJO.x + .4; cm.ly = OJO.y - 2.4; cm.lz = OJO.z; cm.fov = fovDe(); vel = 1.5;
         } else if (fase === 'remate' && ganador) {
           const u = clamp(tRem / 1.4, 0, 1);
-          cm.x = 2.2 + u * .6; cm.y = 7.6; cm.z = -L + 18 - u * 2.5; cm.lx = 1 + 1.2 * u; cm.ly = 8.2; cm.lz = GZ + 1; cm.fov = fovDe(); vel = 1.8;
+          const dx = cam.aspect < 1 ? -2.4 : 0;
+          cm.x = 2.2 + dx + u * .6; cm.y = 7.6; cm.z = -L + 18 - u * 2.5; cm.lx = 1 + dx + 1.2 * u; cm.ly = 8.2; cm.lz = GZ + 1; cm.fov = fovDe(); vel = 1.8;
         } else { encuadra(dt); vel = fase === 'cuenta' ? 1.6 : 2.3; }
         if (fCam !== fase) { if (fase === 'cuenta' || fCam === '') Object.assign(co, cm); fCam = fase; }   // de la tarjeta al juego: corte directo
         const kk = 1 - Math.exp(-dt * vel);
@@ -933,7 +962,7 @@
         else if (e === 'abre') { ojoM = C.t < .14 ? .12 : .12 + .88 * suave(clamp((C.t - .14) / (TA - .14), 0, 1)); cejaM = -.2; fuegoM = .4; bocaM = .3; }
         else if (e === 'medio') { ojoM = C.t < .14 ? .12 : .12 + .33 * suave(clamp((C.t - .14) / .28, 0, 1)); cejaM = .4; fuegoM = .5; bocaM = .55; my = -.34; mx = Math.sin(C.t * 1.7) * .3; cabZ = .14 + Math.sin(C.t * 2) * .05; }
         else if (e === 'mira' || e === 'atrapa') {
-          ojoM = 1; glowM = 1; cejaM = -.45; fuegoM = .3; bocaM = .42; torsoX = -.04;
+          ojoM = 1; glowM = 1; cejaM = -.45; fuegoM = .3; bocaM = .62; torsoX = -.04;
           mx = Math.sin(t * 1.1) * .45; my = .22; cabY = mx * .35; cabX = -.06;
           if (e === 'atrapa') { const a = C.t; bocaM = a > .32 && a < 1.15 ? 1.6 : .3; cabX = a > .32 && a < 1.15 ? -.18 : -.06; brazoM = a > .2 && a < 1.2 ? 2 : 0; }
         } else if (e === 'cierra') { ojoM = 1 - suave(u); cejaM = .1; fuegoM = .5 + .4 * u; bocaM = .4; }
@@ -954,7 +983,7 @@
         G.torso.rotation.x += (torsoX - G.torso.rotation.x) * Math.min(1, dt * 5); G.torso.position.y = 1.1 + ojo.salta * .25 * Math.abs(Math.sin(tv * 20));
         cara.nariz.scale.setScalar(1 + ojo.nar * .25);
         cara.cejas.forEach(c => { const s = c.userData.s, sus = e === 'sospecha' && s > 0 ? .4 : 0; c.rotation.z = -s * ojo.ceja * (ojo.ceja > 0 ? .8 : 1.2) + sus * s; c.position.y = CEJA + (ojo.ceja > 0 ? ojo.ceja * .1 : ojo.ceja * .55); c.position.z = 1.42 + (ojo.ceja < 0 ? -ojo.ceja * .3 : 0); });
-        { const by = Math.max(.15, ojo.boca), bx = 1 + Math.max(0, ojo.boca - 1) * .3; cara.hueco.scale.set(bx, by, 1); cara.dientes.scale.set(bx * (.55 + .45 * Math.min(1, by)), 1, 1); cara.dientes.position.y = .3 * by - .07; }
+        { const eno = ojo.glow, by = Math.max(.15, ojo.boca) * (1 + .4 * eno), bx = (1 + Math.max(0, ojo.boca - 1) * .3) * (1 + .5 * eno); cara.hueco.scale.set(bx, by, 1); cara.dientes.scale.set(bx * (.55 + .45 * Math.min(1, by)), 1, 1); cara.dientes.position.y = .3 * by - .07; }
         cara.orejas.forEach((o, i) => { o.rotation.z = (i ? -1 : 1) * (e === 'inquieto' && Math.sin(C.t * 7 + i * 2) > .7 ? .25 : 0) * (i ? 1 : -1); });
         // los brazos: dormido, uno en la barriga y otro en el piso; atrapando, señala; al final, los dos arriba
         cara.brazos.forEach((b, i) => {
@@ -1017,6 +1046,10 @@
         for (const p of P) {
           const o = PV[p.i]; let x = p.x, z = -p.s, y = 0, rx = 0, rz = 0, sq = 0, yaw = PI;
           o.est.visible = false; o.rayo.visible = false; if (p.est !== 'vuela') o.eje.rotation.x = 0;
+          if (p === Q) {   // 1 contra 3: quien va solo ES el cíclope: su nombre va sobre la cabeza del gigante (su figura sale recién en el podio)
+            o.g.visible = false; o.aro.visible = false; const sc = MINI.aPantalla(OJO.x, OJO.y + 3.4, OJO.z, cam, W, Hh);
+            pon(p.i, sc[0], sc[1], seVe && sc[2]); const mk = marcas[p.i]; if (mk && !mk.hidden) mk.hidden = true; continue;
+          }
           if (p.est === 'fuera') {   // corre hacia la salida
             const u = clamp((t - p.tF) * .55, 0, 1); x = p.x + (XS - p.x) * suave(u); z = -L - (ZS + L) * -u - .2; yaw = Math.atan2(XS - p.x, ZS + L) + PI;
             const tt = tv * 1.6; o.fig.anim(tt, 'corre'); gesto(o, 'risa'); o.g.visible = u < .98; if (u > .9) o.porta.scale.setScalar(Math.max(.01, (1 - u) * 10));
@@ -1068,7 +1101,7 @@
           o.g.position.set(x, y, z);
           const cerca = co.z - z < 2.4 || (fase !== 'podio' && !p.hum && vC.set(x, .95, z).project(cam).y < -1.02); if (cerca) o.g.visible = false; else if (p.est !== 'fuera') o.g.visible = true;   // quien queda debajo de la cámara o cortado por el borde de abajo (solo se le vería la cabeza), no se dibuja
           // aro de color (rojo cuando te ve, blanco tapado)
-          o.aro.visible = seVe && p.est !== 'fuera' && p.est !== 'vuela'; o.aro.position.set(x, .06, z);
+          o.aro.visible = seVe && p.est !== 'fuera' && p.est !== 'vuela' && p !== Q; o.aro.position.set(x, .06, z);
           if (p.est === 'pillado') { o.am.color.set(Math.sin(tv * 30) > 0 ? '#ff2a10' : '#ffffff'); o.aro.scale.setScalar(1.3); }
           else if (p.oculto && peligro) { o.am.color.set('#ffffff'); o.aro.scale.setScalar(1); o.am.opacity = .55; }
           else { o.am.color.set(p.j.col); o.am.opacity = .9; o.aro.scale.setScalar(1 + (p.per ? .05 * Math.sin(tv * 6) : 0)); }
@@ -1088,6 +1121,7 @@
         cuadroCic(dt); cuadroOvejas(dt);
         if (fase === 'podio') { cuadroPodio(dt); ch.tick(dt); return; }
         cuadroJug(dt);
+        if (relN && fase === 'juego') { const r = Math.max(0, Math.ceil(T1 - t)); if (r !== relV) { relV = r; relN.textContent = r; relE.classList.toggle('cc-ult', r <= 10); } }
         camara(dt);
         // la sombra sigue a lo que se ve
         const zc = clamp(co.z - 14, GZ + 4, 2); sol.position.set(-6, 22, zc + 10); sol.target.position.set(0, 0, zc); sol.target.updateMatrixWorld();
@@ -1128,7 +1162,12 @@
       }
       function encPodio() {
         const asp = cam.aspect, tf = Math.tan(cam.fov * PI / 360), ancho = (pod.items.length > 2 ? 4.4 : 3) + 2.3;
-        if (asp <= 1.25) { const dd = Math.max(11, ancho / (tf * asp)); co.x = 0; co.z = ZP + dd; co.y = 1.2 + dd * tf * .55; co.lx = 0; co.ly = 2.2 - dd * tf * .35; co.lz = ZP; pose(); return; }
+        if (asp <= 1.25) {
+          // celular parado: el podio justo encima de la tarjeta del resultado y, arriba, la cara del cíclope entera (que no quede cortada)
+          const r = X.dom.querySelector('.mn-res'), tope = r ? r.offsetTop - 18 : Hh * .56, cyT = 1 - 2 * Math.max(Hh * .3, tope - .2 * tope) / Hh;
+          const dd = Math.max(11, ancho / (tf * asp)), yc = 1.6 - cyT * dd * tf;
+          co.x = 0; co.z = ZP + dd; co.y = yc; co.lx = 0; co.ly = yc + .02 * dd; co.lz = ZP; pose(); return;
+        }
         const pw = Hh <= 520 ? Math.min(300, W * .38) : Math.min(360, W * .4), f = Math.min(1, Math.max(.45, 1 - (pw + W * .035 + 16) / W));
         const dd = Math.max(10.5, ancho / (tf * asp * f)), dx = (1 - f) * dd * tf * asp;
         co.x = dx; co.z = ZP + dd; co.y = 2.2; co.lx = dx; co.ly = 4.7; co.lz = ZP; pose();
@@ -1180,7 +1219,7 @@
         aterriza(p) { const o = PV[p.i]; o.vsq -= 9; sn('boing'); sn('estrellas'); ch.emite(p.x, .2, -p.s, { n: 14, col: ['#e8d6b4', '#cdb08a', '#ffffff'], vel: 2.8, arriba: 1.6, tam: .15, vida: .5 }); if (p.per || PER.length === 0) sac = Math.max(sac, .35); },
         escapa(p) { sn('fiesta'); cartel('¡' + p.j.n + ' escapó!', 'cc-oro', 2600); ch.emite(p.x, 1.5, -L, { n: 30, col: ['#ffc93d', '#ffffff', '#fff3b0', p.j.col], vel: 4, arriba: 4, tam: .14, vida: .9 }); },
         remate(g, sale) {
-          setTimeout(() => { if (fase !== 'remate') return; sn(sale ? 'que' : 'ruge'); if (sale) setTimeout(() => { if (fase === 'remate') sn('ruge'); }, 650); sac = Math.max(sac, .7); ojo.salta = 1; if (!sale) cartel('¡Despertó!', null, 1700); }, sale ? 700 : 100);
+          setTimeout(() => { if (fase !== 'remate') return; sn(sale ? 'que' : 'ruge'); if (sale) setTimeout(() => { if (fase === 'remate') sn('ruge'); }, 650); sac = Math.max(sac, .7); ojo.salta = 1; if (!sale) cartel(Q && g === Q ? '¡Ganó el cíclope!' : '¡Despertó!', null, 1700); }, sale ? 700 : 100);
           if (velo) velo.classList.remove('cc-on');
         },
         tramo() { cartel('¡Último tramo!', 'cc-tramo2', 1900); sn('tramo'); },
@@ -1197,7 +1236,7 @@
     if (!pr) {
       V = vista();
       if (!demo) {
-        X.ui.intro({ titulo: 'El Cíclope Dormido', regla: 'Mantén el botón para caminar de puntitas y suéltalo para frenar. Si el cíclope abre el ojo y te ve moviéndote, ¡te manda de regreso! Gana quien llegue primero a la luz.', accion: 'caminar (mantener)', pista: 'Ojo: frenas con impulso, suelta a tiempo. Cuando deja de roncar algo va a pasar… aunque a veces solo finge. En la sombra de una oveja no te ve.', espera: 3800 })
+        X.ui.intro({ titulo: 'El Cíclope Dormido', regla: Q ? (Q.per ? 'Tú eres el cíclope. Mantén el botón para despertar y abrir el ojo: a quien vea moviéndose lo manda de regreso. Si en ' + T1 + ' segundos nadie sale de la cueva, ¡ganas tú!' : Q.j.n + ' es el cíclope. Ustedes tres caminan de puntitas hacia la luz: si uno sale antes de ' + T1 + ' segundos, gana el equipo.') : 'Mantén el botón para caminar de puntitas y suéltalo para frenar. Si el cíclope abre el ojo y te ve moviéndote, ¡te manda de regreso! Gana quien llegue primero a la luz.', accion: Q && Q.per ? 'despertar (mantener)' : 'caminar (mantener)', pista: Q && Q.per ? 'Primero gruñe y después abre el ojo; si sueltas antes, solo gruñe (sirve para asustarlos). El ojo aguanta poco abierto y luego tiene que descansar.' : 'Ojo: frenas con impulso, suelta a tiempo. Cuando deja de roncar algo va a pasar… aunque a veces solo finge. En la sombra de una oveja no te ve.', espera: 3800 })
           .then(() => { if (hecho) return; fase = 'cuenta'; V.muestraHud(); V.sonido(); for (const p of P) p.tE = 0; return X.ui.cuenta(); })
           .then(() => { if (hecho) return; X.ent.limpia(); fase = 'juego'; arranca(); });
         const cj = X.dom.querySelector('.mn-caja');

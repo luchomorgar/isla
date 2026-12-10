@@ -110,6 +110,12 @@
   const CSS = `
 .tf-hud { position: absolute; left: 50%; top: max(10px, env(safe-area-inset-top, 0px)); transform: translateX(-50%); width: max-content; display: flex; align-items: center; gap: 9px; animation: tf-baja .45s cubic-bezier(.2, 1.2, .4, 1) both; }
 .tf-lado { display: flex; gap: 9px; }
+.tf-eqs .tf-lado { align-items: center; padding: 5px; border-radius: 24px; background: rgba(47, 125, 225, .16); box-shadow: inset 0 0 0 2.5px #2f7de1; }
+.tf-eqs .tf-lado.tf-eq1 { background: rgba(229, 72, 77, .16); box-shadow: inset 0 0 0 2.5px #e5484d; }
+.tf-tot { display: flex; align-items: center; gap: 4px; padding: 6px 12px 7px 9px; border-radius: 99px; background: #2f7de1; color: #fff; font: 600 28px/1 Fredoka, Nunito, sans-serif; font-variant-numeric: tabular-nums; box-shadow: 0 3px 0 rgba(20, 50, 110, .35); transition: transform .25s cubic-bezier(.2, 1.7, .4, 1); }
+.tf-eq1 .tf-tot { background: #e5484d; box-shadow: 0 3px 0 rgba(120, 20, 25, .35); }
+.tf-tot svg { display: block; width: 24px; height: 24px; }
+.tf-gana .tf-tot { transform: scale(1.1); }
 .tf-j { position: relative; display: grid; grid-template-columns: auto auto auto; align-items: center; column-gap: 7px; row-gap: 2px; background: var(--pan); border-radius: 18px; padding: 5px 13px 10px 9px; box-shadow: 0 3px 0 var(--borde), 0 8px 18px rgba(110, 60, 30, .18); transition: background .25s, box-shadow .25s; }
 .tf-j > b { font-size: 16px; white-space: nowrap; max-width: 92px; overflow: hidden; text-overflow: ellipsis; }
 .tf-pto { display: block; width: 17px; height: 17px; border-radius: 50%; background: var(--c); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .16), inset 0 2px 0 rgba(255, 255, 255, .45); }
@@ -133,7 +139,8 @@
 .tf-brillo { position: absolute; inset: 0; box-shadow: inset 0 0 120px 30px rgba(255, 140, 50, .42); opacity: 0; transition: opacity 1.2s; }
 .tf-brillo.tf-on { opacity: 1; animation: tf-brilla 1s ease-in-out infinite alternate; }
 .tf-cartel { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 6px; white-space: nowrap; animation: tf-cartel 2.3s cubic-bezier(.2, 1.4, .4, 1) both; }
-.tf-cartel b { font: 600 clamp(48px, 13vh, 116px)/1 Fredoka, Nunito, sans-serif; color: #ffd23f; -webkit-text-stroke: 10px #43342c; paint-order: stroke fill; text-shadow: 0 9px 0 rgba(67, 52, 44, .3); }
+.tf-cartel b { font: 600 min(clamp(48px, 13vh, 116px), 13vw)/1 Fredoka, Nunito, sans-serif; color: #ffd23f; -webkit-text-stroke: 10px #43342c; paint-order: stroke fill; text-shadow: 0 9px 0 rgba(67, 52, 44, .3); }
+@media (max-aspect-ratio: 3/4) { .tf-cartel { white-space: normal; width: 94vw; text-align: center; text-wrap: balance; } }
 .tf-cartel span { font: 600 clamp(20px, 4.4vh, 34px)/1 Fredoka, Nunito, sans-serif; color: #fff; background: #43342c; border-radius: 99px; padding: 7px 20px 9px; }
 .tf-cartel.tf-blanco b { color: #fff; }
 .tf-cartel.tf-esc b { color: #ffbf1a; }
@@ -160,7 +167,7 @@
 `;
   let hoja = null, usos = 0;   // la hoja de estilos es una sola aunque se abra el juego varias veces
 
-  MINI.registra({ id: 'trufis', n: 'Carrera de Trufis', d: 'Maneja tu trufi por el barrio: recoge pasajeros y déjalos en la parada de su color. Gana quien cobre más pasajes.', crea });
+  MINI.registra({ id: 'trufis', n: 'Carrera de Trufis', d: 'Maneja tu trufi por el barrio: recoge pasajeros y déjalos en la parada de su color. Gana quien cobre más pasajes.', formatos: ['libre', '2v2'], crea });
 
   function crea(X) {
     const jug = X.jug, n = jug.length, pr = X.prueba, nk = clamp(n, 2, 4);
@@ -173,6 +180,7 @@
     // [x, z, mira hacia abajo de la pantalla (+1) o hacia arriba (-1)]; van por su derecha
     const SAL = [[XS[1], -5.5, -1], [XS[2], 5.5, 1], [XS[2], -5.5, -1], [XS[1], 5.5, 1]];
     const turno = [0, 1, 2, 3]; for (let i = 3; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)), a = turno[i]; turno[i] = turno[k]; turno[k] = a; }
+    if (X.formato === '2v2' && n === 4 && X.equipo) { const pr0 = Math.random() < .5 ? [[0, 1], [2, 3]] : [[2, 3], [0, 1]], k = [0, 0]; if (Math.random() < .5) pr0.forEach(q => q.reverse()); jug.forEach((j, i) => { const e = X.equipo[i]; turno[i] = pr0[e][k[e]++]; }); }
     const P = jug.map((j, i) => {
       const s = SAL[turno[i]], ez = s[2];
       return {
@@ -184,6 +192,9 @@
       };
     });
     const PER = P.filter(p => p.per);
+    /* ---------- 2 contra 2: los pasajes de los dos se suman; los compañeros no se tumban con el acelerón y no se pelean la misma parada ---------- */
+    const EQ = X.formato === '2v2' && n === 4 && X.equipo ? X.equipo.slice() : null, mate = (a, b) => EQ !== null && a !== b && EQ[a] === EQ[b];
+    const monEq = e => { let s = 0; for (const p of P) if (EQ[p.i] === e) s += p.mon; return s; };
     const PQ = PAR.map(() => []);                               // quién espera en cada parada (en orden de llegada)
     let fase = pr || X.demo ? 'juego' : 'intro', t = 0, tv = 0, acum = 0, tRem = 0, hecho = false, orden = null, ganador = null, finOk, V = null, podioYa = false, pausa = false;
     let pico = false, cole = false, tNace = .6, tPerro = ra(4.5, 6.5), nid = 0;
@@ -399,6 +410,7 @@
           A.tChoq = B.tChoq = t; A.e.choq++; B.e.choq++;
           // con acelerón, al otro lo dejas dando vueltas
           let gira = null; if (fuerte > 4.5 && A.turbo > 0 && !(B.turbo > 0)) gira = B; else if (fuerte > 4.5 && B.turbo > 0 && !(A.turbo > 0)) gira = A;
+          if (gira && mate(A.i, B.i)) gira = null;   // al compañero no se le hace girar
           if (gira && gira.giro <= 0) { gira.giro = .6; gira.gv = (Math.random() < .5 ? -1 : 1) * 11; gira.v *= .3; gira.e.giros++; }
           if (V) V.choque(A, B, fuerte, gx, gz, gira);
         }
@@ -459,7 +471,8 @@
           if (o === p) continue; let ob = 0; for (const q of o.as) if (q && q.dest === s) ob++;
           const sitio = CAP - o.nAs + ob; if (sitio <= 0) continue;
           const ro = o.par === s && Math.abs(o.v) < VPARA ? 0 : ruta(o.x, o.z, o.ex, o.ez, Math.abs(o.v), PAR[s]).d;
-          if (ro + 1.5 < DS[s] && ro < 9) hay -= sitio * L.mira;     // solo lo que se ve: quién está más cerca, con sitio en el techo
+          if (ro + 1.5 < DS[s] && ro < 9) hay -= sitio * (mate(p.i, o.i) ? 1 : L.mira);     // solo lo que se ve: quién está más cerca, con sitio en el techo
+          else if (mate(p.i, o.i) && o.ia.obj === s && ro < DS[s] + 1) hay -= sitio;         // el compañero ya va para allá: que se los lleve él
         }
         const sube = clamp(hay, 0, libre);
         if (PQ[s].length > mg) { mg = PQ[s].length; masGente = s; }
@@ -528,7 +541,7 @@
       if (t < ia.tF) { dx = ia.fx; dz = ia.fz; }
       c.x = dx; c.z = dz; c.lat = carril(p, L);
       if (L.turbo > 0 && p.cd <= 0 && p.v > 5 && l > 10 && (!r.fin || r.d > 14) && Math.random() < L.turbo * PASO * 3) {
-        let libre = true; for (const o of P) if (o !== p) { const al = (o.x - p.x) * p.ex + (o.z - p.z) * p.ez; if (al > 0 && al < 9 && Math.abs((o.x - p.x) * -p.ez + (o.z - p.z) * p.ex) < 2.2) libre = false; }
+        let libre = true; for (const o of P) if (o !== p && !mate(p.i, o.i)) { const al = (o.x - p.x) * p.ex + (o.z - p.z) * p.ez; if (al > 0 && al < 9 && Math.abs((o.x - p.x) * -p.ez + (o.z - p.z) * p.ex) < 2.2) libre = false; }
         if (libre) c.turbo = true;
       }
     }
@@ -555,6 +568,11 @@
     function termina() {
       t = DUR; fase = 'remate'; tRem = 0;
       const l = P.slice().sort((a, b) => b.mon - a.mon || a.tMon - b.tMon || b.ent - a.ent || a.des - b.des);
+      if (EQ) {   // gana el equipo con más pasajes; si empatan, el que llegó antes a esa cantidad; dentro del equipo, el que cobró más
+        const s0 = monEq(0), s1 = monEq(1), t0 = Math.max(...P.filter(p => EQ[p.i] === 0).map(p => p.tMon)), t1 = Math.max(...P.filter(p => EQ[p.i] === 1).map(p => p.tMon));
+        const g = s0 !== s1 ? (s0 > s1 ? 0 : 1) : t0 !== t1 ? (t0 < t1 ? 0 : 1) : (Math.random() < .5 ? 0 : 1);
+        l.sort((a, b) => (EQ[a.i] === g ? 0 : 1) - (EQ[b.i] === g ? 0 : 1) || b.mon - a.mon || a.tMon - b.tMon || a.des - b.des);
+      }
       orden = l.map(p => p.i); ganador = l[0];
       if (pr) { hecho = true; finOk(orden); return; }
       if (V) V.tiempo();
@@ -571,7 +589,7 @@
         if (tRem > 3.6 && !podioYa) {
           podioYa = true;
           if (X.demo) { hecho = true; finOk(orden); }
-          else X.ui.flash().then(() => { if (hecho) return; fase = 'podio'; V.podio(orden); return X.ui.resultado(orden, { nota: i => P[i].mon + (P[i].mon === 1 ? ' pasaje' : ' pasajes') }); }).then(() => { if (!hecho) { hecho = true; finOk(orden); } });
+          else X.ui.flash().then(() => { if (hecho) return; fase = 'podio'; V.podio(orden); return X.ui.resultado(orden, { nota: (i, k) => (EQ && k % 2 === 0 ? 'equipo ' + monEq(EQ[i]) + ' · ' : '') + P[i].mon + (P[i].mon === 1 ? ' pasaje' : ' pasajes') }); }).then(() => { if (!hecho) { hecho = true; finOk(orden); } });
         }
       }
       if (V) V.cuadro(dt);
@@ -910,13 +928,14 @@
       const nubes = []; for (let q = 0; q < 5; q++) { const nb = MINI.nube(X.K, rr(3.2, 5)); nb.position.set(-110 + q * 52 + rr(-10, 10), rr(34, 46), -95 - rr(0, 30)); esc.add(nb); nubes.push(nb); }
 
       /* ---------- los trufis ---------- */
-      function trufiGeo(cb) {
+      function trufiGeo(cb, cl = '#ffc93d') {
         const g = new T.Group();
         g.add(at(caja(1.68, 1.42, 3.5, '#fdfbf5', .2), 0, 1.2, 0), at(caja(1.71, .44, 3.53, cb, .2), 0, .84, 0), at(caja(1.71, .07, 3.53, cb), 0, 1.2, 0));
         g.add(at(caja(1.72, .46, 2.3, '#3c4a5c', .3), 0, 1.5, -.3), at(caja(1.36, .5, .1, '#3c4a5c', .3), 0, 1.5, 1.73), at(caja(1.26, .4, .1, '#3c4a5c', .3), 0, 1.5, -1.73));
         g.add(at(caja(1.0, .08, .02, '#ffffff'), 0, 1.68, 1.79));
         for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(rt(at(cil(.37, .37, .3, '#2a2a30', 12), sx * .79, .37, sz * 1.08), 0, 0, PI / 2), rt(at(cil(.18, .18, .32, '#cfd4dc', 10), sx * .8, .37, sz * 1.08), 0, 0, PI / 2));
-        g.add(at(caja(.84, .27, .5, '#ffc93d', .35), 0, 2.04, .98));
+        g.add(at(caja(.84, .27, .5, cl, .35), 0, 2.04, .98));
+        if (cl !== '#ffc93d') g.add(at(caja(.62, .06, .52, '#ffffff', .3), 0, 2.2, .98));
         g.add(at(caja(1.5, .18, .14, '#cfd4dc', .4), 0, .55, 1.77), at(caja(1.5, .18, .14, '#cfd4dc', .4), 0, .55, -1.77));
         for (const sx of [-1, 1]) g.add(at(caja(.32, .2, .06, '#fff3b0', .4), sx * .56, .86, 1.77), at(caja(.26, .16, .06, '#ff5a4a', .4), sx * .6, .86, -1.77), at(caja(.07, .17, .14, '#3c4a5c'), sx * .9, 1.32, 1.42));
         for (const sx of [-1, 1]) g.add(at(caja(.06, .08, 1.5, '#cfd4dc'), sx * .62, 1.98, -.8));
@@ -937,7 +956,7 @@
       for (let i = 0; i < n * CAP; i++) { bultos.setMatrixAt(i, mz); bultos.setColorAt(i, col.set('#ffffff')); }
       const SLOT = [[-.32, -.48], [.32, -.48], [-.32, -1.12], [.32, -1.12]];
       const PV = P.map(p => {
-        const g = new T.Group(), cu = new T.Group(), geo = trufiGeo(p.j.col), cuerpo = new T.Mesh(geo, mLiso), fig = X.figura(p.j), FS = .6;
+        const g = new T.Group(), cu = new T.Group(), geo = trufiGeo(p.j.col, EQ ? (MINI.EQUIPOS ? MINI.EQUIPOS[EQ[p.i]].col : ['#2f7de1', '#e5484d'][EQ[p.i]]) : undefined), cuerpo = new T.Mesh(geo, mLiso), fig = X.figura(p.j), FS = .6;
         cuerpo.castShadow = true; cuerpo.receiveShadow = true; propios.push(geo);
         fig.scale.setScalar(FS); const alto = (fig.H || 1.8) * FS; fig.position.set(0, RY - alto * .5, .3); fig.traverse(o => { if (o.isMesh) o.castShadow = true; });
         cu.add(cuerpo, fig); g.add(cu); g.position.set(p.x, 0, p.z); g.rotation.y = p.h; esc.add(g);
@@ -1024,15 +1043,16 @@
       function onda(x, z, r, c, d = .5) { const o = ondas[io]; io = (io + 1) % ondas.length; o.m.position.set(x, .05, z); o.m.material.color.set(c); o.v = o.d = d; o.r = r; o.m.visible = true; }
 
       /* ---------- marcador, reloj y letreros (no hay en la demostración del menú) ---------- */
-      let hud = null, reloj = null, relojN = null, brillo = null, cartelE = null; const fichas = [];
+      let hud = null, reloj = null, relojN = null, brillo = null, cartelE = null; const fichas = [], totE = [];
       if (conDom) {
         if (!usos++) { hoja = MINI.el('style', null, CSS, document.head); }
         X.dom.classList.add('tf-raiz');
         brillo = MINI.el('div', 'tf-brillo', null, X.dom);
         hud = MINI.el('div', 'tf-hud', null, X.dom); hud.hidden = true;
         const lados = [MINI.el('div', 'tf-lado', null, hud)]; reloj = MINI.el('div', 'tf-reloj', null, hud); reloj.innerHTML = SVG.reloj; relojN = MINI.el('b', null, String(DUR), reloj); lados.push(MINI.el('div', 'tf-lado', null, hud));
+        if (EQ) { hud.classList.add('tf-eqs'); lados.forEach((l, e) => { l.classList.add('tf-eq' + e); const tt = MINI.el('span', 'tf-tot', null, l); tt.innerHTML = SVG.moneda; totE[e] = MINI.el('b', null, '0', tt); if (e) l.prepend(tt); }); }
         jug.forEach((j, i) => {
-          const c = MINI.el('div', 'tf-j', null, lados[i < Math.ceil(n / 2) ? 0 : 1]); c.style.setProperty('--c', j.col);
+          const c = MINI.el('div', 'tf-j', null, lados[EQ ? EQ[i] : i < Math.ceil(n / 2) ? 0 : 1]); c.style.setProperty('--c', j.col); if (EQ && EQ[i] === 0) lados[0].insertBefore(c, totE[0].parentNode);
           const cor = MINI.el('i', 'tf-cor', null, c); cor.innerHTML = SVG.corona; MINI.el('i', 'tf-pto', null, c); MINI.el('b', null, j.n, c);
           const m = MINI.el('span', 'tf-mon', null, c); m.innerHTML = SVG.moneda; const num = MINI.el('b', 'tf-num', '0', m);
           const asi = MINI.el('span', 'tf-asi', null, c), as = []; for (let k = 0; k < CAP; k++) as.push(MINI.el('i', null, null, asi));
@@ -1044,6 +1064,7 @@
       function marcador() {
         let l = null, m = 0, emp = false; for (const p of P) { if (p.mon > m) { m = p.mon; l = p; emp = false; } else if (p.mon === m) emp = true; }
         lider = emp ? null : l;
+        if (EQ) { const a = monEq(0), b = monEq(1); [a, b].forEach((v, e) => { if (totE[e] && totE[e].textContent !== String(v)) totE[e].textContent = v; }); lider = null; hud.querySelectorAll('.tf-lado').forEach((x, e) => x.classList.toggle('tf-gana', (e ? b > a : a > b))); }
         P.forEach((p, i) => {
           const f = fichas[i]; if (!f) return; f.c.classList.toggle('tf-lider', p === lider);
           if (f.v !== p.mon) { f.v = p.mon; f.num.textContent = p.mon; f.c.classList.remove('tf-mas'); void f.num.offsetWidth; f.c.classList.add('tf-mas'); }
@@ -1068,6 +1089,7 @@
         cam.fov = par ? 34 : cam.aspect < 1.3 ? 38 : 30; cam.updateProjectionMatrix();
         const pts = [[XA - .5, 0, ZB + .9], [XB + .5, 0, ZB + .9], [XA - .5, 0, ZA - .4], [XB + .5, 0, ZA - .4], [XA - .3, 1.25, ZA - MA - .1], [XB + .3, 1.25, ZA - MA - .1], [XA - .3, 1.25, ZB], [XB + .3, 1.25, ZB]];
         const mg = conDom ? MINI.margenes(X.dom, { hud: '.tf-hud', tactil: X.ent.humanos }) : { arr: 8, aba: 8, izq: 6, der: 6 };
+        if (par && conDom) mg.aba = MINI.margenes(X.dom, { hud: '.tf-hud' }).aba + 26;   // parado: el barrio baja hasta abajo (el botón solo tapa la esquina de una calle)
         Object.assign(JG, MINI.encuadre(cam, pts, { az: par ? PI / 2 : 0, el: par ? 1.2 : EL, W, H: Hh, margen: mg })); azCam = JG.az;
       }
       function pose() {
@@ -1391,7 +1413,7 @@
       V = vista();
       if (!X.demo) {
         const dedo = jug.some(j => j.humano) && window.matchMedia && matchMedia('(pointer: coarse)').matches;
-        X.ui.intro({ titulo: 'Carrera de Trufis', regla: 'Recoge pasajeros y déjalos en la parada de su color. Cada pasaje es una moneda: gana quien junte más.', accion: 'acelerón',
+        X.ui.intro({ titulo: 'Carrera de Trufis', regla: EQ ? 'Dos contra dos: recoge pasajeros y déjalos en la parada de su color. Los pasajes de tu equipo se suman y gana el equipo que junte más.' : 'Recoge pasajeros y déjalos en la parada de su color. Cada pasaje es una moneda: gana quien junte más.', accion: 'acelerón',
           pista: (dedo ? 'Arrastra el dedo hacia donde quieres ir; suéltalo para frenar.' : 'Mantén la dirección hacia donde quieres ir; suelta para frenar.') + ' Frena dentro de la parada para que suban y bajen.', espera: 4200 })
           .then(() => { if (hecho) return; fase = 'cuenta'; V.muestraHud(); return X.ui.cuenta(); })
           .then(() => { if (hecho) return; X.ent.limpia(); fase = 'juego'; });
