@@ -1,7 +1,6 @@
 'use strict';
 /* La isla completa: junta el terreno, el tablero (caminos, casillas, puentes, puertas) y la decoración de cada zona.
-   MUNDO.build(K, { solo }) devuelve { g, nodos, E, tab, ter, anim, alto, inicio, cima, entradaVolcan, puertas, viajera }.
-   viajera: las tres estrellas viajeras (Playa, Valle, Altura): viajera.pon(z, id), viajera.vuela(z, id) → segundos, viajera.ver(z, v).
+   MUNDO.build(K, { solo }) devuelve { g, nodos, E, tab, ter, anim, alto, inicio, cima, entradaVolcan, ... }.
    Cada zona se decora en su propio archivo con MUNDO.zona('nombre', ctx => { ... }); abajo está lo que trae ctx. */
 const MUNDO = (() => {
   const T = THREE, PI = Math.PI, { mix } = KIT, { TIPOS, ZONAS, SUBS, icono } = TABLERO;
@@ -134,7 +133,7 @@ void main(){
     /* caminos: una cinta con textura sobre el terreno, con su bordillo */
     const ANCHO = 2.7, porSup = {};
     const acum = sup => porSup[sup] || (porSup[sup] = { pos: [], uv: [], idx: [], bp: [], bi: [] });
-    for (const e of Object.values(tab.E)) {
+    for (const e of [...Object.values(tab.E), ...(tab.calles || [])]) {
       const A = acum(e.sup), base = A.pos.length / 3, bb = A.bp.length / 3, n = e.pts.length; let d = 0;
       for (let i = 0; i < n; i++) {
         const p = e.pts[i], a = e.pts[Math.max(0, i - 1)], b = e.pts[Math.min(n - 1, i + 1)]; let tx = b.x - a.x, tz = b.z - a.z; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
@@ -184,7 +183,7 @@ void main(){
     }
 
     /* casillas */
-    const AROS = { duelo: '#ff6b6b', vuelo: '#eaf6ff', atajo: '#ff9a3d' };   // las casillas nuevas llevan su aro de color, para verlas de lejos
+    const AROS = { duelo: '#ff6b6b', vuelo: '#eaf6ff', llegada: '#eaf6ff', cruce: '#ffffff', teleferico: '#b8fff4', bajada: '#ff8f7a', borde: '#ffc93d' };   // las casillas nuevas llevan su aro de color, para verlas de lejos
     const sGeoC = estrellaGeo(.24, .05), padGeo = new T.CylinderGeometry(1.2, 1.27, .24, 40), topGeo = new T.CylinderGeometry(1.06, 1.06, .1, 40), icoGeo = new T.CircleGeometry(1.0, 40).rotateX(-PI / 2), aroGeo = new T.TorusGeometry(1.14, .07, 6, 40).rotateX(PI / 2), icoMats = {};
     const icoMat = n => { const key = n.tipo + (n.pide || '') + (n.sub || ''); if (!icoMats[key]) { const tx = new T.CanvasTexture(icono(n.tipo, n.pide, n.sub)); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 8; icoMats[key] = new T.MeshPhysicalMaterial({ map: tx, roughness: .38, clearcoat: .7, clearcoatRoughness: .25, envMapIntensity: .5 }); } return icoMats[key]; };
     N.forEach(n => {
@@ -217,58 +216,37 @@ void main(){
     for (const e of Object.values(tab.E)) e.pts.forEach((p, i) => { if (e.aire[i] && i % 3 === 0) ocupa(p.x, p.z, 2.2); });
     const libre = (x, z, r = 1) => !enCamino(x, z, r) && !choca(x, z, r);
 
-    /* la estrella viajera: una por zona (Playa, Valle y Altura). Flota sobre su casilla con un haz de luz que se ve desde toda la isla;
-       la casilla se pinta de dorado mientras está ahí. Cuando alguien la compra, vuela a otro lugar de su zona. */
-    const viajera = (() => {
-      const lienzo = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; };
-      const txHaz = lienzo(8, 128, (x, w, h) => { const gr = x.createLinearGradient(0, h, 0, 0); gr.addColorStop(0, 'rgba(255,236,170,1)'); gr.addColorStop(.18, 'rgba(255,214,110,.75)'); gr.addColorStop(.6, 'rgba(255,200,90,.28)'); gr.addColorStop(1, 'rgba(255,200,90,0)'); x.fillStyle = gr; x.fillRect(0, 0, w, h); });
-      const txBrillo = lienzo(128, 128, (x, w) => { const gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,246,200,1)'); gr.addColorStop(.25, 'rgba(255,214,100,.7)'); gr.addColorStop(1, 'rgba(255,190,60,0)'); x.fillStyle = gr; x.fillRect(0, 0, w, w); });
-      const aditivo = map => ({ map, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: true });
-      const gHaz = new T.CylinderGeometry(1.1, .5, 1, 20, 1, true); gHaz.translate(0, .5, 0);   // el rayo sale de la estrella hacia arriba (así la estrella no se pierde en su luz)
-      const mHaz = new T.MeshBasicMaterial(Object.assign(aditivo(txHaz), { side: T.DoubleSide, opacity: .55, fog: false })), mBri = new T.SpriteMaterial(Object.assign(aditivo(txBrillo), { opacity: .8 }));
-      const mSue = new T.MeshBasicMaterial(Object.assign(aditivo(txBrillo), { opacity: .9 })), gSue = new T.CircleGeometry(2.6, 32).rotateX(-PI / 2);
-      const txIco = new T.CanvasTexture(icono('estrella')); txIco.colorSpace = T.SRGBColorSpace; txIco.anisotropy = 8;
-      const mDisco = new T.MeshPhysicalMaterial({ map: txIco, roughness: .3, clearcoat: .8, clearcoatRoughness: .2, emissive: new T.Color('#ffab0f'), emissiveIntensity: .35 }), gDisco = new T.CircleGeometry(1.0, 40).rotateX(-PI / 2);
-      const gEst = estrellaGeo(1.15, .36), gChica = estrellaGeo(.2, .06), ZN = tab.spots.length, est = [];
-      for (let z = 0; z < ZN; z++) {
-        const raiz = new T.Group(); raiz.userData.siempre = true; raiz.visible = false; vivo.add(raiz);
-        const s = M(gEst, C.oro, { gloss: 1, glow: .55 }); s.castShadow = true;
-        const bri = new T.Sprite(mBri); bri.scale.set(4.6, 4.6, 1);
-        const haz = new T.Mesh(gHaz, mHaz); haz.renderOrder = 3; haz.frustumCulled = false;
-        const sue = new T.Mesh(gSue, mSue); sue.renderOrder = 2;
-        const dis = new T.Mesh(gDisco, mDisco); dis.receiveShadow = true;
-        const chicas = Array.from({ length: 4 }, () => { const c = M(gChica, C.oro, { gloss: 1, glow: .6, noShadow: 1 }); raiz.add(c); return c; });
-        raiz.add(s, bri, haz, sue, dis);
-        est.push({ z, raiz, s, bri, haz, sue, dis, chicas, nodo: -1, x: 0, y: 0, z0: 0, vuelo: null, tAt: 0, hazK: 1 });
+    /* señales de la carrera: flechitas en el camino (blancas en el camino, rojas en los atajos) y un poste con dos flechas en cada cruce */
+    const viajera = null;
+    {
+      const sh = new T.Shape(); sh.moveTo(-.55, -.32); sh.lineTo(0, .2); sh.lineTo(.55, -.32); sh.lineTo(.55, -.02); sh.lineTo(0, .5); sh.lineTo(-.55, -.02); sh.closePath();
+      const geo = new T.ShapeGeometry(sh).rotateX(-PI / 2), lista = [[], []];
+      for (const e of Object.values(tab.E)) {
+        const n = e.pts.length; if (n < 9) continue; const i = n >> 1, a = e.pts[i - 2], b = e.pts[i + 2], p = e.pts[i];
+        lista[N[e.b].atajo || N[e.a].atajo ? 1 : 0].push([p.x, p.y + (e.aire[i] ? .22 : .135), p.z, Math.atan2(b.x - a.x, b.z - a.z)]);
       }
-      const sitio = (e, n) => { e.nodo = n.id; e.x = n.x; e.y = n.y; e.z0 = n.z; e.k = n.r / 1.25; };
-      // pon: la deja quieta en la casilla id (o la esconde con id < 0)
-      const pon = (z, id) => { const e = est[z]; if (!e) return; if (id == null || id < 0) { e.raiz.visible = false; e.nodo = -1; return; } sitio(e, N[id]); e.vuelo = null; e.raiz.visible = true; e.hazK = 1; };
-      // vuela: sale de donde está, hace un arco alto y se posa en la casilla id. Devuelve cuánto dura.
-      const vuela = (z, id, dur = 2.6) => { const e = est[z]; if (!e) return 0; if (e.nodo < 0) { pon(z, id); return 0; } const a = { x: e.x, y: e.y, z: e.z0 }; sitio(e, N[id]); e.vuelo = { a, t: 0, dur }; e.raiz.visible = true; return dur; };
-      const ver = (z, v) => { const e = est[z]; if (e) e.raiz.visible = !!v && e.nodo >= 0; };
-      const pos = z => { const e = est[z]; return e && e.nodo >= 0 ? { x: e.raiz.position.x + e.s.position.x, y: e.raiz.position.y + e.s.position.y, z: e.raiz.position.z + e.s.position.z } : null; };
-      anim.push((t, dt) => {
-        for (const e of est) {
-          if (!e.raiz.visible) continue;
-          let x = e.x, y = e.y, zz = e.z0, enVuelo = 0;
-          if (e.vuelo) {
-            const v = e.vuelo; v.t += Math.min(.1, dt || .016); const k = Math.min(1, v.t / v.dur), u = k * k * (3 - 2 * k), d = Math.hypot(e.x - v.a.x, e.z0 - v.a.z);
-            x = v.a.x + (e.x - v.a.x) * u; zz = v.a.z + (e.z0 - v.a.z) * u; y = v.a.y + (e.y - v.a.y) * u + Math.sin(k * PI) * (12 + d * .22); enVuelo = 1 - Math.abs(k * 2 - 1);
-            if (k >= 1) { e.vuelo = null; e.hazK = 0; }
-          }
-          e.hazK = Math.min(1, e.hazK + (dt || .016) * .8);
-          e.raiz.position.set(x, y, zz);
-          const fl = 4.3 + Math.sin(t * 1.7 + e.z) * .22, aire = e.vuelo ? 1 : 0;
-          e.s.position.set(0, fl, 0); e.s.rotation.y = t * 1.6 + e.z; e.s.scale.setScalar(1 + enVuelo * 1.1);   // en el aire crece para que se vea desde la cámara lejana
-          e.bri.position.set(0, fl, 0); const pl = (1 + Math.sin(t * 3.1 + e.z) * .08) * (1 + enVuelo * 1.4); e.bri.scale.set(4.6 * pl, 4.6 * pl, 1);
-          e.haz.visible = !aire; e.haz.scale.set(1, 66 * e.hazK * e.hazK, 1); e.haz.position.y = fl + 1.25; mHaz.opacity = .4 + Math.sin(t * 2) * .06;
-          e.sue.visible = e.dis.visible = !aire; e.sue.position.y = .37; e.dis.position.y = .36; e.dis.scale.set(e.k, 1, e.k); e.sue.scale.setScalar(.85 + .15 * Math.sin(t * 2.4 + e.z));
-          e.chicas.forEach((c, i) => { const a = t * 1.3 + i * PI / 2 + e.z; c.position.set(Math.cos(a) * 1.9, fl + Math.sin(t * 2 + i) * .5, Math.sin(a) * 1.9); c.rotation.y = -a; c.visible = !aire; });
-        }
+      const o = new T.Object3D();
+      lista.forEach((L, k) => {
+        if (!L.length) return; const im = new T.InstancedMesh(geo, new T.MeshBasicMaterial({ color: k ? '#ff6b5b' : '#ffffff', transparent: true, opacity: k ? .9 : .75, depthWrite: false }), L.length);
+        L.forEach((q, j) => { o.position.set(q[0], q[1], q[2]); o.rotation.set(0, q[3] + PI, 0); o.updateMatrix(); im.setMatrixAt(j, o.matrix); });
+        im.renderOrder = 1; im.frustumCulled = false; fijo.add(im);
       });
-      return { pon, vuela, ver, pos, get nodos() { return est.map(e => e.nodo); } };
-    })();
+      // el poste del cruce: va al lado de la casilla, del lado contrario a donde se abren los dos caminos
+      (tab.cruces || []).forEach(c => {
+        const n = N[c.n], a = N[n.next[0]], b = N[n.next[1]]; if (!a || !b) return;
+        const ang = q => Math.atan2(q.x - n.x, q.z - n.z), aa = ang(a), ab = ang(b), mx = Math.sin(aa) + Math.sin(ab), mz = Math.cos(aa) + Math.cos(ab), L = Math.hypot(mx, mz) || 1;
+        const px = n.x - mx / L * 2.7, pz = n.z - mz / L * 2.7, y0 = Math.min(alto(px, pz), n.y), g = new T.Group();
+        g.add(at(K.cyl(.13, .16, 4.2, '#7a4e2a'), 0, 2.1, 0), at(K.ball(.22, '#ffd43b'), 0, 4.3, 0));
+        [[aa, 'CAMINO', '#2fbf6b', 3.55], [ab, 'ATAJO PELIGROSO', '#e8364a', 2.75]].forEach(([an, txt, col, y]) => {
+          const f = new T.Group(), w = txt.length > 8 ? 3.3 : 2.3;
+          f.add(at(K.box(w, .66, .12, col, { r: .2 }), w / 2 + .1, 0, 0), at(P.rotulo(txt, w - .25, .48, col, '#ffffff'), w / 2 + .05, 0, .07));
+          const re = P.rotulo(txt, w - .25, .48, col, '#ffffff'); re.rotation.y = PI; f.add(at(re, w / 2 + .15, 0, -.07));
+          const pt = K.box(.48, .48, .12, col, { r: .1 }); pt.rotation.z = PI / 4; f.add(at(pt, w + .1, 0, 0));
+          f.rotation.y = an - PI / 2; f.position.y = y; g.add(f);
+        });
+        fijo.add(at(g, px, y0 - .05, pz)); ocupa(px, pz, 1.2);
+      });
+    }
 
     /* aguas dulces: laguna, poza, río y la cascada de la altura */
     {

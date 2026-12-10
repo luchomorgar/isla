@@ -8,7 +8,10 @@
    soltar a tiempo. Las ovejas que pasean por la cueva tapan a quien se esconde en su sombra, y se pueden ir empujando… hasta que la oveja
    se harta y se hace a un lado. En el último tramo el cíclope tiene el sueño más ligero. Gana quien llegue primero a la luz; los demás,
    por lo que avanzaron.
-   Cámara: detrás de los jugadores, mirando hacia el cíclope; sigue a la persona (a la de más atrás, si son varias) y siempre deja ver su ojo. */
+   Polifemo: gigante griego de juguete, piel tostada, un solo ojo grande con una ceja tupida, nariz de papa, pelo y barba oscuros,
+   túnica de piel de oveja con cinturón y un garrote al lado.
+   Cámara: detrás de los jugadores, mirando hacia el cíclope; sigue a la persona (a la de más atrás, si son varias) y siempre deja ver su ojo.
+   En celular parado se acerca a la persona y ajusta el ángulo de visión para que entre justo desde sus pies hasta la cabeza del cíclope. */
 (() => {
   const T = THREE, PI = Math.PI, TAU = PI * 2, { clamp } = MINI;
   const L = 56, CARRIL = 2.7, ULT = .72;                                   // largo del camino, separación de los carriles y dónde empieza el último tramo
@@ -154,9 +157,9 @@
     sal: '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#ffe27a" opacity=".45"/><path d="M6 36V20a14 14 0 0 1 28 0v16z" fill="#bfe6ff" stroke="#8a6a44" stroke-width="2.6"/><path d="M8 31c5-3 9 1 13-1s8-3 11 0v5H8z" fill="#36c4c0"/><circle cx="24" cy="15" r="4.2" fill="#ffd23f"/></svg>',
     pie: '<svg viewBox="0 0 48 48"><g fill="#fff"><ellipse cx="17" cy="29" rx="6.4" ry="9.6" transform="rotate(-12 17 29)"/><circle cx="12.6" cy="16" r="2.4"/><circle cx="17" cy="14.4" r="2.2"/><circle cx="21" cy="15.6" r="2"/><ellipse cx="32" cy="21" rx="6" ry="9" transform="rotate(10 32 21)"/><circle cx="28.4" cy="8.6" r="2.2"/><circle cx="32.6" cy="7.4" r="2"/><circle cx="36.4" cy="8.8" r="1.8"/></g></svg>',
     mon: k => `<svg viewBox="0 0 64 64"><defs><clipPath id="cc-cl${k}"><ellipse cx="32" cy="34" rx="19" ry="14.5"/></clipPath></defs>` +
-      '<path d="M13 15Q32 7 51 15" stroke="#4aa392" stroke-width="5" stroke-linecap="round" fill="none"/><ellipse cx="32" cy="34" rx="19" ry="14.5" fill="#fffdf6"/><circle class="cc-iris" cx="32" cy="34" r="9.5" fill="#ffb300" stroke="#c77800" stroke-width="1.5"/><ellipse cx="32" cy="34" rx="3.6" ry="5.2" fill="#150f1c"/><circle cx="35.6" cy="30" r="2" fill="#fff"/>' +
-      `<g clip-path="url(#cc-cl${k})"><g class="cc-lid"><rect x="10" y="18" width="44" height="33" fill="#69c3b0"/><path d="M13 44Q32 52 51 44" stroke="#24302c" stroke-width="2.6" stroke-linecap="round" fill="none"/></g></g>` +
-      '<ellipse cx="32" cy="34" rx="19" ry="14.5" fill="none" stroke="#24302c" stroke-width="2.6"/><g class="cc-zz" font-family="Fredoka, Nunito, sans-serif" font-weight="700" fill="#bfe6ff" stroke="#3a2418" stroke-width="3" paint-order="stroke"><text x="47" y="17" font-size="15">z</text><text x="55" y="8" font-size="11">z</text></g><g class="cc-ex"><circle cx="53" cy="10" r="9" fill="#ffd23f" stroke="#3a2418" stroke-width="2.4"/><path d="M53 5v6" stroke="#3a2418" stroke-width="3" stroke-linecap="round"/><circle cx="53" cy="14.6" r="1.6" fill="#3a2418"/></g></svg>',
+      '<path d="M13 15Q32 7 51 15" stroke="#3d2618" stroke-width="6" stroke-linecap="round" fill="none"/><ellipse cx="32" cy="34" rx="19" ry="14.5" fill="#fffdf6"/><circle class="cc-iris" cx="32" cy="34" r="9.5" fill="#a8692f" stroke="#6b3d16" stroke-width="1.5"/><ellipse cx="32" cy="34" rx="3.6" ry="5.2" fill="#150f1c"/><circle cx="35.6" cy="30" r="2" fill="#fff"/>' +
+      `<g clip-path="url(#cc-cl${k})"><g class="cc-lid"><rect x="10" y="18" width="44" height="33" fill="#eaa77c"/><path d="M13 44Q32 52 51 44" stroke="#3a2016" stroke-width="2.6" stroke-linecap="round" fill="none"/></g></g>` +
+      '<ellipse cx="32" cy="34" rx="19" ry="14.5" fill="none" stroke="#3a2016" stroke-width="2.6"/><g class="cc-zz" font-family="Fredoka, Nunito, sans-serif" font-weight="700" fill="#bfe6ff" stroke="#3a2418" stroke-width="3" paint-order="stroke"><text x="47" y="17" font-size="15">z</text><text x="55" y="8" font-size="11">z</text></g><g class="cc-ex"><circle cx="53" cy="10" r="9" fill="#ffd23f" stroke="#3a2418" stroke-width="2.4"/><path d="M53 5v6" stroke="#3a2418" stroke-width="3" stroke-linecap="round"/><circle cx="53" cy="14.6" r="1.6" fill="#3a2418"/></g></svg>',
     corona: '<svg viewBox="0 0 26 20"><path d="M3 17L1.6 5.5l6.4 4.6L13 2l5 8.1 6.4-4.6L23 17z" fill="#ffc93d" stroke="#b77700" stroke-width="2" stroke-linejoin="round"/></svg>'
   };
   const CSS = `
@@ -184,10 +187,10 @@
 .cc-f.cc-yo { z-index: 2; box-shadow: 0 0 0 2.5px var(--c), 0 2px 6px rgba(40, 18, 8, .35); }
 .cc-f.cc-pum { animation: cc-pum .7s; box-shadow: 0 0 0 3px #ff3b2f, 0 2px 6px rgba(40, 18, 8, .35); }
 .cc-f.cc-gana i { transform: rotate(-12deg) scale(1); }
-.cc-cartel { position: absolute; left: 50%; top: 36%; transform: translate(-50%, -50%); font: 600 clamp(60px, 18vh, 168px)/1 Fredoka, Nunito, sans-serif; color: #ff4a2f; -webkit-text-stroke: 11px #2b0d08; paint-order: stroke fill; text-shadow: 0 10px 0 rgba(30, 5, 0, .35); white-space: nowrap; letter-spacing: .02em; animation: cc-cartel 1.5s cubic-bezier(.2, 1.4, .4, 1) both; }
+.cc-cartel { position: absolute; left: 50%; top: 36%; transform: translate(-50%, -50%); font: 600 min(clamp(60px, 18vh, 168px), 17vw)/1 Fredoka, Nunito, sans-serif; color: #ff4a2f; -webkit-text-stroke: 11px #2b0d08; paint-order: stroke fill; text-shadow: 0 10px 0 rgba(30, 5, 0, .35); white-space: nowrap; letter-spacing: .02em; animation: cc-cartel 1.5s cubic-bezier(.2, 1.4, .4, 1) both; }
 .cc-cartel.cc-achu { color: #a8e6ff; -webkit-text-stroke-color: #12324a; }
-.cc-cartel.cc-tramo2 { color: #ffd23f; -webkit-text-stroke-color: #3a2200; font-size: clamp(42px, 12vh, 110px); animation-duration: 1.9s; }
-.cc-cartel.cc-oro { color: #ffd23f; -webkit-text-stroke-color: #3a2200; font-size: clamp(44px, 13vh, 116px); animation-duration: 2.6s; }
+.cc-cartel.cc-tramo2 { color: #ffd23f; -webkit-text-stroke-color: #3a2200; font-size: min(clamp(42px, 12vh, 110px), 10.5vw); animation-duration: 1.9s; }
+.cc-cartel.cc-oro { color: #ffd23f; -webkit-text-stroke-color: #3a2200; font-size: min(clamp(44px, 13vh, 116px), 10vw); animation-duration: 2.6s; }
 .cc-velo { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 min(20vh, 150px) rgba(255, 34, 12, .6); opacity: 0; transition: opacity .2s; }
 .cc-velo.cc-on { opacity: 1; animation: cc-late 1.1s ease-in-out infinite; }
 .cc-bot { position: absolute; bottom: max(16px, env(safe-area-inset-bottom, 0px)); width: 118px; height: 118px; border-radius: 50%; pointer-events: auto; background: var(--c) !important; border: 5px solid #fff !important; box-shadow: 0 6px 0 rgba(0, 0, 0, .2), 0 10px 24px rgba(0, 0, 0, .32); display: grid; place-items: center; touch-action: none; opacity: .93; transition: transform .07s, filter .07s; }
@@ -614,8 +617,7 @@
         for (const a of [0, 2.1, 4.2]) l.push(pz(cil8, '#3a3240', FUE.x + Math.cos(a) * 1.3, 1.9, FUE.z + Math.sin(a) * 1.3, Math.sin(a) * .35, 0, -Math.cos(a) * .35, .08, 4, .08));
         b.push(pz(bola, '#2f2a33', FUE.x, 2.7, FUE.z, 0, 0, 0, 1.05, .85, 1.05), pz(cil, '#e9e2c9', FUE.x, 3.25, FUE.z, 0, 0, 0, .92, .05, .92), pz(cil, '#2f2a33', FUE.x, 3.3, FUE.z, 0, 0, 0, 1, .12, 1));
         // el garrote del cíclope, recargado en la pared
-        l.push(pz(cil, '#8b5a33', GX - 7, 3.4, GZ - .6, 0, 0, .32, .42, 7.2, .42), pz(bola, '#7a4c2c', GX - 8.15, 6.6, GZ - .6, 0, 0, .32, .95, 1.4, .95));
-        for (let i = 0; i < 5; i++) l.push(pz(cono, '#ece0c2', GX - 8.15 + Math.cos(i) * .9, 6.6 + Math.sin(i * 2) * .7, GZ - .6 + Math.sin(i) * .9, Math.sin(i) * 1.4, 0, Math.cos(i) * 1.4 - PI / 2, .2, .5, .2));
+        { const gc = geo(new T.CylinderGeometry(1, .55, 1, 12)); l.push(pz(gc, '#8b5a33', GX - 7.3, 3.5, GZ + .4, .08, 0, .26, .7, 7.4, .7), pz(bola, '#7a4c2c', GX - 8.24, 7.1, GZ + .7, .08, 0, .26, .82, .7, .82)); for (let i = 0; i < 6; i++) { const yy = 1.6 + i * 1.05, a = i * 2.2; l.push(pz(bola, i % 2 ? '#6e4426' : '#9a6a3e', GX - 7.3 - (yy - 3.5) * .27 + Math.cos(a) * .55, yy, GZ + .4 + Math.sin(a) * .55, 0, a, 0, .26, .32, .22)); } }
         // su cama de paja y su tazón
         l.push(pz(bola, '#e2c063', GX, .1, GZ - .4, 0, 0, 0, 6.2, .9, 4.4), pz(bola, '#d6b257', GX - 2.5, .3, GZ + 1.6, 0, .4, 0, 2.2, .7, 1.4));
         l.push(pz(cil, '#a8703f', GX + 5.6, .5, GZ + 4.6, 0, 0, 0, 1.2, 1, 1.2), pz(cil, '#fffaf0', GX + 5.6, .98, GZ + 4.6, 0, 0, 0, 1.08, .03, 1.08));
@@ -652,68 +654,114 @@
       letrero(tabla(256, 160, '¡Shhh!', 'Polifemo duerme'), 1.9, 1.2, -6.4, 1.6, -1.5, .45, true);
       letrero(tabla(320, 110, 'NO MOLESTAR'), 2.9, 1, GX + 4.6, 2.4, GZ + 5.2, -.2, true);
 
-      /* ---------- el cíclope: el mismo del tablero (piel turquesa, barriga crema, faldón de piel), sentado y dormido ---------- */
-      const piel = '#69c3b0', piel2 = '#4aa392', crema = '#f4e7c5', pelo = '#7a4f2e';
+      /* ---------- el cíclope: un gigante griego de juguete (piel tostada, un solo ojo grande, cejota, narizota, pelo y barba
+         oscuros y alborotados, túnica de piel de oveja con cinturón, manos grandes), sentado y dormido ---------- */
+      const piel = '#eaa77c', piel2 = '#d98d63', piel3 = '#f4c39c', rubor = '#ec7d66', pelo = '#3d2618', pelo2 = '#563622', lana = '#f3ead6', lana2 = '#e2d3b3', cuero = '#7a4a2a', cuero2 = '#5a3420', oro = '#e2ac3f';
+      const toro = geo(new T.TorusGeometry(1, .12, 8, 28)), CY = 4.05, CZ = .3, CEJA = 1.2;   // dónde va la cabeza sobre el cuerpo, y la ceja
       const G = { raiz: new T.Group(), torso: new T.Group(), cab: new T.Group() };
       G.raiz.position.set(GX, 0, GZ); G.raiz.scale.setScalar(GS); esc.add(G.raiz);
+      // un mechón: bolita con la punta hacia afuera (pelo, barba, lana)
+      const mecha = (l, c, x, y, z, s, sy = s, sz = s, rx = 0, ry = 0, rz = 0) => l.push(pz(bolita, c, x, y, z, rx, ry, rz, s, sy, sz));
       {
-        const l = [pz(bola, pelo, 0, .95, 0, 0, 0, 0, 2.2, 1.02, 1.9)];
-        for (let i = 0; i < 11; i++) { const a = i / 11 * TAU; l.push(pz(cono, pelo, Math.sin(a) * 1.85, .3, Math.cos(a) * 1.55, PI + Math.cos(a) * .3, 0, -Math.sin(a) * .3, .42, .8, .42)); }
+        // el faldón de cuero con la orilla deshilachada, las piernas y los pies descalzos (las plantas miran a la cueva)
+        const l = [pz(bola, cuero, 0, .95, 0, 0, 0, 0, 2.2, 1.02, 1.9)];
+        for (let i = 0; i < 13; i++) { const a = i / 13 * TAU; l.push(pz(cono, i % 2 ? cuero : cuero2, Math.sin(a) * 1.95, .32, Math.cos(a) * 1.66, PI + Math.cos(a) * .25, 0, -Math.sin(a) * .25, .36, .62, .3)); }
         for (const s of [1, -1]) {
-          l.push(pz(bola, piel, s * 1.15, .78, 1.2, 0, 0, 0, .86, .74, 1.32), pz(bola, piel2, s * 1.32, .98, 2.42, -.2, s * .15, 0, .66, .86, .5), pz(bola, mezcla(crema, piel2, .25), s * 1.32, .92, 2.83, -.2, s * .15, 0, .44, .6, .1));
-          for (let k = 0; k < 3; k++) l.push(pz(bola, piel2, s * 1.32 + (k - 1) * .26, 1.72 - Math.abs(k - 1) * .06, 2.56, 0, 0, 0, .17, .18, .17));
+          l.push(pz(bola, piel, s * 1.15, .78, 1.2, 0, 0, 0, .86, .74, 1.32), pz(bola, piel2, s * 1.32, .98, 2.42, -.2, s * .15, 0, .7, .9, .52), pz(bola, piel3, s * 1.32, .92, 2.84, -.2, s * .15, 0, .48, .64, .1));
+          for (let k = 0; k < 4; k++) l.push(pz(bola, piel2, s * 1.32 + (k - 1.5) * .24, 1.74 - Math.abs(k - 1.5) * .07 - (k === (s > 0 ? 0 : 3) ? -.06 : 0), 2.56, 0, 0, 0, k === (s > 0 ? 0 : 3) ? .2 : .16, k === (s > 0 ? 0 : 3) ? .2 : .17, .16));
         }
         G.raiz.add(malla(l, mPiel, true));
       }
       G.torso.position.set(0, 1.1, -.15); G.raiz.add(G.torso);
       {
-        const l = [pz(bola, piel, 0, 1.25, 0, 0, 0, 0, 2.05, 2.15, 1.7), pz(bola, crema, 0, 1.02, 1.25, 0, 0, 0, 1.38, 1.45, .52), pz(bola, mezcla(crema, '#c9a574', .4), 0, .66, 1.73, 0, 0, 0, .13, .1, .06)];
-        for (const s of [1, -1]) l.push(pz(bola, piel2, s * 1.5, 2.45, -.05, 0, 0, 0, .66, .6, .66));
+        // la panza (piel), la túnica de lana que la cubre y una tira de lana sobre un hombro; el cinturón con su hebilla
+        const l = [pz(bola, piel, 0, 1.25, 0, 0, 0, 0, 2.05, 2.15, 1.7)];
+        const gTun = geo(new T.SphereGeometry(1, 28, 16, 0, TAU, PI * .4, PI * .6));
+        const TT = .3; l.push(pz(gTun, lana, 0, 1.25, 0, 0, 0, TT, 2.13, 2.22, 1.78));
+        for (const s of [1, -1]) l.push(pz(bola, piel, s * 1.5, 2.45, -.05, 0, 0, 0, .68, .62, .68));
+        // la tira sobre el hombro izquierdo (el de la derecha de la pantalla): un rollo de lana que baja al pecho
+        for (let k = 0; k < 7; k++) { const u = k / 6; mecha(l, k % 2 ? lana : lana2, 1.62 - u * 1.25, 3.05 - u * 1.3, -.1 + u * 1.55, .48 - u * .06); }
+        // la orilla de arriba de la túnica, esponjosa
+        const yT = 1.25 + 2.22 * Math.cos(PI * .4), fT = Math.sin(PI * .4);
+        for (let k = 0; k <= 24; k++) { const a = -PI * .66 + k / 24 * PI * 1.32, x0 = Math.sin(a) * 2.13 * fT * 1.01, y0 = yT - 1.25 + (k % 2) * .09 - .04, c = Math.cos(TT), sn2 = Math.sin(TT); mecha(l, k % 3 ? lana : lana2, x0 * c - y0 * sn2, 1.25 + x0 * sn2 + y0 * c, Math.cos(a) * 1.78 * fT * 1.01, .2 + (k % 3) * .04, .17 + (k % 2) * .04, .16, 0, 0, TT); }
+        // grumos de lana por toda la túnica (de frente, que es lo que se ve)
+        sem = 77; for (let k = 0; k < 22; k++) { const a = rr(-1.2, 1.2), b = rr(.56, .9) * PI, x = Math.sin(b) * Math.sin(a), y = Math.cos(b), z = Math.sin(b) * Math.cos(a); l.push(pz(bolita, rnd() < .6 ? lana : lana2, x * 2.12, 1.25 + y * 2.21, z * 1.77, -(b - PI / 2), a, 0, rr(.2, .28), rr(.14, .2), .06)); }
+        l.push(pz(toro, cuero2, 0, .55, 0, PI / 2, 0, 0, 2.06, 1.73, 1.7), pz(cajaR, oro, 0, .55, 1.72, -.15, 0, 0, .56, .44, .14), pz(cajaR, cuero2, 0, .55, 1.79, -.15, 0, 0, .3, .2, .06));
         G.torso.add(malla(l, mPiel, true));
       }
-      G.cab.position.set(0, 3.62, .12); G.torso.add(G.cab);
+      G.cab.position.set(0, CY, CZ); G.torso.add(G.cab);
       const cara = {};
       {
-        const l = [pz(bola, piel, 0, 0, 0, 0, 0, 0, 1.75, 1.55, 1.55), pz(cono, crema, 0, 1.72, .1, -.15, 0, 0, .34, .95, .34), pz(cono, crema, 0, 1.17, .45, .6, 0, 0, .24, .5, .24)];
-        for (const s of [1, -1]) l.push(pz(cono, '#ffffff', s * .5, -.78, 1.36, -.12, 0, 0, .15, .44, .15), pz(bola, mezcla(piel, '#ff8a8a', .45), s * 1.08, -.38, 1.12, 0, s * .55, 0, .32, .2, .1));
+        // la cabeza: piel, el pelo alborotado (arriba y atrás), la cejota, las patillas y la barba que le cae sobre la panza, el bigote y los cachetes colorados
+        const l = [pz(bola, piel, 0, .08, 0, 0, 0, 0, 1.62, 1.92, 1.5), pz(bola, pelo, 0, .8, -.35, 0, 0, 0, 1.72, 1.48, 1.45)];
+        sem = 91;
+        // el pelo: mechones por la orilla de la frente, arriba y atrás
+        for (let k = 0; k < 17; k++) { const a = -PI * .56 + k / 16 * PI * 1.12, x = Math.sin(a) * 1.42, z = Math.cos(a) * .72 - .06; mecha(l, k % 2 ? pelo : pelo2, x, 1.8 - Math.abs(Math.sin(a)) * .55 + rr(-.04, .06), z, rr(.34, .42), rr(.28, .36), rr(.32, .4), 0, 0, -Math.sin(a) * .5); }
+        for (const [x, y, z, s] of [[-.5, 2.12, .3, .44], [.12, 2.2, .28, .48], [.7, 2.1, .25, .42], [0, 2.38, -.3, .52], [-.75, 2.3, -.45, .5], [.8, 2.28, -.5, .5], [-1.32, 1.72, -.25, .46], [1.34, 1.7, -.3, .46]]) mecha(l, pelo2, x, y, z, s, s * .85, s);
+        for (let k = 0; k < 12; k++) { const a = rr(0, TAU); mecha(l, k % 2 ? pelo : pelo2, Math.sin(a) * 1.5, rr(-.3, 1.8), -Math.abs(Math.cos(a)) * 1.2 - .3, rr(.42, .58)); }
+        // la barba: una masa oscura por la quijada y mechones encima, alborotados; los de abajo se apoyan en la panza
+        l.push(pz(bola, pelo, 0, -1.42, .5, 0, 0, 0, 1.36, 1.0, .86));
+        const panza = (x, y) => { const yt = y + CY - 1.25, q = 1 - (yt / 2.22) ** 2 - (x / 2.13) ** 2; return q > 0 ? 1.78 * Math.sqrt(q) - CZ : -9; };
+        const cara0 = (x, y) => { const q = 1 - (x / 1.62) ** 2 - ((y - .08) / 1.92) ** 2; return q > 0 ? 1.5 * Math.sqrt(q) : 0; };
+        for (let j = 0; j < 6; j++) {
+          const yj = -.35 - j * .4, w = [1.52, 1.5, 1.38, 1.18, .88, .5][j], nk = [7, 8, 9, 8, 6, 3][j];
+          for (let k = 0; k < nk; k++) {
+            const u = k / (nk - 1) * 2 - 1, x = u * w, y = yj - (1 - u * u) * (j < 3 ? .42 : .22) + rr(-.05, .05);
+            if (j < 2 && Math.abs(u) < (j ? .6 : .72)) continue;                            // ahí van la nariz, el bigote y la boca
+            if (j === 2 && Math.abs(u) < .3) continue;
+            const s = rr(.27, .35), z = Math.max(cara0(x, y) - .05, panza(x, y) + s * .45, .55);
+            mecha(l, (j + k) % 3 ? pelo : pelo2, x, y, z, s, s * 1.3, s * .9, rr(-.25, .1), 0, -u * .4 + rr(-.15, .15));
+          }
+        }
+        for (const s of [1, -1]) {
+          l.push(pz(bola, rubor, s * .86, -.36, 1.2, 0, s * .5, 0, .3, .19, .1));
+          mecha(l, pelo, s * .3, -.98, 1.5, .32, .14, .17, 0, s * .2, s * .38); mecha(l, pelo2, s * .62, -1.1, 1.38, .26, .12, .15, 0, s * .4, s * .7);
+        }
         G.cab.add(malla(l, mPiel, true));
-        // las orejas (se mueven solas)
-        cara.orejas = [1, -1].map(s => { const g = new T.Group(); g.position.set(s * 1.62, .22, -.1); g.add(new T.Mesh(funde([pz(cono, piel2, s * .3, 0, 0, 0, 0, -s * 1.25, .36, .95, .36)]), mPiel)); G.cab.add(g); return g; });
-        // las cejas
-        cara.cejas = [1, -1].map(s => { const g = new T.Group(); g.position.set(s * .6, 1.2, 1.12); g.add(new T.Mesh(funde([pz(cajaR, piel2, 0, 0, 0, 0, 0, 0, 1.0, .32, .5)]), mPiel)); G.cab.add(g); g.userData.s = s; return g; });
-        // la nariz con sus hoyos (se infla) y la burbuja del ronquido
-        cara.nariz = new T.Group(); cara.nariz.position.set(0, -.44, 1.5); G.cab.add(cara.nariz);
-        cara.nariz.add(new T.Mesh(funde([pz(bola, piel2, 0, 0, 0, 0, 0, 0, .38, .26, .24), pz(bola, '#24302c', .13, -.08, .2, 0, 0, 0, .075, .055, .03), pz(bola, '#24302c', -.13, -.08, .2, 0, 0, 0, .075, .055, .03)]), mPiel));
-        // la boca: un óvalo oscuro con la lengua (se abre al roncar y al gritar)
-        cara.boca = new T.Group(); cara.boca.position.set(0, -1.0, 1.33); G.cab.add(cara.boca);
-        cara.boca.add(new T.Mesh(funde([pz(bola, '#4a1524', 0, 0, 0, 0, 0, 0, .62, .34, .2), pz(bola, '#ff7a8a', 0, -.15, .09, 0, 0, 0, .4, .15, .13)]), mPiel));
-        // el ojo: blanco, iris ámbar (que se prende), pupila y brillo; con párpado de arriba que sube y baja y uno fijo abajo
-        cara.ojo = new T.Group(); cara.ojo.position.set(0, .38, .98); G.cab.add(cara.ojo);
+        // las orejas (redondas, como de persona; se mueven solas)
+        cara.orejas = [1, -1].map(s => { const g = new T.Group(); g.position.set(s * 1.56, .15, .05); g.add(new T.Mesh(funde([pz(bola, piel, s * .1, 0, 0, 0, s * .3, 0, .22, .42, .32), pz(bola, piel2, s * .2, 0, .05, 0, s * .3, 0, .08, .26, .18)]), mPiel)); G.cab.add(g); return g; });
+        // la cejota: una sola, gruesa y peluda, de lado a lado sobre el ojo (dos mitades que giran desde el centro: así se enoja o se relaja)
+        cara.cejas = [1, -1].map(s => {
+          const g = new T.Group(); g.name = 'ceja'; g.position.set(0, CEJA, 1.42); g.userData.s = s; G.cab.add(g); const c = [];
+          for (let k = 0; k < 5; k++) { const u = k / 4; mecha(c, k % 2 ? pelo : pelo2, s * (.05 + u * .92), -u * u * .16, -u * u * .58, .33 - u * .07, .22 - u * .04, .25, 0, 0, -s * u * .35); }
+          g.add(new T.Mesh(funde(c), mPiel)); return g;
+        });
+        // la narizota de papa, colorada en la punta, con sus hoyos (se infla) y la burbuja del ronquido
+        cara.nariz = new T.Group(); cara.nariz.position.set(0, -.62, 1.42); G.cab.add(cara.nariz);
+        cara.nariz.add(new T.Mesh(funde([pz(bola, piel2, 0, .28, -.16, 0, 0, 0, .2, .3, .2), pz(bola, mezcla(piel2, rubor, .35), 0, 0, 0, 0, 0, 0, .46, .38, .4), pz(bola, mezcla(piel, '#fff3e0', .4), -.13, .11, .31, 0, 0, 0, .1, .07, .05), pz(bola, '#5a2a22', .15, -.21, .21, 0, 0, 0, .085, .06, .06), pz(bola, '#5a2a22', -.15, -.21, .21, 0, 0, 0, .085, .06, .06)]), mPiel));
+        // la boca, dentro de la barba: labios, hueco, lengua y una fila de dientes de arriba (se abre al roncar y al gritar)
+        cara.boca = new T.Group(); cara.boca.position.set(0, -1.38, 1.32); G.cab.add(cara.boca);
+        cara.hueco = new T.Mesh(funde([pz(bola, '#c46a52', 0, 0, -.05, 0, 0, 0, .62, .4, .2), pz(bola, '#4a1620', 0, 0, 0, 0, 0, 0, .54, .32, .2), pz(bola, '#e0707a', 0, -.16, .07, 0, 0, 0, .34, .13, .13)]), mPiel); cara.boca.add(cara.hueco);
+        cara.dientes = new T.Mesh(funde([pz(cajaR, '#fffaf0', 0, 0, 0, 0, 0, 0, .54, .12, .1)]), mPiel); cara.dientes.position.z = .12; cara.boca.add(cara.dientes);
+        // el ojo: blanco, iris café (que se prende), pupila y brillo; con párpado de arriba que sube y baja y uno fijo abajo
+        cara.ojo = new T.Group(); cara.ojo.position.set(0, .36, .8); cara.ojo.scale.setScalar(.96); G.cab.add(cara.ojo);
         const mBl = new T.MeshStandardMaterial({ color: '#fffdf6', roughness: .2, envMapIntensity: .5 }); propios.push(mBl);
         cara.blanco = new T.Mesh(bola, mBl); cara.blanco.scale.setScalar(.82); cara.ojo.add(cara.blanco);
-        cara.mIris = new T.MeshStandardMaterial({ color: '#ffb300', emissive: '#ff2a08', emissiveIntensity: 0, roughness: .3 }); propios.push(cara.mIris);
+        cara.mIris = new T.MeshStandardMaterial({ color: '#9a6232', emissive: '#ff2a08', emissiveIntensity: 0, roughness: .3 }); propios.push(cara.mIris);
         cara.iris = new T.Group(); cara.ojo.add(cara.iris);
-        const ir = new T.Mesh(bola, cara.mIris); ir.scale.set(.44, .44, .12); ir.position.z = .74; cara.iris.add(ir);
+        const ir = new T.Mesh(bola, cara.mIris); ir.scale.set(.42, .42, .12); ir.position.z = .74; cara.iris.add(ir);
         const mPu = new T.MeshBasicMaterial({ color: '#150f1c' }); propios.push(mPu);
-        cara.pupila = new T.Mesh(bola, mPu); cara.pupila.scale.set(.2, .27, .06); cara.pupila.position.z = .83; cara.iris.add(cara.pupila);
+        cara.pupila = new T.Mesh(bola, mPu); cara.pupila.scale.set(.2, .22, .06); cara.pupila.position.z = .83; cara.iris.add(cara.pupila);
         const mBr = new T.MeshBasicMaterial({ color: '#ffffff' }); propios.push(mBr);
-        const br = new T.Mesh(bolita, mBr); br.scale.setScalar(.075); br.position.set(.15, .17, .85); cara.iris.add(br);
-        const gPa = new T.SphereGeometry(.97, 28, 14, 0, TAU, 0, PI * .6), gPb = new T.SphereGeometry(.95, 28, 8, 0, TAU, PI * .72, PI * .28); propios.push(gPa, gPb);
-        cara.parpado = new T.Group(); cara.ojo.add(cara.parpado);
-        cara.parpado.add(new T.Mesh(gPa, mPiel)); const pa = cara.parpado.children[0]; pa.geometry.setAttribute('color', new T.Float32BufferAttribute(new Array(gPa.attributes.position.count * 3).fill(0).map((_, i) => new T.Color(mezcla(piel, piel2, .7)).toArray()[i % 3]), 3));
-        const pb = new T.Mesh(gPb, mPiel); pb.geometry.setAttribute('color', new T.Float32BufferAttribute(new Array(gPb.attributes.position.count * 3).fill(0).map((_, i) => new T.Color(piel).toArray()[i % 3]), 3)); cara.ojo.add(pb);
-        // pestañas en la orilla del párpado: se ven con el ojo cerrado
-        const pe = []; for (let k = -3; k <= 3; k++) { const ph = PI / 2 + k * .23, th = PI * .6, r = .99, x = -r * Math.cos(ph) * Math.sin(th), y = r * Math.cos(th), z = r * Math.sin(ph) * Math.sin(th); pe.push(pz(cono, '#1d2724', x, y - .1, z + .05, .55 + PI, 0, -x * .9, .065, .34, .065)); }
+        const br = new T.Mesh(bolita, mBr); br.scale.setScalar(.085); br.position.set(.15, .17, .86); cara.iris.add(br);
+        const gPa = new T.SphereGeometry(.97, 28, 14, 0, TAU, 0, PI * .6), gPb = new T.SphereGeometry(.94, 28, 8, 0, TAU, PI * .66, PI * .34); propios.push(gPa, gPb);
+        const pinta = (g, c) => { const cc = new T.Color(c), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = cc.r; a[i + 1] = cc.g; a[i + 2] = cc.b; } g.setAttribute('color', new T.BufferAttribute(a, 3)); };
+        pinta(gPa, mezcla(piel, piel2, .7)); pinta(gPb, piel3);
+        cara.parpado = new T.Group(); cara.ojo.add(cara.parpado); cara.parpado.add(new T.Mesh(gPa, mPiel)); cara.ojo.add(new T.Mesh(gPb, mPiel));
+        // la orilla del párpado: una raya oscura con pestañas cortas (con el ojo cerrado se ve como un ojo que duerme)
+        const gRaya = geo(new T.TorusGeometry(.94, .075, 6, 30, PI * .84).rotateZ(PI * .08).rotateX(PI / 2).translate(0, -.29, 0)), pe = [pz(gRaya, '#3a2016')];
+        for (const k of [-2, 0, 2]) { const ph = PI / 2 + k * .3, th = PI * .6, r = .97, x = -r * Math.cos(ph) * Math.sin(th), y = r * Math.cos(th), z = r * Math.sin(ph) * Math.sin(th); pe.push(pz(cono, '#3a2016', x * 1.02, y - .1, z + .06, .7 + PI, 0, -x * .9, .06, .24, .06)); }
         cara.parpado.add(new T.Mesh(funde(pe), mPiel));
       }
       // la burbuja del ronquido
       const mBur = new T.MeshStandardMaterial({ color: '#cfeeff', transparent: true, opacity: .5, roughness: .05, envMapIntensity: 1.4, depthWrite: false }); propios.push(mBur);
       const burbuja = new T.Mesh(bola, mBur); burbuja.renderOrder = 5; G.cab.add(burbuja); burbuja.visible = false;
-      // los brazos: cuelgan de los hombros
+      // los brazos: cuelgan de los hombros; manos grandes con dedos y una muñequera de cuero
       cara.brazos = [1, -1].map(s => {
         const g = new T.Group(); g.position.set(s * 1.85, 2.45, -.05); G.torso.add(g);
-        g.add(new T.Mesh(funde([pz(bola, piel, 0, -1.35, 0, 0, 0, 0, .6, 1.55, .6), pz(bola, piel2, 0, -2.85, .1, 0, 0, 0, .74, .68, .74), pz(bola, piel2, s * -.35, -2.7, .55, 0, 0, 0, .26, .3, .26)]), mPiel));
-        g.children[0].castShadow = true; g.userData.s = s; return g;
+        const l = [pz(bola, piel, 0, -1.3, 0, 0, 0, 0, .62, 1.5, .62), pz(toro, cuero2, 0, -2.3, .02, PI / 2, 0, 0, .5, .5, 1.3), pz(bola, piel, 0, -2.88, .12, 0, 0, 0, .8, .7, .74), pz(bola, piel, s * -.5, -2.62, .58, 0, 0, s * .5, .26, .36, .26)];
+        for (let k = 0; k < 4; k++) l.push(pz(bola, k % 2 ? piel : piel2, s * (.36 - k * .24), -3.36 + Math.abs(k - 1.5) * .07, .32, -.55, 0, 0, .14, .4, .17));
+        g.add(new T.Mesh(funde(l), mPiel)); g.children[0].castShadow = true; g.userData.s = s; return g;
       });
       G.raiz.traverse(o => { if (o.isMesh) o.castShadow = false; });   // su sombra cae detrás de él, donde no se ve: no se dibuja
       G.raiz.updateMatrixWorld(true);
@@ -801,36 +849,56 @@
       if (conDom && humanos.length && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) botones();
 
       /* ---------- cámara ---------- */
-      const co = { x: 0, y: 7, z: 10, lx: 0, ly: 3, lz: -20 }, cm = Object.assign({}, co);
+      const co = { x: 0, y: 7, z: 10, lx: 0, ly: 3, lz: -20, fov: 46 }, cm = Object.assign({}, co);
       const fovDe = () => cam.aspect >= 1.5 ? 44 : clamp(2 * Math.atan(Math.tan(22 * PI / 180) * 1.5 / cam.aspect) * 180 / PI, 44, 74);
       const FOC = []; let fCam = '';
       // Busca desde dónde se ve a quien va más atrás (abajo) y el ojo del cíclope (arriba), con la cámara a la altura justa.
       function encuadra(dt) {
         FOC.length = 0; for (const p of PER) if (p.est !== 'fuera') FOC.push(p); if (!FOC.length) for (const p of P) if (p.est !== 'fuera') FOC.push(p);
         let sA = L, xm = 0; for (const p of FOC) { const s = p.est === 'vuela' || p.est === 'pillado' ? p.s1 : p.s; if (s < sA) sA = s; xm += p.x; } xm = FOC.length ? xm / FOC.length : 0;
+        const zA = -sA + .4, By = OJO.y + 3.6, zB = OJO.z, k = .44 - .1 * clamp(sA / L, 0, 1), h0 = 1.5;
+        if (cam.aspect < 1.2) return encuadraParado(sA, zA, By, zB, k, h0);
+        cm.fov = fovDe();
         const f = cam.fov * PI / 360, hf = Math.atan(Math.tan(f) * cam.aspect), mT = (Hh < 520 ? 62 : 74) / Hh, mB = .04, disp = 2 * f * (1 - mT - mB);
-        const zA = -sA + .4, By = OJO.y + 2.5, zB = OJO.z, k = .44 - .1 * clamp(sA / L, 0, 1), h0 = 1.5;
         const span = D => { const H = k * D + h0; return Math.atan2(By - H, D + zA - zB) - Math.atan2(-H, D); };
         let a = Math.max(PER.length === 1 ? 6.4 : 7.5, 5.6 / Math.tan(hf)), b2 = Math.max(a, Z0 - 2.5 - zA);
         if (span(a) > disp) { for (let i = 0; i < 24; i++) { const m = (a + b2) / 2; if (span(m) > disp) a = m; else b2 = m; } a = b2; }
         const D = a, H = k * D + h0, c = Math.atan2(-H, D) + f - 2 * f * mB;
         cm.x = PER.length === 1 ? xm * .3 : xm * .15; cm.y = H; cm.z = zA + D; cm.lx = cm.x * .6 + GX * .08; cm.ly = H + Math.sin(c) * 12; cm.lz = cm.z - Math.cos(c) * 12;
       }
+      // Celular parado (o pantalla angosta): la cámara se acerca a la persona (su carril y los de al lado, no los cuatro) y el ángulo
+      // de visión se ajusta para que entre justo desde sus pies hasta la cabeza del cíclope, sin cielo de cueva vacío arriba.
+      let tHud = 0, mHud = .11;
+      function encuadraParado(sA, zA, By, zB, k, h0) {
+        tHud -= 1 / 60; if (tHud <= 0 && hud && !hud.hidden && Hh > 0) { tHud = .5; const b = hud.getBoundingClientRect(), r = X.dom.getBoundingClientRect(); if (b.height > 0) mHud = clamp((b.bottom - r.top + 8) / Hh, .06, .2); }
+        let x0 = 1e9, x1 = -1e9; for (const p of FOC) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); }
+        const todos = !PER.length, asp = cam.aspect, hw = todos ? 5.4 : Math.max(2.9, (x1 - x0) / 2 + 1.8), xc = todos ? 0 : (x0 + x1) / 2;
+        const mT = mHud, mB = .1, Dmax = Math.max(6.5, Z0 - 2.5 - zA);
+        let fov = 60, D = 8, H = 5, aB = 0, aT = 0;
+        for (let i = 0; i < 5; i++) {
+          D = clamp(hw / (Math.tan(fov * PI / 360) * asp), 6.5, Dmax); H = k * D + h0;
+          aB = Math.atan2(-H, D); aT = Math.atan2(By - H, D + zA - zB);
+          fov = clamp(Math.max((aT - aB) / (1 - mT - mB), 2 * Math.atan(hw / (D * asp))) * 180 / PI, 46, 84);
+        }
+        const f = fov * PI / 360, e = Math.max(0, 2 * f * (1 - mT - mB) - (aT - aB)), c = aB + f - 2 * f * mB - e / 2;
+        cm.fov = fov; cm.x = xc; cm.y = H; cm.z = zA + D; cm.lx = xc * .85 + GX * .05; cm.ly = H + Math.sin(c) * 12; cm.lz = cm.z - Math.cos(c) * 12;
+      }
       function camara(dt) {
         if (fase === 'podio') return;
         let vel = 2.2;
         if (fase === 'intro') {   // el cíclope ronca de cerquita, mientras se lee la tarjeta
-          cm.x = OJO.x + 1.5 + 2.2 * Math.sin(tv * .16); cm.y = OJO.y - 2.6 + .5 * Math.sin(tv * .23); cm.z = OJO.z + 15.5; cm.lx = OJO.x + .4; cm.ly = OJO.y - 2.4; cm.lz = OJO.z; vel = 1.5;
+          cm.x = OJO.x + 1.5 + 2.2 * Math.sin(tv * .16); cm.y = OJO.y - 2.6 + .5 * Math.sin(tv * .23); cm.z = OJO.z + 15.5; cm.lx = OJO.x + .4; cm.ly = OJO.y - 2.4; cm.lz = OJO.z; cm.fov = fovDe(); vel = 1.5;
         } else if (fase === 'remate' && ganador) {
           const u = clamp(tRem / 1.4, 0, 1);
-          cm.x = 2.2 + u * .6; cm.y = 7.6; cm.z = -L + 18 - u * 2.5; cm.lx = 1 + 1.2 * u; cm.ly = 8.2; cm.lz = GZ + 1; vel = 1.8;
+          cm.x = 2.2 + u * .6; cm.y = 7.6; cm.z = -L + 18 - u * 2.5; cm.lx = 1 + 1.2 * u; cm.ly = 8.2; cm.lz = GZ + 1; cm.fov = fovDe(); vel = 1.8;
         } else { encuadra(dt); vel = fase === 'cuenta' ? 1.6 : 2.3; }
         if (fCam !== fase) { if (fase === 'cuenta' || fCam === '') Object.assign(co, cm); fCam = fase; }   // de la tarjeta al juego: corte directo
         const kk = 1 - Math.exp(-dt * vel);
-        for (const q of ['x', 'y', 'z', 'lx', 'ly', 'lz']) co[q] += (cm[q] - co[q]) * kk;
+        for (const q of ['x', 'y', 'z', 'lx', 'ly', 'lz', 'fov']) co[q] += (cm[q] - co[q]) * kk;
         pose();
       }
       function pose() {
+        if (co.fov > 1 && Math.abs(cam.fov - co.fov) > .01) { cam.fov = co.fov; cam.updateProjectionMatrix(); }
         cam.position.set(co.x, co.y, co.z);
         if (sac > 0) { cam.position.x += (Math.random() - .5) * sac * .45; cam.position.y += (Math.random() - .5) * sac * .45; }
         cam.lookAt(co.lx, co.ly, co.lz); cam.updateMatrixWorld();
@@ -865,7 +933,7 @@
         else if (e === 'abre') { ojoM = C.t < .14 ? .12 : .12 + .88 * suave(clamp((C.t - .14) / (TA - .14), 0, 1)); cejaM = -.2; fuegoM = .4; bocaM = .3; }
         else if (e === 'medio') { ojoM = C.t < .14 ? .12 : .12 + .33 * suave(clamp((C.t - .14) / .28, 0, 1)); cejaM = .4; fuegoM = .5; bocaM = .55; my = -.34; mx = Math.sin(C.t * 1.7) * .3; cabZ = .14 + Math.sin(C.t * 2) * .05; }
         else if (e === 'mira' || e === 'atrapa') {
-          ojoM = 1; glowM = 1; cejaM = -.45; fuegoM = .3; bocaM = .25; torsoX = -.04;
+          ojoM = 1; glowM = 1; cejaM = -.45; fuegoM = .3; bocaM = .42; torsoX = -.04;
           mx = Math.sin(t * 1.1) * .45; my = .22; cabY = mx * .35; cabX = -.06;
           if (e === 'atrapa') { const a = C.t; bocaM = a > .32 && a < 1.15 ? 1.6 : .3; cabX = a > .32 && a < 1.15 ? -.18 : -.06; brazoM = a > .2 && a < 1.2 ? 2 : 0; }
         } else if (e === 'cierra') { ojoM = 1 - suave(u); cejaM = .1; fuegoM = .5 + .4 * u; bocaM = .4; }
@@ -877,28 +945,28 @@
         ojo.mx += (mx - ojo.mx) * Math.min(1, dt * 5); ojo.my += (my - ojo.my) * Math.min(1, dt * 5); ojo.brazo += (brazoM - ojo.brazo) * Math.min(1, dt * 7);
         ojo.ach = Math.max(0, ojo.ach - dt * 2); ojo.salta = Math.max(0, ojo.salta - dt * 2.5);
         // aplicar
-        cara.parpado.rotation.x = .47 - 1.47 * ojo.k;
+        cara.parpado.rotation.x = .3 - 1.6 * ojo.k;
         cara.iris.rotation.set(ojo.my, ojo.mx, 0);
-        cara.mIris.emissiveIntensity = ojo.glow * (2.4 + .5 * Math.sin(tv * 11)); cara.mIris.color.set(ojo.glow > .5 ? '#ffd24a' : '#ffb300');
+        cara.mIris.emissiveIntensity = ojo.glow * (2.4 + .5 * Math.sin(tv * 11)); cara.mIris.color.set(ojo.glow > .5 ? '#ffd24a' : '#9a6232');
         cara.pupila.scale.set(.2 - ojo.glow * .07, .27 - ojo.glow * .04, .06);
         G.cab.rotation.x += (cabX - G.cab.rotation.x) * Math.min(1, dt * 6); G.cab.rotation.z += (cabZ - G.cab.rotation.z) * Math.min(1, dt * 6); G.cab.rotation.y += (cabY - G.cab.rotation.y) * Math.min(1, dt * 6);
         if (e === 'achu' && C.t < .1) G.cab.rotation.x = .3;
         G.torso.rotation.x += (torsoX - G.torso.rotation.x) * Math.min(1, dt * 5); G.torso.position.y = 1.1 + ojo.salta * .25 * Math.abs(Math.sin(tv * 20));
         cara.nariz.scale.setScalar(1 + ojo.nar * .25);
-        cara.cejas.forEach(c => { const s = c.userData.s, sus = e === 'sospecha' && s > 0 ? .25 : 0; c.rotation.z = -s * ojo.ceja * .9 + sus * s; c.position.y = 1.2 + (ojo.ceja > 0 ? ojo.ceja * .12 : ojo.ceja * .2) + sus * .4; });
-        cara.boca.scale.set(1 + Math.max(0, ojo.boca - 1) * .3, Math.max(.15, ojo.boca), 1);
+        cara.cejas.forEach(c => { const s = c.userData.s, sus = e === 'sospecha' && s > 0 ? .4 : 0; c.rotation.z = -s * ojo.ceja * (ojo.ceja > 0 ? .8 : 1.2) + sus * s; c.position.y = CEJA + (ojo.ceja > 0 ? ojo.ceja * .1 : ojo.ceja * .55); c.position.z = 1.42 + (ojo.ceja < 0 ? -ojo.ceja * .3 : 0); });
+        { const by = Math.max(.15, ojo.boca), bx = 1 + Math.max(0, ojo.boca - 1) * .3; cara.hueco.scale.set(bx, by, 1); cara.dientes.scale.set(bx * (.55 + .45 * Math.min(1, by)), 1, 1); cara.dientes.position.y = .3 * by - .07; }
         cara.orejas.forEach((o, i) => { o.rotation.z = (i ? -1 : 1) * (e === 'inquieto' && Math.sin(C.t * 7 + i * 2) > .7 ? .25 : 0) * (i ? 1 : -1); });
         // los brazos: dormido, uno en la barriga y otro en el piso; atrapando, señala; al final, los dos arriba
         cara.brazos.forEach((b, i) => {
-          const s = b.userData.s; let rx = -.42, rz = s * .32;
-          if (i === 1) { rx = -.95; rz = -s * .55; }
+          const s = b.userData.s; let rx = -.62, rz = s * .3;
+          if (i === 1) { rx = -.78; rz = s * .22; }
           if (ojo.brazo > 0 && ojo.brazo <= 1.5 && i === 0) { rx = -.4 - .9 * ojo.brazo + Math.sin(tv * 16) * .15 * ojo.brazo; rz = s * .9 * ojo.brazo; }        // se rasca la cabeza
           else if (ojo.brazo > 1.5 && ojo.brazo <= 2.5 && i === 0) { const k2 = ojo.brazo - 1; rx = -.42 - 1.05 * k2; rz = s * .1; }                          // señala hacia la cueva
           else if (ojo.brazo > 2.5) { rx = -.3; rz = s * (2.5 + .2 * Math.sin(tv * 14 + i)); }                                                                    // furioso, brazos arriba
           b.rotation.x += (rx - b.rotation.x) * Math.min(1, dt * 8); b.rotation.z += (rz - b.rotation.z) * Math.min(1, dt * 8);
         });
         // burbuja
-        const bs = ojo.bur * .58; burbuja.visible = bs > .03; if (burbuja.visible) { burbuja.scale.setScalar(bs); burbuja.position.set(.14 + bs * .25, -.56 - bs * .35, 1.74 + bs * .8); }
+        const bs = ojo.bur * .58; burbuja.visible = bs > .03; if (burbuja.visible) { burbuja.scale.setScalar(bs); burbuja.position.set(.15 + bs * .2, -.86 - bs * .3, 1.66 + bs * .75); }
         // zetas
         const ronca = e === 'duerme' || fase === 'podio';
         for (const z of zetas) {
@@ -1056,7 +1124,7 @@
         // al último le hace compañía una oveja
         const u = pod.items[pod.items.length - 1]; if (u && ord.length > 2) { const v = OV[0]; O[0].x = xs[ord.length - 1] + 1.7; O[0].s = -ZP + .9; O[0].yaw = PI * .7; v.g.rotation.y = -.8; }
         sn('fiesta');
-        co.x = 0; co.y = 2.6; co.z = ZP + 11; co.lx = 0; co.ly = 2.4; co.lz = ZP; encPodio();
+        co.x = 0; co.y = 2.6; co.z = ZP + 11; co.lx = 0; co.ly = 2.4; co.lz = ZP; co.fov = cm.fov = fovDe(); encPodio();
       }
       function encPodio() {
         const asp = cam.aspect, tf = Math.tan(cam.fov * PI / 360), ancho = (pod.items.length > 2 ? 4.4 : 3) + 2.3;

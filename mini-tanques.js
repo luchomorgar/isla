@@ -113,6 +113,7 @@
   function crea(X) {
     const jug = X.jug, n = jug.length, pr = X.prueba;
     const esc = new T.Scene(), cam = new T.PerspectiveCamera(36, 16 / 9, .5, 560);
+    let azCam = 0;   // hacia dónde mira la cámara (en celular parado, de costado): la palanca se gira igual
     const muros = MUROS, torres = TORRES.map((q, i) => ({ i, x: q[0], z: q[1], r: RTO, hp: 2 }));
 
     /* ---------- jugadores: cada quien en una esquina, al azar (así ningún asiento sale mejor que otro) ---------- */
@@ -499,7 +500,7 @@
     function tick(dt) {
       dt = Math.min(Math.max(dt, 0), .05); tv += dt;
       if (fase === 'juego' || fase === 'remate') {
-        if (fase === 'juego') for (const p of P) if (p.hum && p.vivo) { const e = X.ent.leer(p.i); p.ctl.x = e.x; p.ctl.z = e.y; if (e.ap || (e.a && p.cd <= 0)) p.ctl.fuego = true; }
+        if (fase === 'juego') for (const p of P) if (p.hum && p.vivo) { const e = X.ent.leer(p.i), g = MINI.gira(e.x, e.y, azCam); p.ctl.x = g[0]; p.ctl.z = g[1]; if (e.ap || (e.a && p.cd <= 0)) p.ctl.fuego = true; }
         let nh = 0, nhv = 0; for (let i = 0; i < n; i++) if (P[i].hum) { nh++; if (P[i].vivo) nhv++; }
         const prisa = fase === 'juego' && !pr && !X.demo && nh && !nhv ? 2.5 : 1;   // si ya no queda ninguna persona, lo demás pasa rápido
         if (prisa > 1 && !apuro) { apuro = true; X.ui.aviso('Avance rápido', '#6b7a8c', 1800); }
@@ -845,22 +846,15 @@
       tmp.forEach(g => g.dispose()); tmp.length = 0;
 
       /* ----- cámara: da una vuelta en la presentación y luego se queda donde se ve todo el corral ----- */
-      const J = { d: 30, z: 0 }, m = { az: .5, el: .55, d: 26, x: 0, y: .6, z: 0 }, co = Object.assign({}, m), EL = .93;
-      const EX = AX + 1.8, PTS = [[EX, 0, -AZ - 2.2], [-EX, 0, -AZ - 2.2], [EX + .35, 0, AZ + 1.6], [-EX - .35, 0, AZ + 1.6], [AX - 1, 2.9, -AZ + .9], [1 - AX, 2.9, -AZ + .9]], CB = { arr: 0, aba: 0 };
-      // ¿Cabe todo el corral mirando a (0, 0, zc) desde la distancia dd? Deja en CB cuánto sobra arriba (bajo el marcador) y abajo.
-      function cabe(zc, dd) {
-        cam.position.set(0, Math.sin(EL) * dd, zc + Math.cos(EL) * dd); cam.lookAt(0, 0, zc); cam.updateMatrixWorld();
-        const lx = 1 - 16 / W, ly1 = 1 - 2 * Math.min(Hh * .2, Hh <= 520 ? 46 : 66) / Hh, ly0 = -1 + 12 / Hh; let ok = true, y1 = -9, y0 = 9;
-        for (let k = 0; k < PTS.length; k++) { const q = PTS[k]; v3.set(q[0], q[1], q[2]).project(cam); if (v3.x < -lx || v3.x > lx || v3.y < ly0 || v3.y > ly1) ok = false; if (v3.y > y1) y1 = v3.y; if (v3.y < y0) y0 = v3.y; }
-        CB.arr = ly1 - y1; CB.aba = y0 - ly0; return ok;
-      }
-      // Lo más cerca que quepa, pero dejando el corral un poco abajo del centro: arriba queda el mar, y el marcador no tapa nada.
+      const J = { d: 30, x: 0, y: 0, z: 0, az: 0, el: .93 }, m = { az: .5, el: .55, d: 26, x: 0, y: .6, z: 0 }, co = Object.assign({}, m), EL = .93;
+      // el corral con sus paredes y lo alto de los letreros de vida de la fila de atrás
+      const EX = AX + 1.8, PTS = [[EX, 0, -AZ - 2.2], [-EX, 0, -AZ - 2.2], [EX + .35, 0, AZ + 1.6], [-EX - .35, 0, AZ + 1.6], [AX - 1, 2.9, -AZ + .9], [1 - AX, 2.9, -AZ + .9], [AX - 1, 2.9, AZ - .9], [1 - AX, 2.9, AZ - .9]];
+      let tEnc = 0;
+      // Lo más cerca posible con todo el corral en la zona libre (debajo del marcador, fuera de los botones). En celular parado
+      // el corral se ve de costado y más desde arriba: lo largo va hacia arriba y llena la pantalla.
       function ajusta() {
-        let mejor = 1e9; J.z = 0; J.d = 30;
-        for (let zc = -6; zc <= 2.51; zc += .25) {
-          let a = 5, b = 260; for (let k = 0; k < 22; k++) { const dd = (a + b) / 2; if (cabe(zc, dd)) b = dd; else a = dd; }
-          cabe(zc, b); const v = b * (1 + .4 * Math.abs(CB.aba - .55 * CB.arr)); if (v < mejor) { mejor = v; J.z = zc; J.d = b; }
-        }
+        const par = MINI.forma(W, Hh) < .4, mg = demo ? { arr: 8, aba: 8, izq: 6, der: 6 } : MINI.margenes(X.dom, { tactil: X.ent.humanos });
+        Object.assign(J, MINI.encuadre(cam, PTS, { az: par ? PI / 2 : 0, el: par ? 1.08 : EL, W, H: Hh, margen: mg })); azCam = J.az;
       }
       function pose() {
         const ce = Math.cos(co.el), se = Math.sin(co.el);
@@ -870,11 +864,12 @@
       }
       function camara(dt) {
         let vel = 3;
-        if (fase === 'intro') { m.az = -.5 + Math.sin(tv * .22) * .55; m.el = .5; m.x = 0; m.y = .8; m.z = 0; m.d = J.d * .8; vel = 5; }
-        else if (fase === 'remate' && tRem > 1.1 && ganador) { m.az = 0; m.el = .62; m.x = ganador.x; m.y = 1.1; m.z = ganador.z + .4; m.d = Math.max(11, 8 / Math.min(cam.aspect, 1.4)); vel = 3.2; }
+        tEnc -= dt; if (tEnc <= 0 && !pod) { tEnc = .5; ajusta(); }
+        if (fase === 'intro') { m.az = J.az - .5 + Math.sin(tv * .22) * .55; m.el = .5; m.x = 0; m.y = .8; m.z = 0; m.d = J.d * .8; vel = 5; }
+        else if (fase === 'remate' && tRem > 1.1 && ganador) { m.az = J.az; m.el = .62; m.x = ganador.x + Math.sin(J.az) * .4; m.y = 1.1; m.z = ganador.z + Math.cos(J.az) * .4; m.d = Math.max(11, 8 / Math.min(cam.aspect, 1.4)); vel = 3.2; }
         else {
           let sx = 0, sz = 0, k = 0; for (let i = 0; i < n; i++) if (P[i].vivo) { sx += P[i].x; sz += P[i].z; k++; }
-          m.az = demo ? Math.sin(tv * .13) * .1 : 0; m.el = EL; m.y = 0; m.x = k ? sx / k * .035 : 0; m.z = J.z + (k ? sz / k * .035 : 0); m.d = J.d; if (fase === 'cuenta') vel = 2.4;
+          m.az = J.az + (demo ? Math.sin(tv * .13) * .1 : 0); m.el = J.el; m.y = J.y; m.x = J.x + (k ? sx / k * .035 : 0); m.z = J.z + (k ? sz / k * .035 : 0); m.d = J.d; if (fase === 'cuenta') vel = 2.4;
         }
         const k = 1 - Math.exp(-dt * vel);
         co.el += (m.el - co.el) * k; co.d += (m.d - co.d) * k; co.x += (m.x - co.x) * k; co.y += (m.y - co.y) * k; co.z += (m.z - co.z) * k; co.az += angdif(co.az, m.az) * k;

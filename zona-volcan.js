@@ -35,8 +35,8 @@ MUNDO.zona('volcan', ctx => {
   const EV = Object.values(tab.E), ptsCam = []; EV.forEach(e => e.pts.forEach(p => { if (p.z < -38 && p.x > 8) ptsCam.push(p); }));
   const dCam = (x, z) => { let m = 1e9; for (const p of ptsCam) { const d = (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z); if (d < m) m = d; } return Math.sqrt(m); };
   const arista = (a, b) => tab.E[a.id + '>' + b.id];
-  const S0 = N[tab.entradaVolcan], CIMA = N[tab.cima], SP = tab.SP, PUERTA = N[tab.puertas[2]];
-  const X1 = N[tab.X1 != null ? tab.X1 : PUERTA.next[0]], QC0 = N[X1.next[0]], QL0 = N[X1.next[1]], QC1 = N[QC0.next[0]], X2 = N[tab.X2 != null ? tab.X2 : QC1.next[0]], TELA2 = N[X2.next[0]];
+  const S0 = N[tab.entradaVolcan], CIMA = N[tab.cima], SP = tab.SP, PUERTA = N[tab.puertas && tab.puertas[2] != null ? tab.puertas[2] : tab.cruces[2].n];   // la entrada de la quebrada (antes una puerta, ahora el cruce del atajo)
+  const X1 = N[tab.X1 != null ? tab.X1 : PUERTA.next[0]], QC0 = N[X1.next[0]], QL0 = N[X1.next[1]] || (tab.C3 || [X1]).reduce((a, b) => Math.hypot(b.x - 42.5, b.z + 58) < Math.hypot(a.x - 42.5, a.z + 58) ? b : a), QC1 = N[QC0.next[0]], X2 = N[tab.X2 != null ? tab.X2 : QC1.next[0]], TELA2 = N[X2.next[0]];
   // los tramos de camino del fin de la quebrada al pie de la espiral (de X2 a S0)
   const Q2E = (() => { const l = []; for (let n = X2; n && n !== S0 && l.length < 6; n = N[n.next[0]]) { const a = tab.E[n.id + '>' + n.next[0]]; if (a) l.push(a); } return l; })();
   const TESORO = N.find(n => n.zona === 3 && n.sub === 'tesoro'), TIENDA = SP.find(n => n.tipo === 'tienda'), ROBO = SP.find(n => n.tipo === 'robo');
@@ -275,6 +275,7 @@ MUNDO.zona('volcan', ctx => {
     const s1 = sitio(PUERTA, 4.6, { cam: 3.3, pref: (x, z) => (z > PUERTA.z ? 3 : 0) + (x < PUERTA.x ? 2 : 0) });
     if (s1) { const l = P.letrero('Quebrada de las Arañas', '#5a3a3a', '#fff1f1'); l.rotation.y = s1.ang + .5; F(at(l, s1.x, s1.y, s1.z)); ocupa(s1.x, s1.z, 1); nido(s1.x + 1.1, s1.z - .6, 3, .8); }
     // poste con dos flechas en la bifurcación
+    if (X1.next.length > 1) {   // (ya no: los postes de los cruces los pone mundo.js)
     const fx = (QC0.x + QL0.x + X1.x) / 3, fz = (QC0.z + QL0.z + X1.z) / 3; let p = { x: fx, z: fz }, mejor = 1e9;
     for (let dx = -3; dx <= 3; dx += .5) for (let dz = -3; dz <= 3; dz += .5) { const x = fx + dx, z = fz + dz, d = Math.hypot(x - X1.x, z - X1.z); if (dCam(x, z) >= 2.9 && d < mejor) { mejor = d; p = { x, z }; } }
     const g = new T.Group(), mira = Math.atan2(X1.x - p.x, X1.z - p.z);
@@ -282,7 +283,7 @@ MUNDO.zona('volcan', ctx => {
     const flecha = (txt, y, s, bg, fg) => { const f = new T.Group(); f.add(K.box(2.3, .66, .14, bg, { r: .3 }), at(P.rotulo(txt, 2.0, .5, bg, fg), 0, 0, .08)); const pt = K.box(.5, .5, .13, bg, { r: .2 }); pt.rotation.z = PI / 4; f.add(at(pt, s * 1.2, 0, 0)); f.position.set(s * .75, y, .1); f.rotation.y = -s * .22; return f; };
     const izq = ((QC0.x - p.x) * Math.cos(mira) - (QC0.z - p.z) * Math.sin(mira)) > 0 ? 1 : -1;   // de qué lado queda el atajo visto desde la casilla
     g.add(flecha('ATAJO', 2.55, izq, '#e8364a', '#ffffff'), flecha('CAMINO LARGO', 1.8, -izq, '#3b5bdb', '#ffffff'));
-    g.rotation.y = mira; F(at(g, p.x, alto(p.x, p.z) - .1, p.z)); ocupa(p.x, p.z, 1);
+    g.rotation.y = mira; F(at(g, p.x, alto(p.x, p.z) - .1, p.z)); ocupa(p.x, p.z, 1); }
     // pilares de bienvenida. Antes sostenían una telaraña por encima del camino, pero el pilar de la derecha y la tela le tapaban el muñeco a la cámara
     // en las dos casillas de la bifurcación: ese pilar queda en un tocón bajo y la telaraña de bienvenida pasa a la pared de la cuña, detrás del poste
     // (se ve de frente al llegar y ya no se cruza con ninguna cámara)

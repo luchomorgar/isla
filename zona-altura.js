@@ -21,7 +21,8 @@ MUNDO.zona('altura', ctx => {
   const NEG = '#16161d', IND = '#4f46e5', LIMA = '#d6f25a', AZB = '#0b3fa8', NAR = '#ff7a00';
   // luces (faroles, balizas): son marcas; al final se dibujan todas juntas en una sola malla instanciada
   const foco = (r, c, f = 2.2, tipo = 0) => { const o = new T.Object3D(); o.userData.foco = { r, c, f, tipo }; return o; }, LUZ = { im: null, bal: [], est: [], pinta: null };
-  const A = tab.A, NA = A.length, ed = i => tab.E[A[i].id + '>' + A[(i + 1) % NA].id];
+  // A: el lazo de la ciudad como era (aceras, faroles, semáforos); AR: las casillas de verdad de la carrera en La Altura
+  const LZ = tab.lazoA, AR = tab.A, A = LZ ? LZ.nodos : AR, NA = A.length, ed = i => LZ ? LZ.aristas[i] : tab.E[A[i].id + '>' + A[(i + 1) % NA].id];
   // los desvíos nuevos: la mina (al oeste) y el aeropuerto de El Alto (al este, lo decora otro archivo)
   const MI = tab.MI || [], EA = tab.EA || [], MIP = [], BOCA = (tab.LLANOS || []).find(l => l.n === 'bocamina') || { x: -60.5, z: -54.5, r: 4.5, y: 25.2 };
   { const ids = new Set(MI.map(n => n.id)); for (const e of Object.values(tab.E)) if (ids.has(e.a) || ids.has(e.b)) for (const p of e.pts) MIP.push(p); }
@@ -775,7 +776,7 @@ MUNDO.zona('altura', ctx => {
     pp(g, PAD.x, PAD.z, 0, { y: yPAD }); for (const dx of [-2.7, 0, 2.7]) ocupa(PAD.x + dx, PAD.z, 2.3);
   }
   // el rincón del trading: escritorio con pantallas de velas, la silla, las tazas de café y el tablero grande
-  const nTra = A.find(n => n.sub === 'trading'), TRA = { x: 15.0, z: -43.4, ry: -2.6 }, yTRA = piso(TRA.x, TRA.z) - .03;
+  const nTra = AR.find(n => n.sub === 'trading'), TRA = { x: 15.0, z: -43.4, ry: -2.6 }, yTRA = piso(TRA.x, TRA.z) - .03;
   const MONS = [[-.98, 1.42, -.1, .34, 'velas'], [0, 1.42, -.24, 0, 'velas2'], [.98, 1.42, -.1, -.34, 'velas'], [0, 2.1, -.3, 0, 'velas2']];
   {
     const g = new T.Group(), ne = '#27323f';
@@ -793,7 +794,7 @@ MUNDO.zona('altura', ctx => {
   }
   // arco de bienvenida, arriba de la escalera que viene del valle
   {
-    const e = tab.E[tab.S2[tab.S2.length - 1].id + '>' + A[0].id];
+    const e = tab.E[tab.S2[tab.S2.length - 1].id + '>' + AR[0].id];
     if (e) {
       const p = e.pts[6], a = e.pts[5], b = e.pts[7], dir = Math.atan2(b.x - a.x, b.z - a.z), g = new T.Group(), txt = 'Bienvenidos a La Altura\n4.000 msnm', t2 = rot(txt); t2.rotation.y = PI;
       for (const sx of [1, -1]) g.add(at(tubo(.2, .24, 6.6, BL, 0, 10), sx * 2.5, 2.3, 0), at(tubo(.44, .52, .5, TEAL, 0, 10), sx * 2.5, .05, 0), at(tubo(.3, .3, .2, TEAL, 0, 10), sx * 2.5, 3.6, 0), at(bola(.3, ORO, BRI), sx * 2.5, 5.75, 0));
@@ -897,8 +898,8 @@ MUNDO.zona('altura', ctx => {
     return { OE, OW, aros };
   })();
   // camino de losas y letrero de cada parada
-  A.filter(n => n.tipo === 'teleferico').forEach((n, k) => {
-    const O = k ? TELE.OW : TELE.OE, q = sitio(n, 3.3, 3.0, k ? [-1.7, 1.7, -2.6, 2.6, 0] : [1.7, -1.7, 2.6, -2.6, 0]);
+  AR.filter(n => n.tipo === 'teleferico' || n.estacion).forEach(n => {
+    const k = Math.hypot(n.x - TELE.OW.x, n.z - TELE.OW.z) < Math.hypot(n.x - TELE.OE.x, n.z - TELE.OE.z) ? 1 : 0, O = k ? TELE.OW : TELE.OE, q = sitio(n, 3.3, 3.0, k ? [-1.7, 1.7, -2.6, 2.6, 0] : [1.7, -1.7, 2.6, -2.6, 0]);
     if (q) pp(letrero('TELEFÉRICO', TEAL), q.x, q.z, .5, { ry: q.ang });
     const dx = O.x - n.x, dz = O.z - n.z, L = Math.hypot(dx, dz); for (let s = 2.6; s < L - 3.4; s += 1.15) { const x = n.x + dx / L * s, z = n.z + dz / L * s, l = box(1.5, .1, .8, AMA); l.rotation.y = Math.atan2(dx, dz); pp(l, x, z, .5, { y: piso(x, z) + .02 }); }
   });
@@ -922,7 +923,7 @@ MUNDO.zona('altura', ctx => {
   });
   // el zorro ladrón: asoma detrás de un buzón con su costal de monedas
   {
-    const n = A.find(q => q.tipo === 'robo'), q = lado(n, 3.5, 1, .4), y0 = piso(q.x, q.z), c = '#e8793a', c2 = '#fff3e0', os = '#2b2530', g = new T.Group();
+    const n = AR.find(q => q.tipo === 'robo'), q = lado(n, 3.5, 1, .4), y0 = piso(q.x, q.z), c = '#e8793a', c2 = '#fff3e0', os = '#2b2530', g = new T.Group();
     g.add(at(elip(.5, .62, .46, c), 0, .72, 0), at(elip(.3, .42, .2, c2, 0, gB8), 0, .68, .32), at(tubo(.16, .18, .34, os, 0, 6), .24, .17, .08), at(tubo(.16, .18, .34, os, 0, 6), -.24, .17, .08));
     const br = tubo(.11, .11, .6, c, 0, 6); br.rotation.z = 1.1; g.add(at(br, .52, .9, .12), at(bola(.13, os), .8, 1.02, .12));
     const mn = tubo(.17, .17, .05, ORO, BRI, 8); mn.rotation.x = PI / 2; g.add(at(elip(.42, .46, .4, '#c9a877'), 1.05, .5, .2), at(tubo(.12, .2, .22, '#b08d5c', 0, 6), 1.05, .98, .2), at(mn, 1.05, .55, .6));
@@ -936,7 +937,7 @@ MUNDO.zona('altura', ctx => {
   }
   // el peñasco del derrumbe, en la orilla de la meseta
   const CANCHA = (() => { let mej = null, mej0 = null; for (let x = -70; x <= -52; x += 2) for (let z = -52; z <= -30; z += 2) { let a = 1e9, b = -1e9; for (const dx of [-4.5, 0, 4.5]) for (const dz of [-2.8, 0, 2.8]) { const h = alto(x + dx, z + dz); a = Math.min(a, h); b = Math.max(b, h); } if (ter.bio(x, z) !== 6) continue; const it = { x, z, d: b - a, y: b }; if (!mej0 || it.d < mej0.d) mej0 = it; if (!cercaMina(x, z, 6.5) && (!mej || it.d < mej.d)) mej = it; } return mej || mej0; })();
-  const nDer = [...A, ...(tab.MI || [])].find(n => n.sub === 'derrumbe'), enMina = MI.includes(nDer), qDer = (() => {
+  const nDer = [...AR, ...(tab.MI || [])].find(n => n.sub === 'socavon' || n.sub === 'derrumbe'), enMina = MI.includes(nDer), qDer = (() => {
     if (enMina) { let m = null; for (const r of [6.2, 7.0, 5.6]) for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, x = nDer.x + Math.sin(a) * r, z = nDer.z + Math.cos(a) * r, h = alto(x, z), cx = x - CANCHA.x, cz = z - CANCHA.z; if (dDe(MIP, x, z) > 5.2 && Math.hypot(x - BOCA.x, z - BOCA.z) > BOCA.r + 3 && !(Math.abs(cx) < 7.6 && cz > -5.9 && cz < 7.8) && (!m || h > m.y)) m = { x, z, y: h, ang: Math.atan2(nDer.x - x, nDer.z - z) }; } if (m) return m; }
     let q = lado(nDer, 5.4, -1); for (const d of [6.2, 5.8, 5.4, 5.0]) { q = lado(nDer, d, -1); if (alto(q.x, q.z) > nDer.y - 1.2) break; } return q; })();
   {

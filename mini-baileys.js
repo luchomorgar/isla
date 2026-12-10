@@ -225,6 +225,7 @@
   function crea(X) {
     const jug = X.jug, n = jug.length, pr = X.prueba, nh = Math.max(1, n - 1), A = AJ[Math.min(3, nh)], M = mapa(A.hue);
     const esc = new T.Scene(), cam = new T.PerspectiveCamera(40, 16 / 9, .4, 700);
+    let azCam = 0;   // hacia dónde mira la cámara (en celular parado, de costado): la palanca se gira igual
 
     /* ---------- ¿quién es Baileys? ---------- */
     let ip;
@@ -628,7 +629,7 @@
     function tick(dt) {
       dt = Math.min(Math.max(dt, 0), .05); tv += dt;
       if (fase === 'juego' || fase === 'remate') {
-        if (fase === 'juego') for (const p of P) if (p.hum) { const e = X.ent.leer(p.i); p.ctl.x = e.x; p.ctl.z = e.y; if (e.ap) p.ctl.ap = true; }
+        if (fase === 'juego') for (const p of P) if (p.hum) { const e = X.ent.leer(p.i), g = MINI.gira(e.x, e.y, azCam); p.ctl.x = g[0]; p.ctl.z = g[1]; if (e.ap) p.ctl.ap = true; }
         frena = Math.max(0, frena - dt); acum += dt * lento * (frena > 0 ? .35 : 1); let k = 0; while (acum >= PASO && k++ < 16 && !hecho) { paso(PASO); acum -= PASO; }
       }
       if (fase === 'remate' && !pr) {
@@ -1029,24 +1030,16 @@
       }
 
       /* ---------- cámara: siempre desde el frente y arriba; se acerca o se aleja para que se vean todos ---------- */
-      const EL = .96, co = { x: 0, y: 0, z: 0, d: 30, el: EL, az: 0 }, mt = { x: 0, y: 0, z: 0, d: 30, el: EL, az: 0 }, camP = new T.PerspectiveCamera(), CAJ = [0, 0, 0, 0];
-      let tocaBajo = 0;
-      function mideCaja(cx, cz, d, el, out) {
-        camP.fov = cam.fov; camP.aspect = cam.aspect; camP.updateProjectionMatrix();
-        camP.position.set(cx, Math.sin(el) * d, cz + Math.cos(el) * d); camP.lookAt(cx, 0, cz); camP.updateMatrixWorld(true);
-        let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
-        for (const [x, y, z] of [[CAJ[0], 0, CAJ[3]], [CAJ[1], 0, CAJ[3]], [CAJ[0], 1.9, CAJ[2]], [CAJ[1], 1.9, CAJ[2]], [CAJ[0], 0, CAJ[2]], [CAJ[1], 0, CAJ[2]]]) { v3.set(x, y, z).project(camP); x0 = Math.min(x0, v3.x); x1 = Math.max(x1, v3.x); y0 = Math.min(y0, v3.y); y1 = Math.max(y1, v3.y); }
-        out[0] = x0; out[1] = x1; out[2] = y0; out[3] = y1; return out;
-      }
-      const EX = [0, 0, 0, 0];
-      // Encuadra la caja [x0, x1] × [z0, z1] (con la altura de las cabezas atrás), sin taparse con el marcador ni con los botones.
+      const EL = .96, co = { x: 0, y: 0, z: 0, d: 30, el: EL, az: 0 }, mt = { x: 0, y: 0, z: 0, d: 30, el: EL, az: 0 };
+      let tocaBajo = 0, par = false, mg = { arr: 8, aba: 8, izq: 6, der: 6 }, tMg = 0;
+      // la zona libre: debajo del marcador (y de las etiquetas que se quedan pegadas a él) y fuera de los botones
+      function mide() { par = MINI.forma(W, Hh) < .4; if (conDom) { mg = MINI.margenes(X.dom, { hud: '.ab-hud', tactil: X.ent.humanos, extra: { arr: hudAb ? 26 : 0 } }); if (tocaBajo && !par) mg.aba = Math.max(mg.aba, 14); } }
+      // Encuadra la caja [x0, x1] × [z0, z1] (con la altura de las cabezas) lo más cerca posible en la zona libre.
+      // En el celular parado el jardín se ve de costado y más desde arriba: lo largo va hacia arriba y llena la pantalla.
       function encuadra(x0, x1, z0, z1, el, out) {
-        const ar = 1 - 2 * Math.min(.3, (hudAb + 34) / Hh), ab = -1 + 2 * Math.min(.3, (tocaBajo + 26) / Hh), la = .93;
-        let cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; CAJ[0] = x0; CAJ[1] = x1; CAJ[2] = z0; CAJ[3] = z1;
-        let d0 = 4, d1 = 120;
-        for (let i = 0; i < 22; i++) { const d = (d0 + d1) / 2, e = mideCaja(cx, cz, d, el, EX); if (e[1] - e[0] <= 2 * la && e[3] - e[2] <= ar - ab) d1 = d; else d0 = d; }
-        for (let k = 0; k < 3; k++) { const e = mideCaja(cx, cz, d1, el, EX), m = (e[2] + e[3]) / 2, obj = (ar + ab) / 2, esc2 = (z1 - z0 + .01) / Math.max(.05, e[3] - e[2]); cz -= (m - obj) * esc2; }
-        out.x = cx; out.z = cz; out.d = d1; out.el = el; out.az = 0;
+        const pts = [[x0, 0, z0], [x1, 0, z0], [x0, 0, z1], [x1, 0, z1], [x0, 1.9, z0], [x1, 1.9, z0], [x0, 1.9, z1], [x1, 1.9, z1]];
+        const r = MINI.encuadre(cam, pts, { az: par ? PI / 2 : 0, el: par ? 1.1 : el, W, H: Hh, margen: mg });
+        out.x = r.x; out.z = r.z; out.d = r.d; out.el = r.el; out.az = r.az; azCam = r.az;
       }
       function pose() {
         const ce = Math.cos(co.el), se = Math.sin(co.el);
@@ -1058,16 +1051,17 @@
       function camara(dt) {
         if (fase === 'podio') return;
         let vel = 2.2;
-        if (fase === 'intro') { mt.az = Math.sin(tv * .16 - .5) * .42; mt.el = .5; mt.d = 30 / Math.min(1, cam.aspect / 1.5); mt.x = 0; mt.z = -1.2; vel = 4; }
+        tMg -= dt; if (tMg <= 0) { tMg = .5; mide(); }
+        if (fase === 'intro') { mt.az = Math.sin(tv * .16 - .5) * .42; mt.el = .5; mt.d = Math.min(30 / Math.min(1, cam.aspect / 1.5), 44); mt.x = 0; mt.z = -1.2; vel = 4; }
         else if (fase === 'cuenta' && tv - tCuenta < 1.1) { mt.az = .35; mt.el = .5; mt.d = 5.2; mt.x = B.x - .9; mt.z = B.z - .7; vel = 6; }
         else if (fase === 'remate' && tRem > .25) {
           const fx = perro.raiz.position.x, fz = perro.raiz.position.z, an = Math.min(1, cam.aspect / 1.4);
-          mt.az = atrapo ? .22 : -.18; mt.el = .8; mt.d = 10 / an; mt.x = fx; mt.z = fz - 1.1; vel = 2.4;
+          mt.az = azCam + (atrapo ? .22 : -.18); mt.el = .8; mt.d = 10 / Math.max(an, .55); mt.x = fx; mt.z = fz - 1.1; vel = 2.4;
         } else {
           // la caja de todos (y del premio), con su margen y nunca más chica que 16 × 9 m; sin irse lejos del jardín
           const l = P.map(p => [p.x, p.z]); if (PR.est === 3) l.push([PR.x1, PR.z1]); let [x0, x1, z0, z1] = cajaDe(...l);
           x0 -= 1.6; x1 += 1.6; z0 -= 1.4; z1 += 1.1;
-          const mw = Math.min(2 * CX + 1, 21), md = Math.min(2 * CZ + 1, cam.aspect > 1.9 ? 10.5 : 12.5);
+          const mw = par ? 15 : Math.min(2 * CX + 1, 21), md = par ? 10 : Math.min(2 * CZ + 1, cam.aspect > 1.9 ? 10.5 : 12.5);
           if (x1 - x0 < mw) { const c = (x0 + x1) / 2; x0 = c - mw / 2; x1 = c + mw / 2; } if (z1 - z0 < md) { const c = (z0 + z1) / 2; z0 = c - md / 2; z1 = c + md / 2; }
           const lx = CX + 1.2, lz0 = -CZ - 1.4, lz1 = CZ + 1.6;
           if (x0 < -lx) { x1 += -lx - x0; x0 = -lx; } if (x1 > lx) { x0 -= x1 - lx; x1 = lx; } if (z0 < lz0) { z1 += lz0 - z0; z0 = lz0; } if (z1 > lz1) { z0 -= z1 - lz1; z1 = lz1; }
@@ -1306,7 +1300,7 @@
         cuadro, podio, roles,
         tam(w, h) {
           W = w; Hh = h; cam.aspect = w / h; cam.updateProjectionMatrix(); mideHud();
-          const e = X.dom.querySelector('.mn-emb'); tocaBajo = e && e.offsetParent ? 40 : 0;
+          const e = X.dom.querySelector('.mn-emb'); tocaBajo = e && e.offsetParent ? 40 : 0; mide();
           if (pod) encPodio(); else { camara(0); Object.assign(co, mt); pose(); }
         },
         muestraHud() { armaHud(); if (hud) { hud.hidden = false; mideHud(); } },

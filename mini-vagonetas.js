@@ -3,12 +3,12 @@
    Dentro de Minas Sinchi todos van en vagonetas, en fila, por un mismo riel. En cada cruce el riel se abre en tres túneles
    (izquierda, centro y derecha) y hay 5 segundos para elegir uno; se puede cambiar de idea hasta que se acaba el tiempo.
    Los túneles salen a tres puentes de madera sobre un pozo hondísimo, y a uno de los puentes le falta el riel: quien lo eligió
-   se cae (desde el tercer cruce, si quedan tres o más, son dos los puentes rotos). Cada caída cuesta un casco y sin cascos
+   se cae (desde el tercer cruce, si quedan tres o más, y desde el cuarto siempre, son dos los puentes rotos). Cada caída cuesta un casco y sin cascos
    quedas fuera; el orden en que quedan fuera da los lugares (si caen dos en el mismo cruce, sale antes quien llega antes al
    borde: la fila se sortea en cada cruce). Si en un cruce se fueran a quedar fuera todos los que siguen, las vagonetas frenan
    al borde, "¡Se salvaron todos!", y el cruce se repite. Gana quien siga rodando al final.
-   Pistas: a veces la mina avisa (murciélagos que salen de un túnel, piedritas que caen, un farol que se apaga). Casi siempre
-   es un túnel roto, pero no siempre. Las máquinas eligen al azar; las normales y las difíciles a veces ven las pistas.
+   Es pura suerte: no hay ninguna pista (los tres túneles se ven y suenan igual hasta que se prende la luz de los puentes) y las
+   máquinas eligen al azar en todos los niveles; el nivel solo cambia qué tan rápido se deciden.
    Cámara: en el cruce, desde atrás de la fila mirando las tres bocas; luego un corte al pozo, la luz va avanzando por los
    puentes junto con las vagonetas, y quien cae lo hace en cámara lenta, con la cámara bajando tras él. */
 (() => {
@@ -21,17 +21,10 @@
   const T_ELIGE = 5, T_YA = .65, T_OSC = .7, T_ALIVIO = .8, T_SALE = .4, T_RESC = 2.3, RMAX = 8;
   const ADELANTE = 4.6;                             // la luz va por los puentes este tanto delante de la primera vagoneta
   const CASCOS = n => 2;                            // cascos de cada quien
-  const ROTOS = (r, k) => k >= 4 || (k >= 3 && r >= 2) || r >= 6 ? 2 : 1;   // puentes sin riel en el cruce r, con k vagonetas
-  const P_ROTO = .5, P_FALSA = .15;                 // qué tan seguido avisa un túnel roto y qué tan seguido uno bueno da una falsa alarma
-  const TIPOS = ['murcielagos', 'piedras', 'farol'];
-  // Máquinas: t0..t1 = cuándo eligen (s), ve = ven una pista, cambia = cambian de idea si la pista sale en su túnel después de elegir.
-  // El nivel 3 no es de nadie: es la "persona atenta" que usan las pruebas (espera a ver si hay pistas y casi siempre las ve).
-  const NIV = [
-    { t0: .5, t1: 2.3, ve: 0, cambia: 0 },
-    { t0: .8, t1: 2.9, ve: .35, cambia: .3 },
-    { t0: 1.2, t1: 3.4, ve: .7, cambia: .6 },
-    { t0: 3.1, t1: 3.5, ve: .9, cambia: 1 }
-  ];
+  // puentes sin riel en el cruce r, con k vagonetas: los dos primeros cruces solo uno (así casi nunca se acaba en 25 s), después dos si quedan 3 o más
+  const ROTOS = (r, k) => r <= 2 ? 1 : k >= 3 || r >= 4 ? 2 : 1;
+  // Máquinas: t0..t1 = cuándo eligen (s); siempre al azar. El nivel 3 no es de nadie: lo usan las pruebas (elige tarde, como una persona).
+  const NIV = [{ t0: .5, t1: 2.3 }, { t0: .8, t1: 2.9 }, { t0: 1.2, t1: 3.4 }, { t0: 3.1, t1: 3.5 }];
   const NOMB = ['izquierda', 'centro', 'derecha'];
   const sm = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
   // x del riel del ramal b (-1, 0, 1) a la altura z
@@ -131,10 +124,10 @@
     const jug = X.jug, n = jug.length, pr = X.prueba;
     const esc = new T.Scene(), cam = new T.PerspectiveCamera(50, 16 / 9, .3, 260);
     const CAS = CASCOS(n);
-    const P = jug.map((j, i) => ({ j, i, hum: j.humano, per: j.humano, niv: j.niv == null ? X.nivel : clamp(j.niv | 0, 0, 3), cas: CAS, vivo: true, el: -1, tEl: -1, auto: false, fila: i, x: 0, z: ZE, cae: null, caidas: 0, tF: 0, rF: 0, ia: { tDec: 0, ve: [0, 0, 0], listo: false } }));
+    const P = jug.map((j, i) => ({ j, i, hum: j.humano, per: j.humano, niv: j.niv == null ? X.nivel : clamp(j.niv | 0, 0, 3), cas: CAS, vivo: true, el: -1, tEl: -1, auto: false, fila: i, x: 0, z: ZE, cae: null, caidas: 0, tF: 0, rF: 0, ia: { tDec: 0, listo: false } }));
     const PER = P.filter(p => p.per);
     let fase = pr || X.demo ? 'llega' : 'intro', t = 0, tf = 0, tv = 0, ronda = 0, zL = 13, v = 0, lento = 1, tLento = 0, hecho = false, orden = null, finOk, V = null, ganador = null, tRem = 0, podioYa = false, trampa = null, prisa = false, nResc = 0, tope = false;
-    const R = { roto: [0, 0, 0], zR: [-1e9, -1e9, -1e9], pista: [null, null, null], nb: 1, rescate: false, vivos: [], cayeron: [], tUlt: 99, tTodos: -1, zStop: 0, frena: false, ola: ZC + 3 };
+    const R = { roto: [0, 0, 0], zR: [-1e9, -1e9, -1e9], nb: 1, rescate: false, vivos: [], cayeron: [], tUlt: 99, tTodos: -1, zStop: 0, frena: false, ola: ZC + 3 };
     const fin = new Promise(r => { finOk = r; }), fuera = [];
 
     /* ---------- cada cruce ---------- */
@@ -147,22 +140,18 @@
       if (trampa) { R.roto = trampa.slice(); R.nb = R.roto.reduce((a, b) => a + b, 0); trampa = null; }
       for (let k = 0; k < 3; k++) R.zR[k] = R.roto[k] ? ZC - 5 - Math.random() * (ZC - ZF - 9.5) : -1e9;
       R.zMin = Math.min(...R.zR.filter(z => z > -1e8));
-      let np = 0; R.pista = [null, null, null];
-      for (const k of baraja([0, 1, 2])) if (np < 2 && Math.random() < (R.roto[k] ? P_ROTO : P_FALSA)) { R.pista[k] = { tipo: TIPOS[Math.floor(Math.random() * 3)], t: rr(.7, 3.1), ya: false }; np++; }
-      for (const p of vs) if (!p.hum) { const L = NIV[p.niv]; p.ia.tDec = rr(L.t0, L.t1); p.ia.ve = [0, 0, 0]; p.ia.listo = false; }
+      for (const p of vs) if (!p.hum) { const L = NIV[p.niv]; p.ia.tDec = rr(L.t0, L.t1); p.ia.listo = false; }
       if (ronda > 1) { zL = 10; v = V_LLEGA; }
       for (const p of vs) { p.z = zL + p.fila * D; p.x = 0; }
       if (V) V.ronda();
     }
     function eligeTick() {
-      for (let k = 0; k < 3; k++) { const q = R.pista[k]; if (q && !q.ya && tf >= q.t) { q.ya = true; if (V) V.pista(k, q.tipo); for (const p of R.vivos) if (!p.hum) iaVe(p, k); } }
       for (const p of R.vivos) if (!p.hum && !p.ia.listo && tf >= p.ia.tDec) { p.ia.listo = true; elige(p, iaElige(p)); }
       const todos = R.vivos.every(p => p.el >= 0);
       if (todos && R.tTodos < 0) R.tTodos = tf;
       if (tf >= T_ELIGE || (todos && tf - R.tTodos >= T_YA && tf >= 1.1)) cierra();
     }
-    function iaVe(p, k) { const L = NIV[p.niv]; if (Math.random() < L.ve) { p.ia.ve[k] = 1; if (p.ia.listo && p.el === k && Math.random() < L.cambia) elige(p, iaElige(p)); } }
-    function iaElige(p) { const l = [0, 1, 2].filter(k => !p.ia.ve[k]), o = l.length ? l : [0, 1, 2]; return o[Math.floor(Math.random() * o.length)]; }
+    const iaElige = () => Math.floor(Math.random() * 3);   // al azar, sin pistas: pura suerte
     function elige(p, k) { if (fase !== 'elige' || !p.vivo || p.el === k) return; p.el = k; p.tEl = tf; if (V) V.elige(p, k); }
     function cierra() {
       for (const p of R.vivos) if (p.el < 0) { p.el = Math.floor(Math.random() * 3); p.auto = true; if (V) V.elige(p, p.el, true); }
@@ -181,7 +170,7 @@
     }
     function remata(g) {
       fase = 'remate'; tRem = 0; ganador = g;
-      const quedan = P.filter(p => p.vivo && p !== g).sort((a, b) => b.cas - a.cas || a.caidas - b.caidas || Math.random() - .5);
+      const quedan = baraja(P.filter(p => p.vivo && p !== g)).sort((a, b) => b.cas - a.cas || a.caidas - b.caidas);   // empates al azar: se baraja y se ordena estable
       orden = [g.i, ...quedan.map(p => p.i), ...fuera.slice().reverse().map(p => p.i)];
       if (pr) { hecho = true; finOk(orden); return; }
       // quien gana aparece (tras un fundido) llegando al otro lado, donde esperan Frida y Baileys
@@ -191,7 +180,7 @@
     function finRonda() {
       const vs = P.filter(p => p.vivo);
       if (vs.length <= 1) return remata(vs[0] || fuera[fuera.length - 1], true);
-      if (ronda >= RMAX) { tope = true; vs.sort((a, b) => b.cas - a.cas || a.caidas - b.caidas || Math.random() - .5); return remata(vs[0], true); }
+      if (ronda >= RMAX) { tope = true; baraja(vs).sort((a, b) => b.cas - a.cas || a.caidas - b.caidas); return remata(vs[0], true); }
       nuevaRonda();
     }
 
@@ -230,7 +219,7 @@
         p.z = zL + p.fila * D; p.x = via(p.el >= 0 ? p.el - 1 : 0, p.z);
         if (fase === 'revela' && !R.rescate && p.el >= 0 && R.roto[p.el] && p.z <= R.zR[p.el] + .55) caen.push(p);
       }
-      if (caen.length) { caen.sort((a, b) => (a.z - R.zR[a.el]) - (b.z - R.zR[b.el]) || Math.random() - .5); caen.forEach(cae); }
+      if (caen.length) { baraja(caen).sort((a, b) => (a.z - R.zR[a.el]) - (b.z - R.zR[b.el])); caen.forEach(cae); }
     }
 
     function tick(dt) {
@@ -578,23 +567,12 @@
       const palanca = new T.Group(); palanca.position.set(-1.85, .72, 1.3); grA.add(palanca);
       { const g = funde([pz(gCil, FIE, 0, .45, 0, 0, 0, 0, .05, .9, .05), pz(gBola, '#e03131', 0, .92, 0, 0, 0, 0, .12)]); const m = new T.Mesh(g, mPieza); palanca.add(m); }
 
-      /* ---------- los faroles de las bocas (para la pista del farol que se apaga) ---------- */
+      /* ---------- los faroles de las bocas: los tres iguales, siempre prendidos (no dan pistas) ---------- */
       const FB = focos.slice(6, 9);   // los tres faroles de las bocas de la primera sala
       const gHalo = parche(1, 1, 2, 386, 126, 510); propios.push(gHalo);
-      const halosB = BOCAS.map((b, k) => { const m = new T.Mesh(gHalo, new T.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, blending: T.AdditiveBlending, color: '#ffb35a' })); propios.push(m.material); m.position.set(FB[k].x, FB[k].y, FB[k].z + .15); m.scale.setScalar(1.7); grA.add(m); return m; });
-      const pistaV = [0, 1, 2].map(() => ({ tipo: null, t: 0 }));
-
-      /* ---------- murciélagos ---------- */
-      const gMur = (() => {
-        const l = [pz(gBola, '#2b2236', 0, 0, 0, 0, 0, 0, .1, .09, .14), pz(gBola, '#2b2236', 0, .05, .12, 0, 0, 0, .07)];
-        const ala = new T.BufferGeometry(); ala.setAttribute('position', new T.Float32BufferAttribute([0, 0, .06, .42, .08, -.02, 0, 0, -.1, .42, .08, -.02, .3, -.05, -.14, 0, 0, -.1], 3)); ala.computeVertexNormals(); tmp.push(ala);
-        l.push(pz(ala, '#3a2e48', .05, 0, 0), pz(ala, '#3a2e48', -.05, 0, 0, 0, 0, 0, -1, 1, 1));
-        return funde(l);
-      })();
-      const mMur = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }); propios.push(mMur);
-      const NMUR = 14, murs = new T.InstancedMesh(gMur, mMur, NMUR); murs.frustumCulled = false; murs.visible = false; grA.add(murs);
-      const MUR = []; for (let i = 0; i < NMUR; i++) MUR.push({ t: -1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, f: 0 });
-      function sueltaMur(k) { const x0 = BOCAS[k].x; MUR.forEach((m, i) => { m.t = -i * .06; m.x = x0 + ra(-.6, .6); m.y = ra(1, 2.4); m.z = ZB - .6; m.vx = ra(-2.6, 2.6); m.vy = ra(1.2, 3.4); m.vz = ra(3.5, 6.5); m.f = ra(0, 6); }); murs.visible = true; }
+      const mHaloB = new T.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, blending: T.AdditiveBlending, color: '#ffb35a', opacity: .8 }); propios.push(mHaloB);
+      BOCAS.forEach((b, k) => { const m = new T.Mesh(gHalo, mHaloB); m.position.set(FB[k].x, FB[k].y, FB[k].z + .15); m.scale.setScalar(1.7); grA.add(m); });
+      const rotaV = [0, 0, 0];   // la punta rota de cada puente ya se mostró (chispas al llegar la luz)
 
       /* ---------- vagonetas y muñecos ---------- */
       const mVag = new T.MeshStandardMaterial({ vertexColors: true, roughness: .42, metalness: .15, envMapIntensity: .6 }); propios.push(mVag);
@@ -756,19 +734,38 @@
       const co = { x: 0, y: 6, z: 20, lx: 0, ly: 1, lz: 0, fov: 50 }, cm = Object.assign({}, co);
       let sigue = null, corte = false, fijo = false;
       const fovPara = (f, ancho) => cam.aspect >= ancho ? f : clamp(2 * Math.atan(Math.tan(f * PI / 360) * ancho / cam.aspect) * 180 / PI, f, 92);
+      // Celular parado: las tres bocas y la fila de vagonetas, lo más cerca posible entre el reloj de arriba y los botones de abajo
+      // (con el encuadre común de minis.js). Los márgenes se miden cada medio segundo y se guarda el mayor (el reloj se esconde a ratos).
+      const PP = [], mgP = { arr: 0, aba: 0, izq: 6, der: 6 }; let tMg = 0;
+      function encParado(zA, zB, el, y) {
+        tMg -= 1 / 60;
+        if (tMg <= 0 && conDom) {
+          tMg = .5; const r = X.dom.getBoundingClientRect(), m = MINI.margenes(X.dom, { hud: '.mn-hud, .vg-reloj' }); mgP.arr = Math.max(mgP.arr, m.arr); mgP.aba = Math.max(mgP.aba, m.aba);
+          if (tac && !tac.hidden) for (const b of tac.querySelectorAll('.vg-bt')) { const q = b.getBoundingClientRect(); if (q.height > 0) mgP.aba = Math.max(mgP.aba, r.bottom - q.top + 4); }
+        }
+        PP.length = 0; for (const x of [-6.2, 6.2]) PP.push([x, 0, ZB], [x, 3.5, ZB]); PP.push([-2.4, 6.1, ZB + .5], [2.4, 6.1, ZB + .5], [-2.4, 0, zA], [2.4, 0, zB + 1.2], [0, 2.4, zB + .6]);
+        const o = MINI.encuadre(cam, PP, { az: 0, el, W, H: Hh, fov: 58, margen: mgP, y });
+        cm.fov = 58; cm.lx = o.x; cm.ly = o.y; cm.lz = o.z; cm.x = o.x; cm.y = o.y + Math.sin(el) * o.d; cm.z = o.z + Math.cos(el) * o.d;
+      }
       function camara(dt) {
         if (fase === 'podio') return;
-        const zLast = zL + (R.vivos.length - 1) * D; let vel = 2.4;
+        const zLast = zL + (R.vivos.length - 1) * D, parado = cam.aspect < 1.2; let vel = 2.4;
         if (fase === 'intro' || fase === 'cuenta') {
           const k = fase === 'intro' ? .5 + .5 * Math.sin(tv * .22) : 1;
           cm.x = 5.5 * (1 - k) + 2.4 * k; cm.y = 5.6 - 1.2 * (1 - k); cm.z = zLast + 6.5 + 3 * (1 - k); cm.lx = -.6 * (1 - k); cm.ly = 1.6; cm.lz = ZB + 3 + 3 * (1 - k); cm.fov = fovPara(50, 1.75); vel = fase === 'intro' ? 1.5 : 2.2;
         } else if (fase === 'llega' || fase === 'elige') {
           const zc = fase === 'elige' ? ZCH : Math.max(ZCH, zL), k = fase === 'elige' ? clamp(tf / T_ELIGE, 0, 1) : 0;
           cm.x = 0; cm.y = 6.3 - k * .5; cm.z = zc + (R.vivos.length - 1) * D + 6.6 - k * 1.2; cm.lx = 0; cm.ly = 1.6; cm.lz = ZB + 2.5; cm.fov = fovPara(52, 1.75); vel = fase === 'elige' ? 2 : 3;
+          if (parado) encParado(zc, zc + (R.vivos.length - 1) * D, .44 + k * .04, 1.2);
         } else if (fase === 'entra' || fase === 'oscuro') {
           cm.x = 0; cm.y = 4.6; cm.z = Math.max(zLast + 4.2, ZB + 6.5); cm.lx = 0; cm.ly = 1.2; cm.lz = ZB - 4; cm.fov = fovPara(52, 1.75); vel = 2.6;
+          if (parado) encParado(Math.max(ZB + 3, zL), Math.max(ZB + 3, zLast), .3, 1.2);
         } else if ((fase === 'revela' || fase === 'rescate') && !sigue) {
           cm.x = 0; cm.y = 7.6; cm.z = ZC - .4; cm.lx = 0; cm.ly = -4; cm.lz = ZC - 12; cm.fov = fovPara(55, 1.6); vel = 1.6;
+          if (parado) {   // celular parado: desde bien arriba del borde, mirando hacia abajo; los tres puentes caben a lo ancho y corren hacia arriba
+            const fv = 70, hx = Math.atan(Math.tan(fv * PI / 360) * cam.aspect), yA = clamp(7.4 / Math.tan(hx), 14, 34);
+            cm.fov = fv; cm.x = 0; cm.y = yA; cm.z = ZC - .6; cm.lx = 0; cm.ly = 0; cm.lz = ZC - .6 - yA / Math.tan(.96);
+          }
           if (fase === 'rescate') { const zs = R.zStop, xm = R.vivos.reduce((a, p) => a + p.x, 0) / R.vivos.length; cm.x = xm * .5; cm.y = 3; cm.z = zs - 7.5; cm.lx = xm; cm.lz = zs + 2; cm.ly = .5; vel = 2.2; }
         } else if (sigue && fase === 'revela') {
           const c = sigue.cae, xT = (sigue.el - 1) * XC, s = xT ? -Math.sign(xT) : (sigue.i % 2 ? 1 : -1), k = sm((c.t - .2) / 1.4);
@@ -803,24 +800,11 @@
         FOC.forEach((f, i) => { const on = f.vis && f.z > ola - .2; if (on !== f.on) { f.on = on; cambio = true; bombis.setColorAt(i, on ? PREN : APAG); d.position.set(f.x, 1.05, f.z + .2); d.scale.setScalar(on ? 1.5 : 0); d.updateMatrix(); halos.setMatrixAt(i, d.matrix); if (on && (fase === 'revela')) { son.tono(1500 + f.k * 200, 1400, .03, 'square', .015); } } });
         if (cambio) { bombis.instanceColor.needsUpdate = true; halos.instanceMatrix.needsUpdate = true; }
         // la punta rota se ve cuando llega la luz: chispas y crujido
-        for (let k = 0; k < 3; k++) if (R.roto[k] && !pistaV[k].visto && ola < R.zR[k] + 1 && fase === 'revela') { pistaV[k].visto = true; ch.emite((k - 1) * XC, .2, R.zR[k], { n: 14, col: ['#ffe08a', '#ffb35a', '#ffffff'], vel: 2.2, arriba: 2, tam: .07, vida: .6 }); if (voz) voz.cruje(.16, .8); sac = Math.max(sac, .25); }
+        for (let k = 0; k < 3; k++) if (R.roto[k] && !rotaV[k] && ola < R.zR[k] + 1 && fase === 'revela') { rotaV[k] = 1; ch.emite((k - 1) * XC, .2, R.zR[k], { n: 14, col: ['#ffe08a', '#ffb35a', '#ffffff'], vel: 2.2, arriba: 2, tam: .07, vida: .6 }); if (voz) voz.cruje(.16, .8); sac = Math.max(sac, .25); }
         // faroles que titilan y estrellitas de la plata
         mFoco.color.setRGB(1, .82 + .06 * Math.sin(tv * 13), .48);
         for (let i = 0; i < vetas.length; i++) { const [x, y, z] = vetas[i], s = Math.max(0, Math.sin(tv * 1.7 + i * 2.3)) ** 6 * .9; d.position.set(x, y, z); d.rotation.set(0, 0, tv + i); d.scale.setScalar(s + .001); d.updateMatrix(); estrellas.setMatrixAt(i, d.matrix); }
         estrellas.instanceMatrix.needsUpdate = true;
-        // pistas en las bocas
-        for (let k = 0; k < 3; k++) {
-          const q = pistaV[k], h = halosB[k]; let o = 1;
-          if (q.tipo === 'farol') { q.t += dt; o = q.t < 1.6 ? (Math.sin(q.t * 47) * Math.sin(q.t * 23) > .1 ? 1 : .15) : 0; if (q.t > 1.6 && !q.off) { q.off = true; son.ruido(.25, 5000, 2500, .05, 2); } }
-          else if (q.tipo === 'piedras') { q.t += dt; if (q.t < 1.5 && Math.random() < dt * 14) ch.emite(BOCAS[k].x + ra(-1.1, 1.1), 3.05, ZB + .35, { n: 2, col: ['#8f89a8', '#6e6888', '#b9b3cf'], vel: .3, arriba: -.4, tam: .09, vida: .9, g: 12 }); if (q.t < 1.5 && Math.random() < dt * 5) { ch.emite(BOCAS[k].x + ra(-.8, .8), 2.9, ZB + .45, { n: 3, col: ['#d8cfe0', '#bfb4c9'], vel: .5, arriba: .1, tam: .2, vida: 1.1, g: 1 }); son.ruido(.05, 3000, 1500, .03, 3); } }
-          h.material.opacity = o * (.75 + .1 * Math.sin(tv * 9 + k)); h.visible = o > .01;
-          if (q.tipo === 'farol' || q.foco) { const f = FB[k], e = o > .5 ? 1 : .001; if (q.foco !== e) { q.foco = e; d.position.set(f.x, f.y, f.z); d.rotation.set(0, 0, 0); d.scale.setScalar(f.s * e); d.updateMatrix(); focosM.setMatrixAt(6 + k, d.matrix); focosM.instanceMatrix.needsUpdate = true; } }
-        }
-        if (murs.visible) {
-          let vivos = 0;
-          MUR.forEach((m, i) => { m.t += dt; if (m.t < 0 || m.t > 2.6) { d.scale.setScalar(0); d.position.set(0, -99, 0); } else { vivos++; m.x += m.vx * dt; m.y += m.vy * dt; m.z += m.vz * dt; m.vy += Math.sin(m.t * 5 + i) * dt * 4; m.vx += Math.cos(m.t * 4 + i * 2) * dt * 5; const fl = Math.abs(Math.sin(m.t * 26 + m.f)); d.position.set(m.x, m.y, m.z); d.rotation.set(-.3, Math.atan2(m.vx, m.vz), Math.sin(m.t * 26 + m.f) * .3); d.scale.set(1.6 * (.35 + fl * .65), 1.6, 1.6); } d.updateMatrix(); murs.setMatrixAt(i, d.matrix); });
-          murs.instanceMatrix.needsUpdate = true; if (!vivos && MUR.every(m => m.t > 2.6)) murs.visible = false;
-        }
         // vagonetas
         let rueda = 0;
         for (let i = 0; i < n; i++) {
@@ -899,10 +883,10 @@
       }
       let libre = .58, tLib = .5;
       function encPodio() {
-        const asp = cam.aspect, tf2 = Math.tan(42 * PI / 360), zc = ZB + 4.2;
-        if (asp <= 1.25) { const dd = Math.max(8, (pod.ancho + .5) / (tf2 * asp), 2.6 / (tf2 * libre)); co.x = 0; co.z = zc + dd; co.y = 1.9 - (1 - libre) * tf2 * dd * .6; co.lx = 0; co.ly = co.y - .3; }
+        const asp = cam.aspect, fv = asp <= 1.25 ? 64 : 42, tf2 = Math.tan(fv * PI / 360), zc = ZB + 4.2;   // parado: más ángulo, para que la cámara no salga de la sala
+        if (asp <= 1.25) { const dd = Math.max(8, (pod.ancho + .5) / (tf2 * asp), 2.6 / (tf2 * libre)); co.x = 0; co.z = zc + dd; co.y = 2.4; co.lx = 0; co.ly = co.y + dd * Math.tan(Math.atan((1.3 - co.y) / dd) - Math.atan((1 - libre) * tf2)); }   // la cámara sigue sobre el piso y se inclina para dejar el podio en la parte libre de arriba
         else { const pw = Hh <= 520 ? Math.min(300, W * .38) : Math.min(360, W * .4), f = Math.min(1, Math.max(.45, 1 - (pw + W * .035 + 16) / W)), dd = Math.max(8, (pod.ancho + .9) / (tf2 * asp * f)); const sx = (1 - f) * dd * tf2 * asp; co.x = sx; co.lx = sx; co.z = zc + dd; co.y = 2.6; co.ly = 1.7; }
-        co.fov = 42; co.lz = zc; pose();
+        co.fov = fv; co.lz = zc; pose();
       }
       function cuadroPodio(dt) {
         tConf -= dt; if (tConf <= 0) { tConf = .07; ch.emite((Math.random() - .5) * 10, 7, ZB + 4.2 + (Math.random() - .5) * 2, { n: 3, col: ['#ffc93d', '#ec5f8f', '#3b82f6', '#2fbf6b', '#ffffff', PLA], vel: 1.2, arriba: 0, tam: .12, vida: 4, g: 4, plano: true }); }
@@ -929,7 +913,7 @@
         tam(w, h) { W = w; Hh = h; cam.aspect = w / h; cam.updateProjectionMatrix(); },
         muestraHud() { const h = X.dom.querySelector('.mn-hud'); if (h) h.hidden = false; },
         ronda() {
-          ponPuentes(); for (let k = 0; k < 3; k++) { pistaV[k] = { tipo: null, t: 0, off: false, visto: false }; const fb = FB[k]; d.position.set(fb.x, fb.y, fb.z); d.rotation.set(0, 0, 0); d.scale.setScalar(fb.s); d.updateMatrix(); focosM.setMatrixAt(6 + k, d.matrix); } focosM.instanceMatrix.needsUpdate = true; murs.visible = false; sigue = null;
+          ponPuentes(); rotaV.fill(0); sigue = null;
           for (const p of P) { const o = PV[p.i]; o.sal = 0; o.fig.position.y = .58; }
           if (ronda > 1) { corte = true; oscurece(0, 2.2); for (const p of R.vivos) if (p.caidas && p.cae === null && PV[p.i].polvo) { PV[p.i].mareo = 2.5; PV[p.i].polvo = false; } }
           if (conDom) {
@@ -947,12 +931,6 @@
           pintaBocas(); const o = PV[p.i]; o.lean = 0;
           if (p.per) { son.tono(auto ? 400 : 660, auto ? 300 : 990, .09, 'triangle', .09); if (auto) ui.aviso(p.j.n + ': la mina eligió por ti', p.j.col, 1300); }
           else son.tono(560 + p.i * 40, 700, .05, 'sine', .035);
-        },
-        pista(k, tipo) {
-          const q = pistaV[k]; q.tipo = tipo; q.t = 0;
-          if (tipo === 'murcielagos') { sueltaMur(k); for (let i = 0; i < 7; i++) son.tono(4200 + Math.random() * 1800, 5200 + Math.random() * 1200, .04, 'sine', .022, i * .07 + Math.random() * .03); }
-          else if (tipo === 'piedras') { if (voz) voz.cruje(.08, .6); son.ruido(.3, 1800, 600, .05, 1.2); }
-          else son.ruido(.12, 6000, 3000, .035, 3);
         },
         entra() {
           pintaBocas();
@@ -1004,7 +982,7 @@
       V = vista();
       V.ronda();
       if (!X.demo) {
-        X.ui.intro({ titulo: 'Vagonetas de la Mina', regla: 'En cada cruce elige un túnel: izquierda, centro o derecha. A un puente le falta el riel… ¡y quien lo eligió se cae al pozo! Cada caída cuesta un casco. Gana quien siga rodando al final.', accion: 'centro', pista: 'Tienes ' + CAS + ' cascos. Fíjate bien: a veces la mina avisa qué túnel está roto (murciélagos, piedritas, un farol que se apaga)… pero no siempre acierta.', espera: 3800 })
+        X.ui.intro({ titulo: 'Vagonetas de la Mina', regla: 'En cada cruce elige un túnel: izquierda, centro o derecha. A un puente le falta el riel… ¡y quien lo eligió se cae al pozo! Cada caída cuesta un casco. Gana quien siga rodando al final.', accion: 'centro', pista: 'Tienes ' + CAS + ' cascos. Es pura suerte: los tres túneles se ven iguales y nadie sabe cuál está roto. ¡Elige con el corazón!', espera: 3800 })
           .then(() => { if (hecho) return; fase = 'cuenta'; V.muestraHud(); return X.ui.cuenta(); })
           .then(() => { if (hecho) return; X.ent.limpia(); fase = 'llega'; tf = 0; });
         const cj = X.dom.querySelector('.mn-caja');

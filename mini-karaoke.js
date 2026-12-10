@@ -262,6 +262,7 @@
 @media (max-width: 900px) { .ka-j > b { display: none; } .ka-hud { gap: 6px; } }
 @media (max-height: 520px) { .ka-hud { top: max(5px, env(safe-area-inset-top, 0px)); } .ka-j { padding: 3px 7px 4px 7px; gap: 5px; } .ka-j > b { font-size: 14px; } .ka-num { font-size: 21px; } .ka-pto { width: 14px; height: 14px; } .ka-x { font-size: 12px; width: 27px; padding: 3px 0 4px; } .ka-cor { width: 22px; height: 17px; top: -10px; } .ka-ley { gap: 6px; margin-bottom: 8px; max-width: none; } .ka-ley div { grid-template-columns: auto 1fr; justify-items: start; align-items: center; column-gap: 8px; padding: 4px 8px; border-radius: 12px; text-align: left; } .ka-ley svg { width: 30px; height: 30px; grid-row: 1 / 3; } .ka-ley b { font-size: 13.5px; } .ka-ley span { font-size: 11.5px; } .ka-raiz .mn-aviso { top: 48px; } }
 @media (max-aspect-ratio: 5/4) { .ka-hud { flex-wrap: wrap; justify-content: center; width: calc(100% - 16px); } .ka-ley { grid-template-columns: 1fr; } }
+@media (max-aspect-ratio: 5/4) and (max-width: 480px) { .ka-hud { flex-wrap: nowrap; gap: 5px; } .ka-j { padding: 4px 9px 5px 7px; gap: 4px; } .ka-pto { width: 13px; height: 13px; } .ka-num { font-size: 20px; min-width: 2.2em; } .ka-x { position: absolute; right: -8px; top: -12px; width: 27px; font-size: 11.5px; padding: 3px 0 4px; } }
 @media (prefers-reduced-motion: reduce) { .ka-hud, .ka-cartel { animation: none; } }
 `;
   let hoja = null, usos = 0;
@@ -906,29 +907,24 @@
       function cartel(txt) { if (!conDom) return; if (cartelE) cartelE.remove(); cartelE = MINI.el('div', 'ka-cartel', txt, X.dom); }
 
       /* ---------- cámara ---------- */
-      const CK = ['az', 'el', 'D', 'x', 'yc', 'tz'], camP = new T.PerspectiveCamera(), JG = { D: 20, yc: 6 }, co = { x: 0, yc: 6, D: 20, el: .07, az: 0 }, m = Object.assign({}, co);
-      // Busca desde dónde se ve la pantalla entera debajo del marcador y, abajo, a los cantantes con sus perritas; en cualquier forma de pantalla.
+      const CK = ['az', 'el', 'D', 'x', 'yc', 'tz'], camP = new T.PerspectiveCamera(), JG = { D: 20, yc: 6, x: 0, tz: 0, el: .07 }, co = { x: 0, yc: 6, D: 20, el: .07, az: 0 }, m = Object.assign({}, co);
+      let tEnc = 0;
+      // Lo más cerca posible con la pantalla entera debajo del marcador y, abajo, los cantantes con sus perritas, en la zona libre.
+      // En el celular parado el lente es más abierto y la cámara mira un poco más desde arriba: los cantantes (que están más cerca
+      // que la pantalla) se ven más grandes y la tarima llena lo que sobra abajo.
       function encuadra() {
-        camP.fov = cam.fov; camP.aspect = cam.aspect; camP.updateProjectionMatrix();
-        const tope = 1 - 2 * ((Hh < 520 ? 44 : 66) / Hh), lado = .975, base = -.97, EL = .07;
-        const arriba = [[-SW / 2 - .5, SYc + SH / 2 + .45, SZ], [SW / 2 + .5, SYc + SH / 2 + .45, SZ]], lados = [[-SW / 2 - .5, SYc - SH / 2 - .4, SZ], [SW / 2 + .5, SYc - SH / 2 - .4, SZ]];
+        const par = MINI.forma(W, Hh) < .4, fov = par ? 46 : 31; if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
         // en pantallas anchas y bajitas (teléfono acostado) basta con ver a los cantantes de la cintura para arriba; si no, de cuerpo entero
         const ancha = cam.aspect > 1.95, xs = [XS[0], XS[XS.length - 1]];
-        const abajo = ancha ? [[XP[0], SY0 + .6, 1.32], [XP[1], SY0 + .6, 1.32], [xs[0], SY0 + .8, ZJ], [xs[1], SY0 + .8, ZJ]] : [[XP[0], SY0 + .03, 1.32 + .4], [XP[1], SY0 + .03, 1.32 + .4], [xs[0], SY0 - .04, ZJ + .3], [xs[1], SY0 - .04, ZJ + .3]];
-        const mide = (D, yc) => {
-          camP.position.set(0, yc + Math.sin(EL) * D, SZ + Math.cos(EL) * D); camP.lookAt(0, yc, SZ); camP.updateMatrixWorld(true);
-          let ar = -9, ab = 9, la = 0;
-          for (const q of arriba) { v3.set(q[0], q[1], q[2]).project(camP); ar = Math.max(ar, v3.y); la = Math.max(la, Math.abs(v3.x)); }
-          for (const q of lados) { v3.set(q[0], q[1], q[2]).project(camP); la = Math.max(la, Math.abs(v3.x)); }
-          for (const q of abajo) { v3.set(q[0], q[1], q[2]).project(camP); ab = Math.min(ab, v3.y); }
-          return [ar, ab, la];
-        };
-        const ycDe = D => { let a = -20, b = 30; for (let i = 0; i < 30; i++) { const y = (a + b) / 2; if (mide(D, y)[0] > tope) a = y; else b = y; } return (a + b) / 2; };
-        let d0 = 4, d1 = 120;
-        for (let i = 0; i < 30; i++) { const D = (d0 + d1) / 2, r = mide(D, ycDe(D)); if (r[1] >= base && r[2] <= lado) d1 = D; else d0 = D; }
-        JG.D = d1; JG.yc = ycDe(d1); JG.el = EL;
+        const pts = [[-SW / 2 - .5, SYc + SH / 2 + .45, SZ], [SW / 2 + .5, SYc + SH / 2 + .45, SZ], [-SW / 2 - .5, SYc - SH / 2 - .4, SZ], [SW / 2 + .5, SYc - SH / 2 - .4, SZ]];
+        if (ancha) pts.push([XP[0], SY0 + .6, 1.32], [XP[1], SY0 + .6, 1.32], [xs[0], SY0 + .8, ZJ], [xs[1], SY0 + .8, ZJ]);
+        else pts.push([XP[0], SY0 + .03, 1.32 + .4], [XP[1], SY0 + .03, 1.32 + .4], [xs[0], SY0 - .04, ZJ + .3], [xs[1], SY0 - .04, ZJ + .3]);
+        const mg = conDom ? MINI.margenes(X.dom, { hud: '.ka-hud', tactil: X.ent.humanos }) : { arr: 8, aba: 8, izq: 6, der: 6 };
+        const r = MINI.encuadre(cam, pts, { az: 0, el: par ? .2 : .07, W, H: Hh, margen: mg, z: SZ });
+        JG.D = r.d; JG.yc = r.y; JG.x = r.x; JG.tz = r.z - SZ; JG.el = r.el;
         // la bola de espejos cuelga en la esquina de arriba a la izquierda, justo encima del marco de la pantalla
-        mide(JG.D, JG.yc);
+        camP.fov = cam.fov; camP.aspect = cam.aspect; camP.updateProjectionMatrix();
+        camP.position.set(JG.x, JG.yc + Math.sin(JG.el) * JG.D, SZ + JG.tz + Math.cos(JG.el) * JG.D); camP.lookAt(JG.x, JG.yc, SZ + JG.tz); camP.updateMatrixWorld(true);
         v3.set(-SW / 2, SYc + SH / 2 + .5, SZ).project(camP); const yf = v3.y, dz = camP.position.z - BOLA[2], rN = .62 / (dz * Math.tan(cam.fov * PI / 360));
         v3.set(-.86, Math.min(yf + rN * .3, 1 - rN * 1.05), .5).unproject(camP); v3.sub(camP.position);
         const k = (BOLA[2] - camP.position.z) / v3.z; bolaG.position.set(camP.position.x + v3.x * k, camP.position.y + v3.y * k, BOLA[2]);
@@ -941,10 +937,10 @@
       function camara(dt) {
         if (fase === 'podio') return;
         let vel = 3;
-        m.tz = 0;
-        if (fase === 'intro') { m.az = Math.sin(tv * .22 - .5) * .3; m.el = .1 + .03 * Math.sin(tv * .3); m.D = JG.D * 1.32; m.x = 0; m.yc = JG.yc - .3; vel = 4; }
+        m.tz = JG.tz; tEnc -= dt; if (tEnc <= 0) { tEnc = .5; encuadra(); }
+        if (fase === 'intro') { m.az = Math.sin(tv * .22 - .5) * .3; m.el = .1 + .03 * Math.sin(tv * .3); m.D = JG.D * 1.32; m.x = JG.x; m.yc = JG.yc - .3; vel = 4; }
         else if (fase === 'remate' && tRem > 1.2 && ganador) { const o = PV[ganador.i]; m.az = -.05 * Math.sign(o.g.position.x || 1); m.el = .2; m.D = JG.D * .5; m.x = o.g.position.x * .75; m.yc = SY0 + 1.75; m.tz = ZJ - SZ; vel = 1.6; }
-        else { m.az = 0; m.el = JG.el; m.D = JG.D; m.x = 0; m.yc = JG.yc; vel = fase === 'cuenta' ? 3.2 : 6; }
+        else { m.az = 0; m.el = JG.el; m.D = JG.D; m.x = JG.x; m.yc = JG.yc; vel = fase === 'cuenta' ? 3.2 : 6; }
         const k = 1 - Math.exp(-dt * vel);
         for (const c of CK) co[c] = (co[c] || 0) + ((m[c] || 0) - (co[c] || 0)) * k;
         pose();
@@ -1143,7 +1139,7 @@
       const ahora = () => AU ? AU.ahora() : 0;
       return {
         cuadro, podio, figs: () => PV.map(o => o.fig),
-        tam(w, h) { W = w; Hh = h; cam.aspect = w / h; cam.updateProjectionMatrix(); encuadra(); if (fase === 'podio') encPodio(); else if (fase !== 'intro') { Object.assign(co, { az: 0, el: JG.el, D: JG.D, x: 0, yc: JG.yc, tz: 0 }); pose(); } else { camara(1); pose(); } },
+        tam(w, h) { W = w; Hh = h; cam.aspect = w / h; cam.updateProjectionMatrix(); encuadra(); if (fase === 'podio') encPodio(); else if (fase !== 'intro') { Object.assign(co, { az: 0, el: JG.el, D: JG.D, x: JG.x, yc: JG.yc, tz: JG.tz }); pose(); } else { camara(1); pose(); } },
         muestraHud() { if (hud) hud.hidden = false; marcador(); },
         juzga(p, k, tipo, err, racha) {
           const o = PV[p.i], f = LF[p.i], nt = NOTAS[k], xS = HX, yS = SYc + LY[p.i];

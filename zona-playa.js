@@ -445,7 +445,7 @@ MUNDO.zona('playa', ctx => {
     vida.push(t => { const h = Math.max(0, sin(t * 2.2)) ** 6; m.position.set(wx, yb + .16 * h, wz); m.rotation.set(0, L.ang + .5 * sin(t * .7), .12 * sin(t * 2.2)); });
     for (let i = 0; i < 6; i++) pon(rot(cil(.13, .13, .04, C.oro, 7), rr(-.3, .3), 0, rr(-.3, .3)), L.x + rr(-1.6, 1.6), L.z + rr(.6, 1.8), 0, { y: alto(L.x, L.z + 1.2) + .04 });
   }
-  {
+  if (nEstrella) {
     // plaza redonda de la estrella
     const L = lado(nEstrella, 6.6, lado(nEstrella, 6, 1).x < lado(nEstrella, 6, -1).x ? 1 : -1), g = new T.Group(), pd = '#f3e3c6';
     g.add(at(cil(4.1, 4.3, .16, '#e6d3ae', 18), 0, .08, 0), at(cil(3.4, 3.4, .06, pd, 18), 0, .18, 0), at(cil(2.0, 2.0, .05, '#ffe2a0', 14), 0, .2, 0), at(rot(M(ctx.estrellaGeo(1.5, .05), C.oro), -PI / 2, 0, 0), 0, .24, 0));

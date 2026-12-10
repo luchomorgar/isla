@@ -88,6 +88,7 @@
   function crea(X) {
     const jug = X.jug, n = jug.length, pr = X.prueba, [NX, NZ] = DIM[clamp(n, 2, 4)], NT = NX * NZ, HX = NX * LB / 2, HZ = NZ * LB / 2, LX = HX - .34, LZ = HZ - .34;
     const esc = new T.Scene(), cam = new T.PerspectiveCamera(36, 16 / 9, .5, 900), Q = { x: 0, z: 0 };
+    let azCam = 0;   // hacia dónde mira la cámara (en celular parado, de costado): la palanca se gira igual
 
     /* ---------- el piso: una cuadrícula de baldosas; own = de quién es cada una (-1 nadie, -2 la tapa la fuente) ---------- */
     const TXs = new Float32Array(NX), TZs = new Float32Array(NZ);
@@ -372,7 +373,7 @@
       if (pausa) return;
       dt = Math.min(Math.max(dt, 0), .05); tv += dt;
       if (fase === 'juego' || fase === 'remate') {
-        if (fase === 'juego') { if (!listo) arranca(); for (const p of P) if (p.hum) { const e = X.ent.leer(p.i); p.ctl.x = e.x; p.ctl.z = e.y; if (e.ap) p.ctl.dash = true; } }
+        if (fase === 'juego') { if (!listo) arranca(); for (const p of P) if (p.hum) { const e = X.ent.leer(p.i), g = MINI.gira(e.x, e.y, azCam); p.ctl.x = g[0]; p.ctl.z = g[1]; if (e.ap) p.ctl.dash = true; } }
         acum += dt; let k = 0; while (acum >= PASO && k++ < 14) { paso(PASO); acum -= PASO; }
       }
       if (fase === 'remate' && !pr) {
@@ -873,23 +874,15 @@
       }
 
       /* ---------- cámara ---------- */
-      const m = { az: 0, el: .17, d: 30, x: 0, y: 2.6, z: -2.5 }, co = Object.assign({}, m), JG = { d: 26, z: 0 }, JR = { d: 26, z: 0 }, camP = new T.PerspectiveCamera();
-      // Busca desde dónde se ve toda la cuadrícula (abajo, sin taparse con los controles; arriba, debajo del marcador), para cualquier forma de pantalla.
+      const m = { az: 0, el: .17, d: 30, x: 0, y: 2.6, z: -2.5 }, co = Object.assign({}, m), JG = { d: 26, x: 0, y: 0, z: 0, az: 0, el: EL }, JR = { d: 26, x: 0, y: 0, z: 0, az: 0, el: ER };
+      let tEnc = 0;
+      // Lo más cerca posible con toda la cuadrícula (y las etiquetas de la fila de atrás) en la zona libre: debajo del marcador y
+      // fuera de los botones. En celular parado la cuadrícula se ve de costado y más desde arriba: lo largo va hacia arriba.
       function encuadra(el, out) {
-        camP.fov = cam.fov; camP.aspect = cam.aspect; camP.updateProjectionMatrix();
-        const corto = Hh < 520, tope = 1 - 2 * Math.min(.27, (corto ? 74 : 100) / Hh), base = corto ? -.9 : -.93, ladoF = corto ? .8 : .94, s = Math.sin(el), c = Math.cos(el);
-        const F = [[-HX - .5, 0, HZ + .5], [HX + .5, 0, HZ + .5], [0, 0, HZ + 1.2]], B = [[-HX - .5, .35, -HZ - .5], [HX + .5, .35, -HZ - .5]];
-        const mide = (D, zt) => {
-          camP.position.set(0, s * D, zt + c * D); camP.lookAt(0, 0, zt); camP.updateMatrixWorld(true);
-          let ab = 9, ar = -9, la = 0;
-          for (const q of F) { v3.set(q[0], q[1], q[2]).project(camP); ab = Math.min(ab, v3.y); if (q[0]) la = Math.max(la, Math.abs(v3.x) / ladoF); }
-          for (const q of B) { v3.set(q[0], q[1], q[2]).project(camP); ar = Math.max(ar, v3.y); la = Math.max(la, Math.abs(v3.x) / .96); }
-          return [ab, ar, la];
-        };
-        const zDe = (D, que, meta) => { let a = -40, b = 40; for (let i = 0; i < 26; i++) { const z = (a + b) / 2; if (mide(D, z)[que] < meta) a = z; else b = z; } return (a + b) / 2; };
-        let d0 = 8, d1 = 200;
-        for (let i = 0; i < 28; i++) { const D = (d0 + d1) / 2, r = mide(D, zDe(D, 0, base)); if (r[1] <= tope && r[2] <= 1) d1 = D; else d0 = D; }
-        const z0 = zDe(d1, 0, base), z1 = zDe(d1, 1, tope); out.d = d1; out.z = z1 > z0 ? z0 + (z1 - z0) * .5 : z0;
+        const par = MINI.forma(W, Hh) < .4, pts = [[0, 0, HZ + 1.2]];
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) pts.push([sx * (HX + .5), sz < 0 ? .35 : 0, sz * (HZ + .5)], [sx * (HX - .3), 2.6, sz * (HZ - .3)]);
+        const mg = conDom ? MINI.margenes(X.dom, { hud: '.pn-hud', tactil: X.ent.humanos }) : { arr: 8, aba: 8, izq: 6, der: 6 };
+        Object.assign(out, MINI.encuadre(cam, pts, { az: par ? PI / 2 : 0, el: par ? el + .17 : el, W, H: Hh, margen: mg })); azCam = JG.az;
       }
       function pose() {
         const ce = Math.cos(co.el), se = Math.sin(co.el);
@@ -900,11 +893,12 @@
       function camara(dt) {
         if (fase === 'podio') return;
         let vel = 2.6;
-        if (fase === 'intro') { const an = Math.min(1, cam.aspect / 1.6); m.az = Math.sin(tv * .17 - .6) * .4; m.el = .2; m.d = (HX * 2.3 + 6) / an; m.x = 0; m.y = 2.4; m.z = -3; vel = 5; }
+        tEnc -= dt; if (tEnc <= 0) { tEnc = .5; encuadra(EL, JG); encuadra(ER, JR); }
+        if (fase === 'intro') { const an = Math.min(1, cam.aspect / 1.6); m.az = JG.az + Math.sin(tv * .17 - .6) * .4; m.el = .2; m.d = Math.min((HX * 2.3 + 6) / an, JG.d * 1.15); m.x = 0; m.y = 2.4; m.z = -3; vel = 5; }
         else {
-          m.az = 0; m.el = EL; m.d = JG.d; m.x = 0; m.y = 0; m.z = JG.z;
-          if (uno && (fase === 'juego' || fase === 'cuenta')) { m.x = uno.x * .1; m.z = JG.z + uno.z * .07; }
-          if (fase === 'remate' && tRem > .5) { m.el = ER; m.d = JR.d; m.z = JR.z; m.x = 0; vel = 2; }
+          m.az = JG.az; m.el = JG.el; m.d = JG.d; m.x = JG.x; m.y = JG.y; m.z = JG.z;
+          if (uno && (fase === 'juego' || fase === 'cuenta')) { m.x = JG.x + uno.x * .1; m.z = JG.z + uno.z * .07; }
+          if (fase === 'remate' && tRem > .5) { m.az = JR.az; m.el = JR.el; m.d = JR.d; m.x = JR.x; m.y = JR.y; m.z = JR.z; vel = 2; }
         }
         const k = 1 - Math.exp(-dt * vel);
         co.el += (m.el - co.el) * k; co.d += (m.d - co.d) * k; co.x += (m.x - co.x) * k; co.y += (m.y - co.y) * k; co.z += (m.z - co.z) * k; co.az += angdif(co.az, m.az) * k;
@@ -1074,7 +1068,7 @@
       const suelta = sl => { sl.uso = 2; sl.t = 0; sl.mo.visible = false; const a = Math.random() * TAU; sl.vx = Math.sin(a) * .6; sl.vz = Math.cos(a) * .6 - .3; };
       return {
         cuadro, podio,
-        tam(w, h) { W = w; Hh = h; cam.aspect = w / h; cam.updateProjectionMatrix(); mideHud(); encuadra(EL, JG); encuadra(ER, JR); if (fase !== 'intro' && fase !== 'podio') { Object.assign(co, { az: 0, el: EL, d: JG.d, x: 0, y: 0, z: JG.z }); pose(); } else if (fase === 'intro') { camara(0); Object.assign(co, m); pose(); } else if (pod) encPodio(); },
+        tam(w, h) { W = w; Hh = h; cam.aspect = w / h; cam.updateProjectionMatrix(); mideHud(); encuadra(EL, JG); encuadra(ER, JR); if (fase !== 'intro' && fase !== 'podio') { Object.assign(co, { az: JG.az, el: JG.el, d: JG.d, x: JG.x, y: JG.y, z: JG.z }); pose(); } else if (fase === 'intro') { camara(0); Object.assign(co, m); pose(); } else if (pod) encPodio(); },
         muestraHud() { if (hud) { hud.hidden = false; mideHud(); } },
         pinta(k, dem) { aT0[k] = tv + dem; if (!enAct[k]) { enAct[k] = 1; act[nAct++] = k; } },
         pintando(p, nv) { const o = PV[p.i]; o.acum += nv; if (p.e.robo !== o.rb) { o.rb = p.e.robo; o.robo = .25; } },

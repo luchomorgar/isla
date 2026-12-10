@@ -173,8 +173,13 @@ const HUD = (() => {
     x.putImageData(im, 0, 0);
     const X = v => (v - MX0) / (MX1 - MX0) * mW, Z = v => (v - MZ0) / (MZ1 - MZ0) * mH, k = mW / 250;
     x.lineCap = x.lineJoin = 'round';
-    for (const paso of [[4.2 * k, 'rgba(67,52,44,.55)'], [2.4 * k, '#fffaf0']]) { x.lineWidth = paso[0]; x.strokeStyle = paso[1]; for (const e of Object.values(W.E)) { x.beginPath(); e.pts.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](X(p.x), Z(p.z))); x.stroke(); } }
-    W.nodos.forEach(n => { const g = ['estrella', 'tienda', 'puerta', 'cima', 'salida'].includes(n.tipo); x.fillStyle = n.tipo === 'puerta' ? '#43342c' : W.tab ? TABLERO.TIPOS[n.tipo].c : '#fff'; x.beginPath(); x.arc(X(n.x), Z(n.z), (g ? 3.3 : 2) * k, 0, PI * 2); x.fill(); if (g) { x.lineWidth = 1.2 * k; x.strokeStyle = '#fffaf0'; x.stroke(); } });
+    // la ruta: el camino blanco y grueso, los atajos con rayitas rojas, flechitas del sentido y las casillas
+    const NN = W.nodos, esAt = e => NN[e.a].atajo || NN[e.b].atajo, EE = Object.values(W.E), traza = e => { x.beginPath(); e.pts.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](X(p.x), Z(p.z))); x.stroke(); };
+    for (const paso of [[5 * k, 'rgba(67,52,44,.6)'], [3 * k, '#fffaf0']]) { x.lineWidth = paso[0]; x.strokeStyle = paso[1]; EE.filter(e => !esAt(e)).forEach(traza); }
+    x.lineWidth = 3.6 * k; x.strokeStyle = 'rgba(67,52,44,.5)'; EE.filter(esAt).forEach(traza);
+    x.setLineDash([3.2 * k, 2.6 * k]); x.lineWidth = 2.2 * k; x.strokeStyle = '#ff5a4a'; EE.filter(esAt).forEach(traza); x.setLineDash([]);
+    EE.forEach((e, i) => { if (esAt(e) || i % 3) return; const p = e.pts[6], q = e.pts[8], an = Math.atan2(Z(q.z) - Z(p.z), X(q.x) - X(p.x)); x.save(); x.translate(X(p.x), Z(p.z)); x.rotate(an); x.fillStyle = '#e8590c'; x.beginPath(); x.moveTo(2.6 * k, 0); x.lineTo(-1.6 * k, -1.9 * k); x.lineTo(-1.6 * k, 1.9 * k); x.closePath(); x.fill(); x.restore(); });
+    NN.forEach(n => { const g = ['cruce', 'cima', 'salida', 'vuelo', 'llegada'].includes(n.tipo); if (!g && n.tipo === 'azul') return; x.fillStyle = TABLERO.TIPOS[n.tipo] ? TABLERO.TIPOS[n.tipo].c : '#fff'; x.beginPath(); x.arc(X(n.x), Z(n.z), (g ? 3.4 : 1.7) * k, 0, PI * 2); x.fill(); if (g) { x.lineWidth = 1.2 * k; x.strokeStyle = '#fffaf0'; x.stroke(); } });
     mapaPinta([]);
   }
   const mapaMundo = (u, v) => [MX0 + u * (MX1 - MX0), MZ0 + v * (MZ1 - MZ0)];

@@ -9,7 +9,24 @@
      ctl.fin.then(orden => { ctl.cierra(); ... });     // orden = índices de jugadores, del 1.º al último
 
    Un minijuego nuevo se apunta con MINI.registra({ id, n, d, crea(X) }) y su crea(X) devuelve
-   { escena, camara, tam(w, h), tick(dt), fin (promesa), cierra() }. X trae jugadores, controles, sonido y pantallas ya listos. */
+   { escena, camara, tam(w, h), tick(dt), fin (promesa), cierra() }. X trae jugadores, controles, sonido y pantallas ya listos.
+
+   Encuadre (para que la cancha se vea cerca y grande en celular parado, acostado y en la PC). Todas las cámaras de los
+   minijuegos se ponen igual: mira a (x, y, z) desde  (x, y, z) + (sin az·cos el, sin el, cos az·cos el)·d.
+     MINI.encuadre(cam, pts, o) → { x, y, z, d, az, el }   lo más cerca posible con todos los puntos pts ([[x, y, z], ...]:
+         esquinas del piso, cabezas con su etiqueta, lo alto que deba verse) dentro de la zona libre, centrados en ella.
+         o = { az, el (radianes; por defecto 0 y .9), W, H (px de la capa; por defecto la ventana), fov (por defecto cam.fov),
+               margen: { arr, aba, izq, der } (px que tapa el marcador, los botones o la muesca), y (alto del punto que se mira; por defecto 0)
+               o z (en vez de y: la profundidad del punto que se mira, para cámaras casi de frente) }
+     MINI.margenes(dom, o) → { arr, aba, izq, der }   px a dejar libres: muesca y barra de inicio (safe-area) + lo que ocupa el
+         marcador de arriba (o.hud = selector, por defecto '.mn-hud'; se mide su borde de abajo) + el botón redondo táctil
+         (o.tactil = cuántas personas juegan con el dedo; abajo en celular parado, a los lados en acostado) + o.extra { arr, aba, izq, der }.
+     MINI.forma(w, h) → 0 celular parado (alto ≥ 1.9 × ancho) … 1 pantalla ancha (ancho ≥ 1.5 × alto).  MINI.mezcla(a, b, k) = a + (b − a)·k.
+     MINI.gira(x, y, az) → [x, z]   pasa la palanca (x a la derecha, y hacia abajo de la pantalla) al piso cuando la cámara está girada az.
+   Uso típico en tam(w, h) y cada medio segundo (por si el marcador cambió de alto):
+     const k = MINI.forma(w, h), az = k < .5 ? PI / 2 : 0, mg = MINI.margenes(X.dom, { hud: '.xx-hud', tactil: X.ent.humanos });
+     Object.assign(JG, MINI.encuadre(cam, PUNTOS, { az, el: MINI.mezcla(1.1, .86, k), W: w, H: h, margen: mg }));
+   y la palanca de la persona:  [p.ctl.x, p.ctl.z] = MINI.gira(e.x, e.y, co.az). */
 const MINI = (() => {
   const T = THREE, PI = Math.PI;
   const reg = {}, lista = [], COL = ['#3b82f6', '#ec5f8f', '#2fbf6b', '#f59e0b'], envs = new WeakMap();
@@ -287,6 +304,51 @@ const MINI = (() => {
   const v3 = new T.Vector3();
   function aPantalla(x, y, z, cam, w, h) { v3.set(x, y, z).project(cam); return [(v3.x * .5 + .5) * w, (-v3.y * .5 + .5) * h, v3.z < 1 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1]; }
   // Suelta de la tarjeta gráfica todo lo que cuelga de un objeto.
+  /* ---------- encuadre (ver arriba, en la cabecera) ---------- */
+  function encuadre(cam, pts, o = {}) {
+    const az = o.az || 0, el = o.el == null ? .9 : o.el, W = o.W || innerWidth || 1, H = o.H || innerHeight || 1, mg = o.margen || {};
+    const fov = o.fov || cam.fov, tY = Math.tan(fov * PI / 360), tX = tY * W / H;
+    const ce = Math.cos(el), se = Math.sin(el), D = [Math.sin(az) * ce, se, Math.cos(az) * ce], R = [Math.cos(az), 0, -Math.sin(az)];
+    const U = [D[1] * R[2] - D[2] * R[1], D[2] * R[0] - D[0] * R[2], D[0] * R[1] - D[1] * R[0]];
+    // zona libre en coordenadas de pantalla (-1..1); si los márgenes se comen casi todo, se deja al menos un 40 %
+    let x0 = -1 + 2 * (mg.izq || 0) / W, x1 = 1 - 2 * (mg.der || 0) / W, y0 = -1 + 2 * (mg.aba || 0) / H, y1 = 1 - 2 * (mg.arr || 0) / H;
+    if (x1 - x0 < .8) { const c = (x0 + x1) / 2; x0 = c - .4; x1 = c + .4; } if (y1 - y0 < .8) { const c = (y0 + y1) / 2; y0 = c - .4; y1 = c + .4; }
+    const A = pts.map(p => [p[0] * R[0] + p[1] * R[1] + p[2] * R[2], p[0] * U[0] + p[1] * U[1] + p[2] * U[2], p[0] * D[0] + p[1] * D[1] + p[2] * D[2]]);
+    let cMax = -1e9; for (const a of A) cMax = Math.max(cMax, a[2]);
+    // para una distancia d: el corrimiento lateral (k = 0) o vertical (k = 1) que deja todo adentro, o null si no cabe
+    const rango = (d, k, lo, hi, t) => { let a = -1e9, b = 1e9; for (const q of A) { const z = (d - q[2]) * t; a = Math.max(a, q[k] - hi * z); b = Math.min(b, q[k] - lo * z); } return a <= b ? [a, b] : null; };
+    const dMin = (k, lo, hi, t) => { let a = cMax + .3, b = a + 10; while (!rango(b, k, lo, hi, t) && b < 1e5) b *= 2; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (rango(m, k, lo, hi, t)) b = m; else a = m; } return b; };
+    let d = Math.max(dMin(0, x0, x1, tX), dMin(1, y0, y1, tY));
+    const rx = rango(d, 0, x0, x1, tX), ry = rango(d, 1, y0, y1, tY), ox = (rx[0] + rx[1]) / 2, oy = (ry[0] + ry[1]) / 2;
+    let x = R[0] * ox + U[0] * oy, y = R[1] * ox + U[1] * oy, z = R[2] * ox + U[2] * oy;
+    // se corre el punto que se mira a lo largo de la vista hasta el alto pedido (la imagen no cambia)
+    // (o.z en vez de o.y: hasta esa profundidad, para cámaras casi de frente)
+    if (o.z != null && Math.abs(D[2]) > .05) { const t = (z - o.z) / D[2]; if (d + t > 1) { x -= D[0] * t; y -= D[1] * t; z -= D[2] * t; d += t; } }
+    else { const yM = o.y == null ? 0 : o.y; if (se > .05) { const t = (y - yM) / se; if (d + t > 1) { x -= D[0] * t; y -= D[1] * t; z -= D[2] * t; d += t; } } }
+    return { x, y, z, d, az, el };
+  }
+  let sonda = null;
+  function margenes(dom, o = {}) {
+    if (typeof document === 'undefined') return { arr: 0, aba: 0, izq: 0, der: 0 };
+    if (!sonda) { sonda = document.createElement('div'); sonda.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)'; }
+    if (!sonda.isConnected) document.body.appendChild(sonda);
+    const cs = getComputedStyle(sonda), px = v => parseFloat(v) || 0, ex = o.extra || {};
+    const m = { arr: Math.max(8, px(cs.paddingTop)), aba: Math.max(8, px(cs.paddingBottom)), izq: Math.max(6, px(cs.paddingLeft)), der: Math.max(6, px(cs.paddingRight)) };
+    const r = dom && dom.getBoundingClientRect ? dom.getBoundingClientRect() : { top: 0, left: 0, width: innerWidth, height: innerHeight };
+    const W = r.width || innerWidth, H = r.height || innerHeight;
+    if (dom && dom.querySelectorAll) for (const e of dom.querySelectorAll(o.hud || '.mn-hud')) { if (e.hidden || !e.offsetParent) continue; const b = e.getBoundingClientRect(); if (b.height > 0 && b.top - r.top < H * .4) m.arr = Math.max(m.arr, b.bottom - r.top + 6); }
+    const tac = o.tactil == null ? 0 : +o.tactil;
+    if (tac > 0 && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) {
+      const bot = 84 + Math.max(18, px(cs.paddingBottom)) + 8;   // .mn-emb: 84 px y su separación del borde
+      if (W < H * 1.05) m.aba = Math.max(m.aba, bot); else { m.der = Math.max(m.der, 84 + 22 + 8); if (tac > 1) m.izq = Math.max(m.izq, 84 + 22 + 8); }
+    }
+    for (const k of ['arr', 'aba', 'izq', 'der']) m[k] += ex[k] || 0;
+    return m;
+  }
+  const forma = (w, h) => clamp((w / h - 1 / 1.9) / (1.5 - 1 / 1.9), 0, 1);
+  const mezcla = (a, b, k) => a + (b - a) * k;
+  const gira = (x, y, az) => { const c = Math.cos(az), s = Math.sin(az); return [x * c + y * s, -x * s + y * c]; };
+
   /* libera lo que una escena dejó en la tarjeta gráfica (también el mapa de sombras de cada luz, que es lo más pesado) */
   function suelta(o) { o.traverse(m => { if (m.isLight && m.dispose) m.dispose(); if (m.geometry) m.geometry.dispose(); const ms = Array.isArray(m.material) ? m.material : m.material ? [m.material] : []; ms.forEach(x => { if (x.map) x.map.dispose(); x.dispose(); }); }); }
 
@@ -323,5 +385,5 @@ const MINI = (() => {
     return ctl;
   }
 
-  return { lista, registra, abre, env, chispas, cielo, nube, aPantalla, suelta, clamp, angdif, el };
+  return { lista, registra, abre, env, chispas, cielo, nube, aPantalla, suelta, clamp, angdif, el, encuadre, margenes, forma, mezcla, gira };
 })();

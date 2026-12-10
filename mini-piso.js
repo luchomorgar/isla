@@ -96,6 +96,7 @@
 .mn.pf-podio .mn-emb, .mn.pf-podio .mn-palo { opacity: 0 !important; pointer-events: none !important; transition: opacity .25s; }   /* en el podio los botones táctiles no tapan la tabla */
 @keyframes pf-baja { 0% { transform: translateY(0); } 35% { transform: translateY(9px) scale(.95); } 100% { transform: translateY(0); } }
 @media (max-height: 520px) { .pf-txt { font-size: 11.5px; min-width: 38px; } .pf-pisos { gap: 1.5px; } .pf-pisos i { width: 12px; height: 3px; } .pf-chip { padding-bottom: 4px !important; } }
+@media (max-aspect-ratio: 5/4) and (max-width: 480px) { .pf-pisos { display: none; } .pf-txt { min-width: 0; font-size: 13px; } }   /* celular parado: las cuatro fichas en una fila */
 @media (prefers-reduced-motion: reduce) { .pf-chip.pf-baja { animation: none; } }`;
   let hojas = 0, hoja = null;
   function estilo(k) {

@@ -15,10 +15,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=6">
-<link rel="stylesheet" href="partida.css?v=6">
-<link rel="stylesheet" href="vestidor.css?v=6">
-<link rel="stylesheet" href="minis.css?v=6">
+<link rel="stylesheet" href="estilo.css?v=7">
+<link rel="stylesheet" href="partida.css?v=7">
+<link rel="stylesheet" href="vestidor.css?v=7">
+<link rel="stylesheet" href="minis.css?v=7">
 </head>
 <body>
 <div id="view"></div>
@@ -29,7 +29,7 @@
 <section id="inicio" hidden>
   <div class="panel">
     <header><h1>La Isla</h1><span class="prov">nombre provisional</span></header>
-    <p class="sub">Junta estrellas, cruza las puertas y llega antes que nadie a la cima del volcán.</p>
+    <p class="sub">Una carrera por toda la isla: de la playa al cráter del volcán. ¡Gana quien entre primero!</p>
     <div id="slots"></div>
     <div class="ops">
       <div><span class="et">Partida</span><div id="largos" class="seg" role="group" aria-label="Duración de la partida"></div></div>
@@ -123,16 +123,16 @@
 <div id="ayuda" class="velo" hidden>
   <div class="caja ancha grande">
     <h2>Cómo se juega</h2>
-    <p class="reglas">Por turnos, cada quien tira los dados y avanza (Rápida: 3 dados, Normal: 2, Larga: 1). La isla sube en cuatro zonas: la Playa, el Valle, la Altura y el Volcán. Entre zona y zona hay una puerta que pide 1, 2 y 3 estrellas. <b>La estrella viajera:</b> en la Playa, el Valle y la Altura hay una estrella con un rayo de luz que se ve desde lejos y en el mapita. Si pasas por ella o caes ahí, puedes comprarla con monedas, y después se va volando a otro lugar de esa zona. Solo la compras si todavía te falta para la puerta. <b>Cruces:</b> los desvíos son más largos, pero sus premios se cobran con solo pasar. La carta te dice cuántas casillas tiene cada camino y a cuánto queda la estrella. <b>Lugares:</b> casillas junto a sitios famosos de la isla, como el Cine Norte o la Farmacia Simi; en cada uno pasa algo distinto. <b>Minijuegos:</b> cada cierto número de rondas; reparten monedas y una ventaja para el siguiente turno: el 1.º tira un dado más, el 2.º avanza 2 casillas más y el 3.º, 1 más. Cada ronda empieza quien va más atrás, y quien va último solo saca sorpresas buenas y paga menos en la tienda. Gana quien llegue primero a la cima del volcán (la ronda se termina para que todos tiren las mismas veces; si llegan varios, gana quien tenga más monedas). Si se acaban las rondas, gana quien esté más arriba.</p>
-    <p class="reglas"><b>Eventos:</b> de vez en cuando la isla cambia por unas rondas: una erupción cierra un camino, un monstruo toma un puente, hay paro de transporte, feria u ofertas. <b>Recta final:</b> en las últimas 5 rondas, o en cuanto alguien entra al volcán, las casillas azules y rojas valen el doble. <b>Premios del final:</b> una estrella extra para quien ganó más minijuegos y otra para quien juntó más monedas; sirven para desempatar. <b>Por equipos:</b> Lucho y Yorka contra los demás; gana el equipo que ponga a alguien en la cima o, si se acaban las rondas, el que sume más estrellas.</p>
+    <p class="reglas"><b>La carrera:</b> gana quien entre primero al <b>cráter del volcán</b>. El camino sale de la playa y pasa por toda la isla: la Playa, el Valle, La Altura y el Volcán. Las flechitas del camino y el mapita marcan por dónde se va, y tu tarjeta dice en qué casilla vas. Por turnos, cada quien tira los dados y avanza (Rápida: 3 dados, Normal: 2, Larga: 1). <b>El cráter:</b> se entra con el número justo o sacando un 6; si no, esperas en el borde. Cada ronda empieza quien va más atrás.</p>
+    <p class="reglas"><b>Cruces:</b> en tres lugares eliges entre el <b>camino</b>, más largo y seguro, y el <b>atajo peligroso</b>, mucho más corto. Al entrar al atajo tiras un dado: con poco te caes y te quedas en el cruce; adentro hay trampas y un barranco que te regresa al cruce. <b>Transportes:</b> el trufi te lleva 3 casillas, el teleférico 10, y el avión de la Playa te lleva hasta El Alto si sacas un 6. Ojo: justo después de subir en teleférico hay una casilla que te baja otra vez. <b>Minijuegos:</b> cada cierto número de rondas. El 1.º gana un <b>dado de oro</b> (del 4 al 9), el 2.º uno de plata (del 3 al 8) y el 3.º uno de bronce (del 2 al 7); con 3 jugadores hay oro y plata, y con 2, solo oro. El dado de premio se usa en tu siguiente turno, en lugar de un dado normal. <b>Eventos:</b> de vez en cuando hay una erupción que cierra el atajo de la quebrada, un paro sin trufis ni teleférico ni aviones, o un día de fiesta en que las casillas azules dan 3. <b>Por equipos:</b> Lucho y Yorka contra los demás; gana el equipo de quien entre primero al cráter.</p>
     <div class="cols">
       <div><h3>Casillas</h3><ul id="lista"></ul></div>
-      <div><h3>Objetos</h3><ul id="listaObj"></ul>
+      <div><h3>Dados de premio y casco</h3><ul id="listaObj"></ul>
         <h3>Controles</h3>
         <ul class="teclas">
           <li class="solo-tactil">En el celular: toca los botones de la pantalla para tirar el dado y elegir · un dedo gira la cámara · dos dedos acercan o alejan</li>
           <li class="solo-raton"><kbd>Espacio</kbd> tirar el dado o aceptar</li>
-          <li class="solo-raton"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> elegir una opción o un objeto</li>
+          <li class="solo-raton"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> elegir una opción</li>
           <li class="solo-raton"><kbd>M</kbd> ver toda la isla · <kbd>Esc</kbd> pausa · <kbd>F</kbd> pantalla completa</li>
           <li>Con mando: <kbd>A</kbd> aceptar o tirar · cruceta para elegir · <kbd>B</kbd> atrás · <kbd>Y</kbd> ver la isla · <kbd>Start</kbd> pausa · palanca derecha para mirar</li>
           <li class="solo-raton">Arrastra con el ratón para mirar alrededor; la rueda acerca y aleja.</li>
@@ -154,49 +154,49 @@
 </section>
 
 <script src="three.min.js"></script>
-<script src="kit.js?v=6"></script>
-<script src="figuras.js?v=6"></script>
-<script src="gestos.js?v=6"></script>
-<script src="vestidor.js?v=6"></script>
-<script src="tablero.js?v=6"></script>
-<script src="terreno.js?v=6"></script>
-<script src="props.js?v=6"></script>
-<script src="mundo.js?v=6"></script>
-<script src="zona-playa.js?v=6"></script>
-<script src="zona-odisea.js?v=6"></script>
-<script src="zona-pradera.js?v=6"></script>
-<script src="zona-valle.js?v=6"></script>
-<script src="zona-altura.js?v=6"></script>
-<script src="zona-volcan.js?v=6"></script>
-<script src="zona-aeropuerto.js?v=6"></script>
-<script src="zona-horizonte.js?v=6"></script>
-<script src="mascota.js?v=6"></script>
-<script src="escena.js?v=6"></script>
-<script src="minis.js?v=6"></script>
-<script src="mini-cima.js?v=6"></script>
-<script src="mini-piso.js?v=6"></script>
-<script src="mini-tanques.js?v=6"></script>
-<script src="mini-lluvia.js?v=6"></script>
-<script src="mini-bolsa.js?v=6"></script>
-<script src="mini-chile.js?v=6"></script>
-<script src="mini-salta.js?v=6"></script>
-<script src="mini-pinta.js?v=6"></script>
-<script src="mini-karaoke.js?v=6"></script>
-<script src="mini-trufis.js?v=6"></script>
-<script src="mini-vagonetas.js?v=6"></script>
-<script src="mini-ciclope.js?v=6"></script>
-<script src="mini-baileys.js?v=6"></script>
-<script src="mini-barril.js?v=6"></script>
-<script src="mini-torre.js?v=6"></script>
-<script src="mini-yate.js?v=6"></script>
-<script src="mini-subasta.js?v=6"></script>
-<script src="sonido.js?v=6"></script>
-<script src="camara.js?v=6"></script>
-<script src="hud.js?v=6"></script>
-<script src="juego.js?v=6"></script>
-<script src="explora.js?v=6"></script>
-<script src="partida.js?v=6"></script>
-<script src="mando.js?v=6"></script>
+<script src="kit.js?v=7"></script>
+<script src="figuras.js?v=7"></script>
+<script src="gestos.js?v=7"></script>
+<script src="vestidor.js?v=7"></script>
+<script src="tablero.js?v=7"></script>
+<script src="terreno.js?v=7"></script>
+<script src="props.js?v=7"></script>
+<script src="mundo.js?v=7"></script>
+<script src="zona-playa.js?v=7"></script>
+<script src="zona-odisea.js?v=7"></script>
+<script src="zona-pradera.js?v=7"></script>
+<script src="zona-valle.js?v=7"></script>
+<script src="zona-altura.js?v=7"></script>
+<script src="zona-volcan.js?v=7"></script>
+<script src="zona-aeropuerto.js?v=7"></script>
+<script src="zona-horizonte.js?v=7"></script>
+<script src="mascota.js?v=7"></script>
+<script src="escena.js?v=7"></script>
+<script src="minis.js?v=7"></script>
+<script src="mini-cima.js?v=7"></script>
+<script src="mini-piso.js?v=7"></script>
+<script src="mini-tanques.js?v=7"></script>
+<script src="mini-lluvia.js?v=7"></script>
+<script src="mini-bolsa.js?v=7"></script>
+<script src="mini-chile.js?v=7"></script>
+<script src="mini-salta.js?v=7"></script>
+<script src="mini-pinta.js?v=7"></script>
+<script src="mini-karaoke.js?v=7"></script>
+<script src="mini-trufis.js?v=7"></script>
+<script src="mini-vagonetas.js?v=7"></script>
+<script src="mini-ciclope.js?v=7"></script>
+<script src="mini-baileys.js?v=7"></script>
+<script src="mini-barril.js?v=7"></script>
+<script src="mini-torre.js?v=7"></script>
+<script src="mini-yate.js?v=7"></script>
+<script src="mini-subasta.js?v=7"></script>
+<script src="sonido.js?v=7"></script>
+<script src="camara.js?v=7"></script>
+<script src="hud.js?v=7"></script>
+<script src="juego.js?v=7"></script>
+<script src="explora.js?v=7"></script>
+<script src="partida.js?v=7"></script>
+<script src="mando.js?v=7"></script>
 <script>
 // instalable como programa y jugable sin internet (solo en la página publicada; en las pruebas no se guarda copia)
 if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });

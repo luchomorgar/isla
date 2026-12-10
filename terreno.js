@@ -232,6 +232,7 @@ void main(){ vec3 d = normalize(vD); float y = d.y;
     const mete = (x, z, y, r, an) => { const k = S.length / 5; S.push(x, z, y, r, an); const cx = Math.floor((x - X0) / CS), cz = Math.floor((z - Z0) / CS); if (cx >= 0 && cz >= 0 && cx < GX && cz < GZ) celdas[cz * GX + cx].push(k); };
     for (const e of Object.values(tab.E)) e.pts.forEach((p, i) => { if (!e.aire[i]) mete(p.x, p.z, p.y, 1.9, cercaPuente(p.x, p.z) ? 1.5 : 7); });
     tab.N.forEach(q => mete(q.x, q.z, q.y, q.r + 1.25, cercaPuente(q.x, q.z) ? 1.5 : 7));
+    for (const c of (tab.calles || [])) c.pts.forEach(p => mete(p.x, p.z, p.y, 1.9, 7));   // calles sin casillas
     for (let j = 0, i = 0; j < NZ; j++) {
       const z = Z0 + j * D, cz = Math.floor((z - Z0) / CS);
       for (let ii = 0; ii < NX; ii++, i++) {

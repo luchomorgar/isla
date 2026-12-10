@@ -53,7 +53,28 @@ const JG = (() => {
     g.visible = false; g.estado = 'oculto'; scene.add(g); return g;
   }
   const COLDADO = [null, '#fff1c9', '#e8f4ff'];
-  const dado = i => { while (dados.length <= i) dados.push(hazDado(COLDADO[dados.length])); return dados[i]; };
+  // los dados de premio de los minijuegos: de color y con números en vez de puntos (oro 4 a 9, plata 3 a 8, bronce 2 a 7).
+  // La partida pone E.tiposDado = ['oro', null…] antes de tirar: ese lugar lo ocupa el dado de premio.
+  const DADOP = { oro: { c: '#ffc93d', t: '#7a4a00', base: 4 }, plata: { c: '#dfe7f0', t: '#3d4a5c', base: 3 }, bronce: { c: '#dd9455', t: '#5a2e0c', base: 2 } }, PREM = {};
+  function hazDadoP(k) {
+    const o = DADOP[k], g = new T.Group(), c = new T.Group(), s = LADO, h = s / 2 + .004; g.add(c); g.cubo = c; g.base = o.base;
+    c.add(KF.box(s, s, s, o.c, { r: .24, gloss: 1 }));
+    // cara j (la de j puntos en el dado normal) lleva el número base + j - 1
+    const pone = (j, rot, pos) => {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d'); x.fillStyle = o.t; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 96px Fredoka, Nunito, sans-serif'; x.fillText(String(o.base + j - 1), 64, 70);
+      if (o.base + j - 1 === 6 || o.base + j - 1 === 9) { x.fillRect(40, 112, 48, 8); }
+      const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; const m = new T.Mesh(new T.PlaneGeometry(s * .8, s * .8), new T.MeshBasicMaterial({ map: tx, transparent: true, toneMapped: false }));
+      m.rotation.set(...rot); m.position.set(...pos); c.add(m);
+    };
+    pone(5, [-PI / 2, 0, 0], [0, h, 0]); pone(1, [PI / 2, 0, 0], [0, -h, 0]); pone(3, [0, 0, 0], [0, 0, h]); pone(6, [0, PI, 0], [0, 0, -h]); pone(2, [0, PI / 2, 0], [h, 0, 0]); pone(4, [0, -PI / 2, 0], [-h, 0, 0]);
+    c.traverse(m => { m.castShadow = !!m.geometry && !m.geometry.parameters?.width; m.receiveShadow = false; });
+    const br = new T.Mesh(new T.PlaneGeometry(s * 2.4, s * 2.4).rotateX(-PI / 2), new T.MeshBasicMaterial({ map: brilloTex(), color: new T.Color(2.6, 2.1, .9), transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }));
+    br.position.y = s / 2 + .02; br.visible = false; br.renderOrder = 4; g.add(br); g.brillo = br;
+    g.visible = false; g.estado = 'oculto'; scene.add(g); return g;
+  }
+  const premioDado = k => PREM[k] || (PREM[k] = hazDadoP(k));
+  const todos = () => [...dados, ...Object.values(PREM)];
+  const dado = i => { const k = E.tiposDado && E.tiposDado[i]; if (k && DADOP[k]) return premioDado(k); while (dados.length <= i) dados.push(hazDado(COLDADO[dados.length])); return dados[i]; };
   // dónde quedan los dados que flotan sobre la cabeza (de lado a lado según la cámara)
   function sobreCabeza(f, i, n, t, out) {
     const yaw = Math.atan2(cam.position.x - f.position.x, cam.position.z - f.position.z), off = (i - (n - 1) / 2) * .95;
@@ -63,20 +84,20 @@ const JG = (() => {
   let flotaF = null, flotaN = 0, flotaT = 0;
   function dadoEspera(f, n = 1) {
     if (E.turbo) return;
-    if (!f) { if (flotaF) flotaF.dadoArriba = false; flotaF = null; dados.forEach(d => { if (d.estado === 'flota') { d.visible = false; d.estado = 'oculto'; } }); return; }
+    if (!f) { if (flotaF) flotaF.dadoArriba = false; flotaF = null; todos().forEach(d => { if (d.estado === 'flota') { d.visible = false; d.estado = 'oculto'; } }); return; }
     if (flotaF && flotaF !== f) flotaF.dadoArriba = false;
     flotaF = f; f.dadoArriba = true; flotaN = n; flotaT = 0;
-    for (let i = n; i < dados.length; i++) { const d = dados[i]; if (d.estado === 'flota') { d.visible = false; d.estado = 'oculto'; } }
+    { const usa = new Set(Array.from({ length: n }, (_, i) => dado(i))); todos().forEach(d => { if (!usa.has(d) && d.estado === 'flota') { d.visible = false; d.estado = 'oculto'; } }); }
     for (let i = 0; i < n; i++) { const d = dado(i); if (d.estado !== 'flota') { d.estado = 'flota'; d.visible = true; d.brillo.visible = false; d.cubo.quaternion.random(); d.eje = new T.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize(); d.nace = tiempo; } }
   }
   const rnd = (a, b) => a + Math.random() * (b - a), QD = new T.Quaternion();
   let calDados = 0;
   function flotan(t, dt) {
-    if (calDados && --calDados === 0) dados.forEach(d => { if (d.estado === 'calienta') { d.visible = d.brillo.visible = false; d.estado = 'oculto'; } });
+    if (calDados && --calDados === 0) todos().forEach(d => { if (d.estado === 'calienta') { d.visible = d.brillo.visible = false; d.estado = 'oculto'; } });
     if (!flotaF) return; if (!flotaF.visible || HUD.foco !== flotaF) { dadoEspera(null); return; }
     flotaT += dt;
     for (let i = 0; i < flotaN; i++) {
-      const d = dados[i]; if (!d || d.estado !== 'flota') continue;
+      const d = dado(i); if (!d || d.estado !== 'flota') continue;
       sobreCabeza(flotaF, i, flotaN, t, d.position); const k = Math.min(1, (t - d.nace) / .3); d.scale.setScalar(Math.max(.001, k * (1 + .25 * Math.sin(k * PI)))); d.rotation.set(0, 0, 0);
       d.cubo.quaternion.premultiply(QD.setFromAxisAngle(d.eje, dt * (1.7 + .6 * Math.sin(t * .9 + i))));
     }
@@ -129,7 +150,7 @@ const JG = (() => {
       const tf = .44 + .04 * i, tb1 = .3, tb2 = .2, tq = .14, tfin = i === ult ? (rapido ? .5 : .66) : .34, tse = .12, ini = i * .03;
       const T0 = [ini, ini + tf, ini + tf + tb1, ini + tf + tb1 + tb2, ini + tf + tb1 + tb2 + tq, ini + tf + tb1 + tb2 + tq + tfin, ini + tf + tb1 + tb2 + tq + tfin + tse];
       const w0 = 16, w1 = 11, w2 = 8, th3 = PI, th2 = th3 + w2 * tb2, th1 = th2 + w1 * tb1, th0 = th1 + w0 * tf;
-      const yawF = Math.atan2(di.x, di.z), qf = new T.Quaternion().setFromAxisAngle(UP, yawF).multiply(new T.Quaternion().setFromEuler(new T.Euler(...CARA[v])));
+      const yawF = Math.atan2(di.x, di.z), qf = new T.Quaternion().setFromAxisAngle(UP, yawF).multiply(new T.Quaternion().setFromEuler(new T.Euler(...CARA[d.base ? Math.max(1, Math.min(6, v - d.base + 1)) : v])));
       return { d, v, di, eje: new T.Vector3().crossVectors(UP, di).normalize(), P, gy, T0, th: [th0, th1, th2, th3], fi0: rnd(2.2, 4.5) * (Math.random() < .5 ? -1 : 1), qf, q0: d.cubo.quaternion.clone(), s0: d.position.clone(), fin, listo: false, golpes: 0 };
     });
     const TT = Math.max(...ds.map(o => o.T0[6]));
@@ -182,7 +203,7 @@ const JG = (() => {
     });
     // 4) el número grande sobre la cabeza y la cara de cada quien
     const total = vals.reduce((a, b) => a + b, 0), extra = typeof texto === 'string' && texto.includes('+');
-    const tono = n === 1 ? vals[0] : (total >= n * 5 ? 6 : vals.every(v => v === 1) ? 1 : 3);
+    const tono = n === 1 ? Math.min(6, vals[0]) : (total >= n * 5 ? 6 : vals.every(v => v === 1) ? 1 : 3);
     SON.e('sale', { n: tono }); HUD.numero(texto, tono === 6 ? 'seis' : tono === 1 ? 'uno' : '');
     if (tono === 6) { f.gesto('risa'); f.modo = 'brinca'; GESTO.brinco(f, .4, .45); GESTO.chispas(v3.copy(f.position).setY(f.position.y + 2.4), 14, .5, 1.1); }
     else if (tono === 1) { f.gesto('triste'); f.modo = 'encoge'; }
@@ -192,7 +213,7 @@ const JG = (() => {
     ds.forEach(o => { GESTO.polvo(o.d.position.clone().setY(o.gy), 5, '#ffffff', { sp: .8, s: .14, vy: .6 }); if (o.et) HUD.desmarca(o.et); });
     vista('sigue', f); f.gesto('feliz'); f.modo = null;
     await tw(.18, k => { ds.forEach(o => { o.d.scale.setScalar(Math.max(.001, 1 - k)); }); });
-    ds.forEach(o => { o.d.visible = false; o.d.estado = 'oculto'; o.d.brillo.visible = false; });
+    ds.forEach(o => { o.d.visible = false; o.d.estado = 'oculto'; o.d.brillo.visible = false; }); E.tiposDado = null;
   }
 
   /* ---------- mover muñecos ---------- */
@@ -294,7 +315,7 @@ const JG = (() => {
   { let pd = null; view.addEventListener('pointerdown', e => { pd = { x: e.clientX, y: e.clientY, t: performance.now() }; });
     view.addEventListener('pointerup', e => { if (!pd || mirando || !flotaF || !HUD.tirando) return; const q = pd; pd = null; if (performance.now() - q.t > 400 || Math.hypot(e.clientX - q.x, e.clientY - q.y) > 10) return;
       const r = view.getBoundingClientRect(); rayo.setFromCamera({ x: (e.clientX - r.left) / r.width * 2 - 1, y: -((e.clientY - r.top) / r.height) * 2 + 1 }, cam);
-      const vis = dados.filter(d => d.estado === 'flota'); if (vis.some(d => rayo.ray.distanceSqToPoint(d.position) < .6)) HUD.tira(); }); }
+      const vis = todos().filter(d => d.estado === 'flota'); if (vis.some(d => rayo.ray.distanceSqToPoint(d.position) < .6)) HUD.tira(); }); }
 
   /* ---------- minijuegos ---------- */
   // abre el minijuego y devuelve el orden en que quedaron (índices de `jugadores`, del primero al último)
@@ -357,6 +378,18 @@ const JG = (() => {
     if (W && W.ter.tarde) W.ter.tarde(k);
   }
 
+  /* ---------- las casillas que siguen: un aro que late para saber hacia dónde va el camino ---------- */
+  const brillos = [];
+  function brilla(ids, col) {
+    brillos.forEach(m => { m.visible = false; }); if (E.turbo || !N) return;
+    (ids || []).forEach((id, i) => {
+      const n = N[id]; if (!n) return; let m = brillos[i];
+      if (!m) { m = new T.Mesh(new T.TorusGeometry(1, .085, 8, 44).rotateX(PI / 2), new T.MeshBasicMaterial({ color: '#fff3b8', transparent: true, depthWrite: false, toneMapped: false })); m.renderOrder = 5; m.userData.siempre = true; scene.add(m); brillos.push(m); }
+      m.position.set(n.x, n.y + .42, n.z); m.userData.r = (n.r || 1.1) * 1.12; m.material.color.set(col || '#fff3b8'); m.visible = true;
+    });
+  }
+  const latenBrillos = t => { for (const m of brillos) if (m.visible) { const k = (t * 1.3) % 1; m.scale.setScalar(m.userData.r * (1 + k * .45)); m.material.opacity = .95 * (1 - k); } };
+
   /* ---------- cada cuadro ---------- */
   function cuadro(now) {
     const crudo = (now - prev) / 1000, dt = Math.min(.05, crudo); prev = now; tiempo += dt;
@@ -370,7 +403,7 @@ const JG = (() => {
       f.rotation.y += angdif(obj, f.rotation.y) * (1 - Math.exp(-dt * 10));
       if (f.flecha.visible) { f.flecha.position.y = f.H + .42 + .09 * Math.sin(tiempo * 5); f.flecha.rotation.y = tiempo * 2; }
     }
-    flotan(tiempo, dt); if (mirando) mueveMirar(dt);
+    flotan(tiempo, dt); latenBrillos(tiempo); if (mirando) mueveMirar(dt);
     for (const f of alCuadro) f(tiempo, dt);
     if (tarde !== tardeM) ponTarde(Math.abs(tardeM - tarde) < .004 ? tardeM : tarde + (tardeM - tarde) * Math.min(1, dt * .9));
     CAM.tick(dt);
@@ -392,7 +425,7 @@ const JG = (() => {
     HUD.mapaCrea(W); CAM.corta(); GESTO.arranca();
     // los dados se arman y se dibujan diminutos frente a la cámara unos cuadros: así se compilan antes de la primera tirada (sin tirón)
     for (let i = 0; i < 3; i++) dado(i);
-    cam.getWorldDirection(v3); dados.forEach((d, i) => { d.position.copy(cam.position).addScaledVector(v3, 4 + i * .3); d.scale.setScalar(1e-3); d.visible = d.brillo.visible = true; d.estado = 'calienta'; }); calDados = 4;
+    cam.getWorldDirection(v3); todos().forEach((d, i) => { d.position.copy(cam.position).addScaledVector(v3, 4 + i * .3); d.scale.setScalar(1e-3); d.visible = d.brillo.visible = true; d.estado = 'calienta'; }); calDados = 4;
     HUD.E.dadoEspera = (on, extra) => dadoEspera(on ? HUD.foco : null, ((HUD.foco && HUD.foco.nDados) || 1) + (extra || 0));
     W.alEstado('recta', v => { tardeM = v ? 1 : 0; if (E.turbo) ponTarde(tardeM); });
     requestAnimationFrame(t => { prev = t; cuadro(t); });
@@ -416,7 +449,7 @@ const JG = (() => {
   }
 
   return {
-    S, scene, cam, figs, RET, QUIEN, DEF, PY, tw, arma, ponFig, retrato, tiraDados, dadoEspera, camina, salta, coloca, acomoda, vista, verMapa, explora, mirar, minijuego, calidad, foto, avanza,
+    S, scene, cam, figs, RET, QUIEN, DEF, PY, tw, arma, ponFig, retrato, tiraDados, dadoEspera, brilla, premioDado, camina, salta, coloca, acomoda, vista, verMapa, explora, mirar, minijuego, calidad, foto, avanza,
     get mirando() { return mirando; },
     cadaCuadro: f => alCuadro.push(f),
     calidades: ['auto', 'ultra', 'alta', 'media', 'baja'], nombreCalidad: m => NOMCAL[m] || m, nivelNombre: () => NOMNIV[qL],

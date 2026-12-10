@@ -856,27 +856,18 @@
       function destello(c) { if (!flashE) return; flashE.style.setProperty('--c', c); flashE.classList.remove('sa-on'); void flashE.offsetWidth; flashE.classList.add('sa-on'); }
 
       /* ---------- cámara ---------- */
-      const cm = { az: 0, el: .8, d: 24, x: 0, y: 0, z: 0 }, co = Object.assign({}, cm), JG = { d: 24, z: 0, y: .3, el: .8 }, camP = new T.PerspectiveCamera();
+      const cm = { az: 0, el: .8, d: 24, x: 0, y: 0, z: 0 }, co = Object.assign({}, cm), JG = { d: 24, x: 0, z: 0, y: .3, el: .8 };
       let rVer = R0, rVer0 = -1;
-      // Busca desde dónde se ve toda la plataforma (y lo alto de un salto), para cualquier forma de pantalla.
+      let tEnc = 0;
+      // Lo más cerca posible con toda la plataforma (y lo alto de un salto) en la zona libre: debajo del marcador y fuera de los botones.
+      // En pantallas muy anchas (celular acostado) la cámara baja un poco para que la plataforma llene más; en el celular parado
+      // sube (mira más desde arriba) para que la plataforma redonda ocupe más alto de la pantalla.
       function encuadra() {
-        camP.fov = cam.fov; camP.aspect = cam.aspect; camP.updateProjectionMatrix();
-        // en pantallas muy anchas (celular acostado) la cámara baja un poco para que la plataforma llene más
-        const EL = JG.el = clamp(.8 - (cam.aspect - 1.6) * .26, .64, .8);
-        const tope = 1 - 2 * Math.min(.15, (Hh < 520 ? 46 : 74) / Hh), base = -.95, lado = .95, s = Math.sin(EL), c = Math.cos(EL), R = rVer + .45;
-        const bajos = [[0, 0, R + .3], [R, 0, 0], [-R, 0, 0], [R * .7, 0, R * .7], [-R * .7, 0, R * .7]], altos = [[0, 2.7, -R + .4], [R * .7, 2.7, -R * .7], [-R * .7, 2.7, -R * .7], [R, 2.7, 0], [-R, 2.7, 0]];
-        const mide = (D, zt) => {
-          camP.position.set(0, JG.y + s * D, zt + c * D); camP.lookAt(0, JG.y, zt); camP.updateMatrixWorld(true);
-          let ab = 9, ar = -9, la = 0;
-          for (const q of bajos) { v3.set(q[0], q[1], q[2]).project(camP); ab = Math.min(ab, v3.y); la = Math.max(la, Math.abs(v3.x)); }
-          for (const q of altos) { v3.set(q[0], q[1], q[2]).project(camP); ar = Math.max(ar, v3.y); la = Math.max(la, Math.abs(v3.x)); }
-          return [ab, ar, la];
-        };
-        const zDe = (D, que, m) => { let a = -30, b = 30; for (let i = 0; i < 24; i++) { const z = (a + b) / 2; if (mide(D, z)[que] < m) a = z; else b = z; } return (a + b) / 2; };
-        let d0 = 8, d1 = 120;
-        for (let i = 0; i < 24; i++) { const D = (d0 + d1) / 2, r = mide(D, zDe(D, 0, base)); if (r[1] <= tope && r[2] <= lado) d1 = D; else d0 = D; }
-        const z0 = zDe(d1, 0, base), z1 = zDe(d1, 1, tope);
-        JG.d = d1; JG.z = z1 > z0 ? z0 + (z1 - z0) * .45 : z0;
+        const k = MINI.forma(Wd, Hh), R = rVer + .45, pts = [];
+        const EL = JG.el = k < .5 ? MINI.mezcla(1.08, .8, k / .5) : clamp(.8 - (cam.aspect - 1.6) * .26, .64, .8);
+        for (let i = 0; i < 16; i++) { const a = i / 16 * PI * 2, x = Math.sin(a) * R, z = Math.cos(a) * R; pts.push([x, 0, z + (z > 0 ? .3 : 0)], [x * .9, 2.7, z * .9]); }
+        const mg = conDom ? MINI.margenes(X.dom, { hud: '.sa-hud', tactil: hayHum ? X.ent.humanos : 0 }) : { arr: 8, aba: 8, izq: 6, der: 6 };
+        const r = MINI.encuadre(cam, pts, { az: 0, el: EL, W: Wd, H: Hh, margen: mg, y: .3 }); JG.d = r.d; JG.x = r.x; JG.y = r.y; JG.z = r.z;
       }
       function pose() {
         const ce = Math.cos(co.el), se = Math.sin(co.el);
@@ -888,11 +879,11 @@
         if (fase === 'podio') return;
         // lo que queda de plataforma: la cámara se acerca cuando se cae la orilla
         let rv = R2; for (let k = 0; k < NA; k++) if (SA[k] !== 2) rv = R0; if (rv < R0) for (let k = 0; k < NB; k++) if (SB[k] !== 2) rv = R1;
-        rVer += (rv + (rv < R0 ? .6 : 0) - rVer) * Math.min(1, dt * .8); if (Math.abs(rVer - rVer0) > .02) { rVer0 = rVer; encuadra(); }
+        rVer += (rv + (rv < R0 ? .6 : 0) - rVer) * Math.min(1, dt * .8); tEnc -= dt; if (Math.abs(rVer - rVer0) > .02 || tEnc <= 0) { rVer0 = rVer; tEnc = .5; encuadra(); }
         let vel = 2.4;
-        if (fase === 'intro') { const an = Math.min(1, cam.aspect / 1.5); cm.az = Math.sin(tv * .16 - .4) * .55; cm.el = .4; cm.d = 21 / an; cm.x = 0; cm.y = 1.2; cm.z = 0; vel = 5; }
+        if (fase === 'intro') { const an = Math.min(1, cam.aspect / 1.5); cm.az = Math.sin(tv * .16 - .4) * .55; cm.el = .4; cm.d = Math.min(21 / an, JG.d * 1.15); cm.x = 0; cm.y = 1.2; cm.z = 0; vel = 5; }
         else {
-          cm.az = 0; cm.el = JG.el; cm.d = JG.d; cm.x = 0; cm.y = JG.y; cm.z = JG.z;
+          cm.az = 0; cm.el = JG.el; cm.d = JG.d; cm.x = JG.x; cm.y = JG.y; cm.z = JG.z;
           if (fase === 'cuenta') vel = 2.2;
           if (fase === 'remate' && tRem > 1 && ganador) { const o = PV[ganador.i]; cm.x = o.g.position.x * .8; cm.z = o.g.position.z * .8 + .5; cm.y = Math.max(YPIS, o.g.position.y) + 1.1; cm.d = Math.max(9.5, JG.d * .5); cm.el = .55; vel = 2.4; }
         }
@@ -1095,7 +1086,7 @@
 
       return {
         cuadro, podio, avisa,
-        tam(w, h) { Wd = w; Hh = h; cam.aspect = w / h; cam.updateProjectionMatrix(); encuadra(); if (fase === 'juego' || fase === 'remate' || fase === 'cuenta') { Object.assign(co, { az: 0, el: JG.el, d: JG.d, x: 0, y: JG.y, z: JG.z }); pose(); } else if (fase === 'intro') { camara(0); Object.assign(co, cm); pose(); } else if (fase === 'podio' && pod) encPodio(); },
+        tam(w, h) { Wd = w; Hh = h; cam.aspect = w / h; cam.updateProjectionMatrix(); encuadra(); if (fase === 'juego' || fase === 'remate' || fase === 'cuenta') { Object.assign(co, { az: 0, el: JG.el, d: JG.d, x: JG.x, y: JG.y, z: JG.z }); pose(); } else if (fase === 'intro') { camara(0); Object.assign(co, cm); pose(); } else if (fase === 'podio' && pod) encPodio(); },
         muestraHud() { if (hud) hud.hidden = false; },
         salta(p) { const o = PV[p.i]; o.vsq += 5.5; if (nSon++ < 3) son.tono(380, 720, .12, 'sine', p.hum ? .07 : .025); ch.emite(p.x, .1, p.z, { n: 3, col: ['#ffffff', p.j.col], vel: 1.2, arriba: .6, tam: .09, vida: .28, g: 4 }); },
         aterriza(p, fuerte) {

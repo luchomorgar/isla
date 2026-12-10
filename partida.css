@@ -1,22 +1,52 @@
-/* Estilos de las reglas del tablero (estrella viajera, ventajas, lugares). */
+/* Estilos de las reglas de la carrera (tarjetas de jugador, dados de premio, cruces). */
 
-/* dónde está la estrella de la zona de quien juega: arriba a la derecha, bajo los botones */
-#estrellaTxt { position: absolute; top: calc(max(1em, var(--st)) + 3.4em); right: max(1em, var(--sr)); max-width: min(23em, 40vw); background: linear-gradient(#fff6d6, #ffe7a0); color: #6b4500; border-radius: 1em; padding: .45em .95em .5em; box-shadow: var(--sombra2), 0 0 0 1.5px #f1c24a inset; font: 600 .92em/1.25 Fredoka, Nunito, sans-serif; text-align: right; }
-#estrellaTxt b { color: #e68a00; font-size: 1.2em; margin-right: .1em; }
-#estrellaTxt em { display: block; font-style: normal; font-size: 1.12em; color: #4a3000; }
-#estrellaTxt span { display: block; margin-top: .1em; font: 700 .82em Nunito, sans-serif; color: #946a1c; }
+/* la tarjeta de cada quien: lugar, casilla y barra de avance hasta el cráter */
+.pj .dat { min-width: 7.4em; }
+.pj b .lug { font: 700 .78em Fredoka, Nunito, sans-serif; font-style: normal; color: #9a8676; margin-left: .35em; }
+.pj .cas { display: block; font: 600 .78em/1.2 Nunito, sans-serif; color: #7a6656; white-space: nowrap; }
+.pj .barra { display: block; height: .38em; margin-top: .18em; border-radius: 99px; background: #eadfd4; overflow: hidden; }
+.pj .barra i { display: block; height: 100%; border-radius: inherit; background: var(--c); transition: width .5s; }
+.pj .ob { min-width: 0; align-items: center; }
+.pj .ob .zz { font: 700 .72em/1 Nunito, sans-serif; font-style: normal; color: #fff; background: #8a7a70; border-radius: 99px; padding: .3em .5em; white-space: nowrap; }
+.pj.pum .barra i { animation: pum .4s; }
 
-/* la ventaja que dejó el minijuego, junto al nombre */
-.pj .ven, .podio .ven { font: 700 .78em/1 Fredoka, Nunito, sans-serif; font-style: normal; color: #fff; background: #2f9e44; border-radius: 99px; padding: .28em .55em; white-space: nowrap; box-shadow: 0 .12em 0 #237a34; }
-.pj .ven { align-self: center; }
-.podio .ven { font-size: .82em; margin-right: .2em; }
+/* los dados de premio: de oro, plata y bronce, con el rango de números */
+.dp { display: inline-flex; align-items: center; justify-content: center; font: 700 .78em/1 Fredoka, Nunito, sans-serif; font-style: normal; border-radius: .45em; padding: .32em .5em; white-space: nowrap; box-shadow: 0 .14em 0 rgba(0, 0, 0, .22), 0 0 0 1.5px rgba(255, 255, 255, .7) inset; }
+.dp.oro { background: linear-gradient(#ffe07a, #ffbb1f); color: #6b3f00; }
+.dp.plata { background: linear-gradient(#f4f8fc, #c9d4e1); color: #34404f; }
+.dp.bronce { background: linear-gradient(#f0b27a, #c97a3a); color: #4a2406; }
+.pj .dp { animation: brillaDado 1.6s ease-in-out infinite; }
+@keyframes brillaDado { 50% { filter: brightness(1.18); transform: scale(1.08); } }
+
+/* el resultado del minijuego */
+.podio .dp, .podio .ven { margin-right: .3em; }
+.podio .ven { font: 700 .78em/1 Fredoka, Nunito, sans-serif; font-style: normal; color: #7a6656; background: #efe6dc; border-radius: 99px; padding: .3em .6em; white-space: nowrap; }
 .nota-ven { margin: .2em 0 0; font-size: .9em; color: var(--dim); }
+.podio img { width: 2.3em; height: 2.3em; border-radius: 50%; border: .16em solid var(--c); }
+.podio b { flex: 1; font-family: Fredoka, sans-serif; font-weight: 600; }
+.podio span { font: 600 1.1em Fredoka, sans-serif; color: #c98400; }
+.podio li:first-child { background: #fff3c4; }
 
-/* la carta del cruce: dónde queda la estrella por cada camino */
-.op i .rumbo { display: block; margin-top: .25em; color: #c27400; font-style: normal; }
+/* la recta final en el marcador de la ronda */
+#ronda i { font: 700 .8em Fredoka, Nunito, sans-serif; font-style: normal; color: #fff; background: #e8590c; border-radius: 99px; padding: .15em .55em; margin-left: .5em; }
 
 @media (max-width: 900px), (max-height: 520px) {
-  #estrellaTxt { font-size: .8em; max-width: 19em; top: calc(max(.6em, var(--st)) + 3.75em); }
-  #estrellaTxt span { display: none; }
+  .pj .ob { display: flex; flex: 0 0 auto; }
+  .pj .ob img { width: 1.4em; height: 1.4em; }
+  .pj .dat { min-width: 6.2em; }
 }
-@media (orientation: portrait) { #estrellaTxt { top: auto; bottom: max(1em, var(--sb)); right: max(1em, var(--sr)); } }
+/* en vertical: tarjetas de dos en dos, el mapita chico abajo a la izquierda */
+@media (orientation: portrait) {
+  .pj { gap: .35em; padding-right: .5em; }
+  .pj .dat { min-width: 0; flex: 1; }
+  .pj .cas { font-size: .72em; }
+  .pj .ob .zz { display: none; }
+  #mapa { display: block; width: 7.6em; height: 7.3em; bottom: calc(max(1em, var(--sb)) + .2em); }
+  /* el aviso de turno va debajo de las tarjetas, no encima */
+  #turno, #evento:not([hidden]) ~ #turno { top: calc(max(1em, var(--st)) + 11.4em); }
+  #evento { top: calc(max(1em, var(--st)) + 9.6em); }
+}
+
+/* la lista del final: el nombre en una línea y los datos a la derecha */
+#fLista li b { white-space: nowrap; }
+#fLista li span { text-align: right; }

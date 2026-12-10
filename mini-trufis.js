@@ -155,6 +155,7 @@
 @media (max-width: 900px) { .tf-j > b { display: none; } .tf-j { padding-right: 11px; } .tf-hud, .tf-lado { gap: 6px; } }
 @media (max-height: 520px) { .tf-hud { top: max(5px, env(safe-area-inset-top, 0px)); } .tf-j { padding: 3px 10px 8px 7px; border-radius: 14px; } .tf-num { font-size: 21px; } .tf-mon svg { width: 18px; height: 18px; } .tf-pto { width: 13px; height: 13px; } .tf-asi i { width: 12px; height: 7px; } .tf-cd { left: 12px; right: 12px; bottom: 3px; } .tf-reloj { font-size: 23px; min-width: 78px; padding: 5px 13px 7px 10px; } .tf-reloj svg { width: 19px; height: 19px; } .tf-ley { gap: 5px; margin-bottom: 5px; max-width: none; } .tf-ley div { grid-template-columns: auto 1fr; justify-items: start; align-items: center; column-gap: 6px; padding: 3px 7px; border-radius: 11px; text-align: left; } .tf-ley svg { width: 26px; height: 26px; grid-row: 1 / 3; } .tf-ley b { font-size: 13px; } .tf-ley span { font-size: 11px; } .tf-ley2 { margin-bottom: 5px; font-size: 12px; gap: 10px; } .tf-ley2 svg { width: 22px; height: 22px; } .tf-raiz .mn-aviso { top: 58px; } .tf-cartel b { -webkit-text-stroke: 8px #43342c; } }
 @media (max-aspect-ratio: 5/4) { .tf-hud { flex-wrap: wrap; justify-content: center; width: calc(100% - 16px); row-gap: 7px; } .tf-reloj { order: -1; margin: 0 30%; } .tf-lado { flex: 1 1 40%; justify-content: center; } .tf-lado:first-child { order: 1; justify-content: flex-end; } .tf-lado:last-child { order: 2; justify-content: flex-start; } .tf-ley { grid-template-columns: repeat(2, 1fr); } .tf-raiz .mn-aviso { top: 128px; } }
+@media (max-aspect-ratio: 5/4) and (max-width: 480px) { .tf-lado { flex: 0 0 auto; } .tf-hud, .tf-lado { gap: 5px; } .tf-j { padding: 4px 8px 8px 6px; column-gap: 3px; border-radius: 14px; } .tf-pto { width: 12px; height: 12px; } .tf-mon { margin-left: 1px; gap: 2px; } .tf-mon svg { width: 16px; height: 16px; } .tf-num { font-size: 20px; } .tf-asi { gap: 3px; } .tf-asi i { width: 12px; height: 7px; } .tf-cd { left: 10px; right: 10px; bottom: 3px; } .tf-cor { left: -4px; top: -12px; width: 23px; height: 18px; } .tf-reloj { font-size: 24px; min-width: 80px; padding: 5px 13px 7px 10px; } .tf-reloj svg { width: 20px; height: 20px; } }
 @media (prefers-reduced-motion: reduce) { .tf-hud, .tf-reloj.tf-pico, .tf-brillo.tf-on, .tf-cartel { animation: none; } }
 `;
   let hoja = null, usos = 0;   // la hoja de estilos es una sola aunque se abra el juego varias veces
@@ -164,6 +165,7 @@
   function crea(X) {
     const jug = X.jug, n = jug.length, pr = X.prueba, nk = clamp(n, 2, 4);
     const esc = new T.Scene(), cam = new T.PerspectiveCamera(30, 16 / 9, .5, 900);
+    let azCam = 0;   // hacia dónde mira la cámara (en celular parado, de costado): la palanca se gira igual
     const ra = (a, b) => a + (b - a) * Math.random(), azar = l => l[Math.floor(Math.random() * l.length)];
     const gauss = () => (Math.random() + Math.random() + Math.random() + Math.random() - 2) * 1.7;
 
@@ -561,7 +563,7 @@
       if (pausa) return;
       dt = Math.min(Math.max(dt, 0), .05); tv += dt;
       if (fase === 'juego' || fase === 'remate') {
-        if (fase === 'juego') for (const p of P) if (p.hum) { const e = X.ent.leer(p.i); p.ctl.x = e.x; p.ctl.z = e.y; p.ctl.lat = null; if (e.ap) p.ctl.turbo = true; }
+        if (fase === 'juego') for (const p of P) if (p.hum) { const e = X.ent.leer(p.i), g = MINI.gira(e.x, e.y, azCam); p.ctl.x = g[0]; p.ctl.z = g[1]; p.ctl.lat = null; if (e.ap) p.ctl.turbo = true; }
         acum += dt; let k = 0; while (acum >= PASO && k++ < 14 && !hecho) { paso(PASO); acum -= PASO; }
       } else { carrito(dt); }
       if (fase === 'remate' && !pr) {
@@ -1057,24 +1059,16 @@
       }
 
       /* ---------- cámara: todo el barrio a la vista ---------- */
-      const JG = { d: 70, z: 0 }, m = { az: 0, el: EL, d: 70, x: 0, y: 0, z: 0 }, co = Object.assign({}, m), camP = new T.PerspectiveCamera();
+      const JG = { d: 70, x: 0, y: 0, z: 0, az: 0, el: EL }, m = { az: 0, el: EL, d: 70, x: 0, y: 0, z: 0 }, co = Object.assign({}, m);
+      let tEnc = 0;
+      // Lo más cerca posible con todo el barrio en la zona libre (debajo del marcador y fuera de los botones). En el celular parado
+      // el barrio es angosto para la pantalla: la cámara se pone de costado y casi desde arriba, y lo largo del barrio va hacia arriba.
       function encuadra() {
-        cam.fov = cam.aspect < 1.3 ? 38 : 30; cam.updateProjectionMatrix();
-        camP.fov = cam.fov; camP.aspect = cam.aspect; camP.updateProjectionMatrix();
-        const hudH = cam.aspect < 1.25 ? 112 : Hh < 520 ? 50 : 70, tope = 1 - 2 * Math.min(.3, hudH / Hh), base = -.975, lado = .975, s = Math.sin(EL), c = Math.cos(EL);
-        const suelo = [[XA - .5, 0, ZB + .9], [XB + .5, 0, ZB + .9], [XA - .5, 0, ZA - .4], [XB + .5, 0, ZA - .4]], altos = [[XA - .3, 1.25, ZA - MA - .1], [XB + .3, 1.25, ZA - MA - .1], [0, 1.25, ZA - MA - .1]];
-        const mide = (D, zt) => {
-          camP.position.set(0, s * D, zt + c * D); camP.lookAt(0, 0, zt); camP.updateMatrixWorld(true);
-          let ab = 9, ar = -9, la = 0;
-          for (const q of suelo) { v3.set(q[0], q[1], q[2]).project(camP); ab = Math.min(ab, v3.y); ar = Math.max(ar, v3.y); la = Math.max(la, Math.abs(v3.x)); }
-          for (const q of altos) { v3.set(q[0], q[1], q[2]).project(camP); ar = Math.max(ar, v3.y); la = Math.max(la, Math.abs(v3.x)); }
-          return [ab, ar, la];
-        };
-        const zDe = (D, que, meta) => { let a = -40, b = 40; for (let i = 0; i < 24; i++) { const z = (a + b) / 2; if (mide(D, z)[que] < meta) a = z; else b = z; } return (a + b) / 2; };
-        let d0 = 20, d1 = 260;
-        for (let i = 0; i < 24; i++) { const D = (d0 + d1) / 2, r = mide(D, zDe(D, 0, base)); if (r[1] <= tope && r[2] <= lado) d1 = D; else d0 = D; }
-        const z0 = zDe(d1, 0, base), z1 = zDe(d1, 1, tope);
-        JG.d = d1; JG.z = (z0 + z1) / 2;
+        const par = MINI.forma(W, Hh) < .4;
+        cam.fov = par ? 34 : cam.aspect < 1.3 ? 38 : 30; cam.updateProjectionMatrix();
+        const pts = [[XA - .5, 0, ZB + .9], [XB + .5, 0, ZB + .9], [XA - .5, 0, ZA - .4], [XB + .5, 0, ZA - .4], [XA - .3, 1.25, ZA - MA - .1], [XB + .3, 1.25, ZA - MA - .1], [XA - .3, 1.25, ZB], [XB + .3, 1.25, ZB]];
+        const mg = conDom ? MINI.margenes(X.dom, { hud: '.tf-hud', tactil: X.ent.humanos }) : { arr: 8, aba: 8, izq: 6, der: 6 };
+        Object.assign(JG, MINI.encuadre(cam, pts, { az: par ? PI / 2 : 0, el: par ? 1.2 : EL, W, H: Hh, margen: mg })); azCam = JG.az;
       }
       function pose() {
         const ce = Math.cos(co.el), se = Math.sin(co.el);
@@ -1085,10 +1079,11 @@
       function camara(dt) {
         if (fase === 'podio') return;
         let vel = 2.2;
-        if (fase === 'intro') { m.az = Math.sin(tv * .16 - .5) * .22; m.el = .2; m.d = JG.d * 1.05; m.x = 0; m.y = 4; m.z = -16; vel = 4; }
+        tEnc -= dt; if (tEnc <= 0) { tEnc = .5; encuadra(); }
+        if (fase === 'intro') { m.az = Math.sin(tv * .16 - .5) * .22; m.el = .2; m.d = JG.d * (JG.az ? 1.3 : 1.05); m.x = 0; m.y = 4; m.z = -16; vel = 4; }
         else {
-          m.az = 0; m.el = EL; m.d = JG.d; m.x = 0; m.y = 0; m.z = JG.z; vel = fase === 'cuenta' ? 1.7 : 3;
-          if (fase === 'remate' && tRem > 1.1 && ganador) { m.x = ganador.x * .75; m.z = ganador.z + .6; m.y = 1; m.d = Math.max(16, JG.d * .38); m.el = .82; vel = 2; }
+          m.az = JG.az; m.el = JG.el; m.d = JG.d; m.x = JG.x; m.y = JG.y; m.z = JG.z; vel = fase === 'cuenta' ? 1.7 : 3;
+          if (fase === 'remate' && tRem > 1.1 && ganador) { m.x = ganador.x * .75 + Math.sin(JG.az) * .6; m.z = ganador.z + Math.cos(JG.az) * .6; m.y = 1; m.d = Math.max(16, JG.d * .38); m.el = .82; vel = 2; }
         }
         const k = 1 - Math.exp(-dt * vel);
         co.el += (m.el - co.el) * k; co.d += (m.d - co.d) * k; co.x += (m.x - co.x) * k; co.y += (m.y - co.y) * k; co.z += (m.z - co.z) * k; co.az += angdif(co.az, m.az) * k;
@@ -1311,7 +1306,7 @@
       const cartelPara = (p, txt, c, ms = 1100) => { if (p.hum && conDom) ui.aviso(txt, c, ms); };
       return {
         cuadro, podio,
-        tam(w, h) { W = w; Hh = h; cam.aspect = w / h; cam.updateProjectionMatrix(); encuadra(); if (fase !== 'intro' && fase !== 'podio') { Object.assign(co, { az: 0, el: EL, d: JG.d, x: 0, y: 0, z: JG.z }); pose(); } else if (fase === 'intro') { camara(0); Object.assign(co, m); pose(); } else if (pod) encPodio(); },
+        tam(w, h) { W = w; Hh = h; cam.aspect = w / h; cam.updateProjectionMatrix(); encuadra(); if (fase !== 'intro' && fase !== 'podio') { Object.assign(co, { az: JG.az, el: JG.el, d: JG.d, x: JG.x, y: JG.y, z: JG.z }); pose(); } else if (fase === 'intro') { camara(0); Object.assign(co, m); pose(); } else if (pod) encPodio(); },
         muestraHud() { if (hud) hud.hidden = false; },
         nace(q, s) {
           const S = PAR[s], L = lugar(S, PQ[s].length - 1, PQ[s].length);

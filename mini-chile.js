@@ -94,6 +94,7 @@
   function crea(X) {
     const jug = X.jug, n = jug.length, pr = X.prueba, bo3 = n === 2;
     const esc = new T.Scene(), cam = new T.PerspectiveCamera(38, 16 / 9, .5, 900), Q = { x: 0, z: 0 };
+    let azCam = 0;   // hacia dónde mira la cámara (en celular parado, de costado): la palanca se gira igual
     const rnd = (a, b) => a + Math.random() * (b - a);
 
     /* ---------- la plaza: un rectángulo de esquinas redondas con cosas que estorban ---------- */
@@ -345,7 +346,7 @@
       if (pausa) return;
       dt = Math.min(Math.max(dt, 0), .05); tv += dt;
       if (fase === 'juego' || fase === 'remate') {
-        if (fase === 'juego') for (const p of P) if (p.hum && p.vivo) { const e = X.ent.leer(p.i); p.ctl.x = e.x; p.ctl.z = e.y; if (e.ap && sub !== 'pum') p.ctl.arr = true; }
+        if (fase === 'juego') for (const p of P) if (p.hum && p.vivo) { const e = X.ent.leer(p.i), g = MINI.gira(e.x, e.y, azCam); p.ctl.x = g[0]; p.ctl.z = g[1]; if (e.ap && sub !== 'pum') p.ctl.arr = true; }
         acum += dt; let k = 0; while (acum >= PASO && k++ < 14) { paso(PASO); acum -= PASO; }
       }
       if (fase === 'remate' && !pr) {
@@ -869,27 +870,15 @@
       }
 
       /* ---------- cámara ---------- */
-      const m = { az: 0, el: .4, d: 34, x: 0, y: 1.2, z: -1 }, co = Object.assign({}, m), JG = { d: 28, z: 0 }, camP = new T.PerspectiveCamera();
-      // Busca desde dónde se ve toda la plaza (con el kiosco y la gente de la orilla de atrás), para cualquier forma de pantalla.
-      // En pantallas chicas o táctiles, las esquinas de enfrente no deben quedar debajo de los botones de las esquinas.
+      const m = { az: 0, el: .4, d: 34, x: 0, y: 1.2, z: -1 }, co = Object.assign({}, m), JG = { d: 28, x: 0, y: 0, z: 0, az: 0, el: EL };
+      let tEnc = 0;
+      // Lo más cerca posible con toda la plaza (y las etiquetas de la orilla de atrás) en la zona libre: debajo del marcador y fuera de
+      // los botones. En celular parado la plaza es angosta: la cámara se pone de costado y más arriba para que lo largo vaya hacia arriba.
       function encuadra() {
-        camP.fov = cam.fov; camP.aspect = cam.aspect; camP.updateProjectionMatrix();
-        const tope = 1 - 2 * Math.min(.17, (Hh < 520 ? 50 : 74) / Hh), base = -.95, lado = .965, s = Math.sin(EL), c = Math.cos(EL);
-        const toca = Hh <= 520 || (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches), bx = 1 - 2 * 124 / W, by = -1 + 2 * 124 / Hh;
-        const suelo = [[-BX - .3, 0, BZ + .7], [BX + .3, 0, BZ + .7], [-BX - .3, 0, -BZ], [BX + .3, 0, -BZ]], altos = [[-AX, 2.7, -AZ], [AX, 2.7, -AZ], [0, 4.7, 0], [0, 2.6, -AZ]];
-        const esq = [[AX + RP, .3, AZ - RC + .3], [AX - .67 + RP * .7, .3, AZ - .67 + RP * .7], [AX - RC + .4, .3, AZ + RP]];
-        const mide = (D, zt) => {
-          camP.position.set(0, s * D, zt + c * D); camP.lookAt(0, 0, zt); camP.updateMatrixWorld(true);
-          let ab = 9, ar = -9, la = 0, mal = false;
-          for (const q of suelo) { v3.set(q[0], q[1], q[2]).project(camP); ab = Math.min(ab, v3.y); la = Math.max(la, Math.abs(v3.x)); }
-          for (const q of altos) { v3.set(q[0], q[1], q[2]).project(camP); ar = Math.max(ar, v3.y); la = Math.max(la, Math.abs(v3.x)); }
-          if (toca) for (const q of esq) { v3.set(q[0], q[1], q[2]).project(camP); if (Math.abs(v3.x) > bx && v3.y < by) mal = true; }
-          return [ab, ar, la, mal];
-        };
-        const zDe = (D, que, meta) => { let a = -40, b = 40; for (let i = 0; i < 26; i++) { const z = (a + b) / 2; if (mide(D, z)[que] < meta) a = z; else b = z; } return (a + b) / 2; };
-        let d0 = 10, d1 = 160;
-        for (let i = 0; i < 26; i++) { const D = (d0 + d1) / 2, r = mide(D, zDe(D, 0, base)); if (r[1] <= tope && r[2] <= lado && !r[3]) d1 = D; else d0 = D; }
-        JG.d = d1; JG.z = zDe(d1, 0, base);
+        const k = MINI.forma(W, Hh), par = k < .4, pts = [[0, 4.7, 0]];
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) pts.push([sx * (BX + .3), 0, sz * (BZ + .3)], [sx * AX, 3.1, sz * AZ]);
+        const mg = conDom ? MINI.margenes(X.dom, { hud: '.ch-hud', tactil: X.ent.humanos }) : { arr: 8, aba: 8, izq: 6, der: 6 };
+        Object.assign(JG, MINI.encuadre(cam, pts, { az: par ? PI / 2 : 0, el: par ? 1.04 : EL, W, H: Hh, margen: mg })); azCam = JG.az;
       }
       function pose() {
         const ce = Math.cos(co.el), se = Math.sin(co.el);
@@ -900,10 +889,11 @@
       function camara(dt) {
         if (fase === 'podio') return;
         let vel = 2.6;
-        if (fase === 'intro') { const an = Math.min(1, cam.aspect / 1.6); m.az = Math.sin(tv * .17 - .5) * .5; m.el = .36; m.d = 27 / an; m.x = 0; m.y = 1.4; m.z = -1.2; vel = 5; }
+        tEnc -= dt; if (tEnc <= 0) { tEnc = .5; encuadra(); }
+        if (fase === 'intro') { const an = Math.min(1, cam.aspect / 1.6); m.az = JG.az + Math.sin(tv * .17 - .5) * .5; m.el = JG.az ? .5 : .36; m.d = Math.min(27 / an, JG.d * 1.08); m.x = 0; m.y = 1.4; m.z = JG.az ? 0 : -1.2; vel = 5; }
         else {
-          m.az = 0; m.el = EL; m.d = JG.d; m.x = 0; m.y = 0; m.z = JG.z;
-          if (kPum > 0) { m.x = pumX * .22 * kPum; m.z = JG.z + (pumZ - JG.z) * .18 * kPum; m.d = JG.d * (1 - .13 * kPum); vel = 3.2; }
+          m.az = JG.az; m.el = JG.el; m.d = JG.d; m.x = JG.x; m.y = JG.y; m.z = JG.z;
+          if (kPum > 0) { m.x = JG.x + (pumX - JG.x) * .2 * kPum; m.z = JG.z + (pumZ - JG.z) * .2 * kPum; m.d = JG.d * (1 - .13 * kPum); vel = 3.2; }
           if (fase === 'remate' && tRem > 1.4 && ganador) { m.az = azRem; m.x = ganador.x; m.z = ganador.z; m.y = 1; m.d = Math.max(10, JG.d * .42); m.el = .5; vel = 2.2; }
         }
         const k = 1 - Math.exp(-dt * vel);
@@ -1114,7 +1104,7 @@
 
       return {
         cuadro, podio, PV,
-        tam(w, h) { W = w; Hh = h; cam.aspect = w / h; cam.updateProjectionMatrix(); encuadra(); if (fase === 'podio') { if (pod) encPodio(); } else if (fase !== 'intro') { Object.assign(co, { az: 0, el: EL, d: JG.d, x: 0, y: 0, z: JG.z }); pose(); } else { camara(0); Object.assign(co, m); pose(); } },
+        tam(w, h) { W = w; Hh = h; cam.aspect = w / h; cam.updateProjectionMatrix(); encuadra(); if (fase === 'podio') { if (pod) encPodio(); } else if (fase !== 'intro') { Object.assign(co, { az: JG.az, el: JG.el, d: JG.d, x: JG.x, y: JG.y, z: JG.z }); pose(); } else { camara(0); Object.assign(co, m); pose(); } },
         muestraHud() { if (hud) hud.hidden = false; marcador(); },
         cae(p) {
           if (rondaE) { rondaE.rn.textContent = bo3 && ronda === 3 ? 'Ronda final' : 'Ronda ' + ronda; rondaE.classList.remove('ch-pop'); void rondaE.offsetWidth; rondaE.classList.add('ch-pop'); }

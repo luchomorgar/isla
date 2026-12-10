@@ -309,17 +309,22 @@
       { const h = X.dom.querySelector('.mn-hud'); if (h) h.hidden = true; }
 
       /* cámara: gira despacio en la presentación y luego encuadra el piso que queda */
-      const m = { az: .7, el: .46, d: 34, x: 0, y: .5, z: 0 }, co = Object.assign({}, m);
+      const m = { az: .7, el: .46, d: 34, x: 0, y: .5, z: 0 }, co = Object.assign({}, m), pc = [];
+      let mg = { arr: 8, aba: 8, izq: 6, der: 6 }, tMg = 0;
+      for (let i = 0; i < 24; i++) pc.push([0, 0, 0]);
       function camara(dt) {
+        tMg -= dt; if (tMg <= 0) { tMg = .5; if (!X.demo) mg = MINI.margenes(X.dom, { tactil: X.ent.humanos }); }
         const tf = Math.tan(cam.fov * PI / 360), asp = cam.aspect; let vel = 2.6;
         if (fase === 'podio') return;
-        if (fase === 'intro') { m.az = .7 + tv * .16; m.el = .46; m.x = 0; m.y = .6; m.z = 0; m.d = Math.max((C.Rm + 2.5) / (tf * Math.min(asp, 1.7)) * 1.4, 27); vel = 5; }
+        if (fase === 'intro') { m.az = .7 + tv * .16; m.el = .46; m.x = 0; m.y = .6; m.z = 0; m.d = Math.max((C.Rm + 2.5) / (tf * Math.min(asp, 1.7)) * 1.4, 27); if (asp < 1) m.d = Math.min(m.d, 58); vel = 5; }
         else {
           let sx = 0, sz = 0, k = 0; for (const p of P) if (p.vivo) { sx += p.x; sz += p.z; k++; }
-          const mx = k ? sx / k : C.x, mz = k ? sz / k : C.z, s = Math.sin(EL), c = Math.cos(EL), k1 = tf * .93, k2 = tf * .84, hB = 3.5, R = Math.max(C.Rm, 3.2);
-          const D = (2 * R + hB * (c + k2 * s) / (s - k2 * c)) / (k1 / (s + k1 * c) + k2 / (s - k2 * c)), dz = R - k1 * D / (s + k1 * c);
-          m.az = 0; m.el = EL; m.y = 0; m.x = C.x + (mx - C.x) * .2; m.z = C.z + dz + (mz - C.z) * .12;
-          m.d = Math.max(D, (R + 1.4) / (tf * asp) - dz * c, 11);
+          // lo más cerca posible con todo el piso que queda (y las cabezas de la orilla de atrás) en la zona libre;
+          // en el celular parado se mira más desde arriba para que el piso redondo ocupe más alto de la pantalla
+          const mx = k ? sx / k : C.x, mz = k ? sz / k : C.z, hB = 3.5, R = Math.max(C.Rm, 3.2), el = MINI.forma(W, Hh) < .4 ? 1.02 : EL;
+          for (let i = 0; i < 12; i++) { const a = i / 12 * PI * 2, x = Math.sin(a), z = Math.cos(a); pc[i][0] = C.x + x * (R + .3); pc[i][2] = C.z + z * (R + .3); pc[i + 12][0] = C.x + x * R * .85; pc[i + 12][1] = hB; pc[i + 12][2] = C.z + z * R * .85; }
+          const r = MINI.encuadre(cam, pc, { az: 0, el, W, H: Hh, margen: mg });
+          m.az = 0; m.el = el; m.y = r.y; m.x = r.x + (mx - C.x) * .2; m.z = r.z + (mz - C.z) * .12; m.d = Math.max(r.d, 11);
           if (fase === 'remate' && tRem > 1.05 && ganador) { m.x = ganador.x; m.z = ganador.z + .6; m.y = 1.5; m.d = Math.max(10.5, 7.5 / Math.min(asp, 1.4)); m.el = .5; vel = 3.2; }
         }
         const k = 1 - Math.exp(-dt * vel);

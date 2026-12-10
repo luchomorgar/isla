@@ -126,4 +126,17 @@
   .mn-hud { flex-wrap: wrap; justify-content: center; width: calc(100% - 20px); }
   .mn-res { right: auto; left: 50%; top: auto; bottom: max(16px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(380px, calc(100% - 24px)); animation-name: mn-sube2; }
 }
+/* celular parado: marcador en una sola fila (el nombre ya va sobre cada muñeco), tarjeta de inicio más compacta y su botón siempre a la vista */
+@media (max-aspect-ratio: 5/4) and (max-width: 480px) {
+  .mn-hud { gap: 5px; row-gap: 6px; width: calc(100% - 16px); }
+  .mn-chip { padding: 5px 10px 9px 8px; gap: 5px; } .mn-chip b { display: none; } .mn-pto { width: 15px; height: 15px; } .mn-bar { left: 9px; right: 9px; bottom: 4px; height: 3px; }
+  .mn-aviso { font-size: 20px; top: max(64px, calc(env(safe-area-inset-top, 0px) + 54px)); padding: 8px 18px 10px; white-space: normal; text-align: center; max-width: calc(100% - 24px); width: max-content; }
+  .mn-velo { padding-left: max(8px, env(safe-area-inset-left, 0px)); padding-right: max(8px, env(safe-area-inset-right, 0px)); }
+  .mn-caja { padding: 14px 14px 12px; border-radius: 24px; }
+  .mn-tit { font-size: 29px; } .mn-regla { font-size: 15.5px; margin: 6px auto 12px !important; }
+  .mn-ctrl { min-height: 0; padding: 8px 10px 8px 9px; border-left-width: 7px; gap: 3px 10px; } .mn-quien { font-size: 17px; min-width: 52px; }
+  .mn-pista { font-size: 13.5px; margin-top: 10px !important; }
+  .mn-caja .mn-btn { position: sticky; bottom: 0; margin-top: 12px; width: 100%; min-height: 50px; }
+  .mn-num { top: 45%; }
+}
 @media (prefers-reduced-motion: reduce) { .mn-caja, .mn-res, .mn-hud, .mn-velo { animation: none; } }

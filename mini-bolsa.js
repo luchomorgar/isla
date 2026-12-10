@@ -203,6 +203,12 @@
 .bo-apre .bo-gp { position: absolute; right: -8px; top: -11px; margin: 0; box-shadow: 0 2px 0 rgba(40, 25, 10, .25); }
 .bo-apre .bo-placa.bo-tac .bo-tecla { display: none; }
 @media (max-aspect-ratio: 5/4) { .bo-ley { grid-template-columns: repeat(2, 1fr); } }
+@media (max-aspect-ratio: 3/4) {
+  .bo-noti { max-width: calc(100vw - 14px); } .bo-noti .bo-txt { white-space: normal; font-size: 19px; line-height: 1.12; padding: 6px 10px 8px; text-wrap: balance; }
+  .bo-noti .bo-tag { font-size: 11px; padding: 0 8px; writing-mode: vertical-rl; transform: rotate(180deg); letter-spacing: .06em; } .bo-noti .bo-fle { font-size: 15px; padding: 0 9px 0 7px; gap: 3px; } .bo-noti .bo-fle svg { width: 22px; height: 22px; }
+  .bo-placa { min-width: 0; width: calc(50vw - 18px); }
+  .bo-placa.bo-abajo .bo-bol { bottom: auto; top: calc(100% + 4px); }
+}
 @media (prefers-reduced-motion: reduce) { .bo-reloj, .bo-reloj.bo-ult { animation: none; } }
 `;
   let hoja = null, usos = 0;   // la hoja de estilos es una sola aunque se abra el juego varias veces
@@ -807,30 +813,25 @@
       }
 
       /* ---------- cámara ---------- */
-      const JG = { d: 24, y: 3.6, z: -1.6 }, EL = .1, camP = new T.PerspectiveCamera();
+      const JG = { d: 24, x: 0, y: 3.6, z: -1.6, el: .1 }, EL = .1, camP = new T.PerspectiveCamera();
       const co = { az: 0, el: EL, d: 30, x: 0, y: 4, z: -1.6 }, m = Object.assign({}, co);
-      // Busca desde dónde se ve la pantalla entera arriba (debajo del reloj) y los escritorios abajo, para cualquier forma de pantalla.
+      let par = false, tEnc = 0, fil = 1, precioW = 0;
+      const k2 = p => { let k = 0; for (const q of P) if (XD[q.i] < XD[p.i]) k++; return k; };   // lugar del escritorio, de izquierda a derecha
+      // Lo más cerca posible con la pantalla entera arriba (debajo del reloj) y los escritorios abajo, en la zona libre.
+      // En el celular parado los letreros van en dos filas debajo de los escritorios (y el botón abajo): se les deja su lugar.
       function encuadra() {
-        camP.fov = cam.fov; camP.aspect = cam.aspect; camP.updateProjectionMatrix();
-        const tope = 1 - 2 * Math.min(.2, (Hh < 520 ? 44 : 66 * UIZ) / Hh), base = -1 + 2 * Math.min(.06, (Hh < 520 ? 8 : 14) / Hh), lado = .985, s = Math.sin(EL), c = Math.cos(EL);
-        const abajo = [[-rowHalf, 0, .56], [rowHalf, 0, .56], [0, 0, .56]], arriba = [[-SW / 2 - BZ, SY + SH / 2 + BZ + .1, ZS], [SW / 2 + BZ, SY + SH / 2 + BZ + .1, ZS], [-SW / 2 + .95, SY + SH / 2 + BZ + 1.15, ZS]], lados = [[-SW / 2 - BZ - .3, SY, ZS], [SW / 2 + BZ + .3, SY, ZS], [-rowHalf - .3, 1, .5], [rowHalf + .3, 1, .5]];
-        const mide = (D, yt) => {
-          camP.position.set(0, yt + s * D, JG.z + c * D); camP.lookAt(0, yt, JG.z); camP.updateMatrixWorld(true);
-          let ab = 9, ar = -9, la = 0;
-          for (const q of abajo) { v3.set(q[0], q[1], q[2]).project(camP); ab = Math.min(ab, v3.y); }
-          for (const q of arriba) { v3.set(q[0], q[1], q[2]).project(camP); ar = Math.max(ar, v3.y); }
-          for (const q of lados) { v3.set(q[0], q[1], q[2]).project(camP); la = Math.max(la, Math.abs(v3.x)); }
-          return [ab, ar, la];
-        };
-        const yDe = D => { let a = -10, b = 20; for (let i = 0; i < 30; i++) { const y = (a + b) / 2; if (mide(D, y)[0] < base) b = y; else a = y; } return (a + b) / 2; };
-        let d0 = 8, d1 = 120;
-        for (let i = 0; i < 30; i++) { const D = (d0 + d1) / 2, r = mide(D, yDe(D)); if (r[1] <= tope && r[2] <= lado) d1 = D; else d0 = D; }
-        JG.d = d1; JG.y = yDe(d1);
-        // si sobra espacio arriba (pantalla angosta), se sube todo un poco para que quede centrado
-        const r = mide(JG.d, JG.y), sobra = tope - r[1];
-        if (sobra > .02) { const meta = r[1] + sobra * .5; let a = JG.y - 8, b = JG.y; for (let i = 0; i < 26; i++) { const y = (a + b) / 2; if (mide(JG.d, y)[1] > meta) a = y; else b = y; } JG.y = (a + b) / 2; }
+        par = W / Hh < .8 && n > 2; fil = par ? Math.ceil(n / 2) : 1;
+        const ld = par ? SW / 2 + .1 : SW / 2 + BZ + .3;   // parado: se recorta un poco el marco para que la gráfica llene el ancho
+        const pts = [[-ld, SY + SH / 2 + BZ + .1, ZS], [ld, SY + SH / 2 + BZ + .1, ZS], [-SW / 2 + .95, SY + SH / 2 + BZ + 1.15, ZS], [-ld, SY, ZS], [ld, SY, ZS], [-rowHalf - .3, 1, .5], [rowHalf + .3, 1, .5], [-rowHalf, 0, .56], [rowHalf, 0, .56], [0, 0, .56]];
+        const ph = placas.reduce((a, pl) => Math.max(a, pl.h || 0), 0) || (Hh < 520 ? 50 : 70 * UIZ);
+        const mg = conDom ? MINI.margenes(X.dom, { hud: '.bo-reloj', tactil: X.ent.humanos, extra: { aba: par ? (fil - 1) * (ph + 8) + ph * 1.05 + 4 : 0 } }) : { arr: 8, aba: 8, izq: 6, der: 6 };
+        if (!par) mg.aba = Math.max(mg.aba, ph * .5 + 6);   // el letrero va sobre el frente del escritorio
+        const r = MINI.encuadre(cam, pts, { az: 0, el: par ? .2 : EL, W, H: Hh, margen: mg, y: 3.6 }); JG.d = r.d; JG.x = r.x; JG.y = r.y; JG.z = r.z; JG.el = r.el;
         // ¿caben los letreros uno al lado del otro? si no, se usan los compactos
-        if (conDom && n > 1) { mide(JG.d, JG.y); v3.set(0, .46, .55).project(camP); const a0 = v3.x; v3.set(DX, .46, .55).project(camP); X.dom.classList.toggle('bo-apre', (v3.x - a0) / 2 * W < (Hh < 520 ? 128 : 186 * UIZ)); }
+        if (conDom && n > 1) {
+          const ce = Math.cos(JG.el), se = Math.sin(JG.el); camP.fov = cam.fov; camP.aspect = cam.aspect; camP.updateProjectionMatrix(); camP.position.set(JG.x, JG.y + se * JG.d, JG.z + ce * JG.d); camP.lookAt(JG.x, JG.y, JG.z); camP.updateMatrixWorld(true);
+          v3.set(0, .46, .55).project(camP); const a0 = v3.x; v3.set(DX, .46, .55).project(camP); X.dom.classList.toggle('bo-apre', par || (v3.x - a0) / 2 * W < (Hh < 520 ? 128 : 186 * UIZ));
+        }
       }
       function pose() {
         const ce = Math.cos(co.el), se = Math.sin(co.el);
@@ -841,9 +842,10 @@
       function camara(dt) {
         if (fase === 'podio') return;
         let vel = 2.4;
-        if (fase === 'intro') { m.az = Math.sin(tv * .22 - .5) * .28; m.el = .16; m.d = JG.d * 1.12; m.x = 0; m.y = JG.y + .6; m.z = JG.z; vel = 4; }
+        tEnc -= dt; if (tEnc <= 0) { tEnc = .5; encuadra(); }
+        if (fase === 'intro') { m.az = Math.sin(tv * .22 - .5) * .28; m.el = .16; m.d = JG.d * 1.12; m.x = JG.x; m.y = JG.y + .6; m.z = JG.z; vel = 4; }
         else if (fase === 'remate' && tRem > 1.4 && ganador) { const x = XD[ganador.i]; m.az = x * .012; m.el = .16; m.d = Math.max(8.5, JG.d * .42); m.x = x; m.y = 1.75; m.z = -.4; vel = 2; }
-        else { m.az = 0; m.el = EL; m.d = JG.d; m.x = 0; m.y = JG.y; m.z = JG.z; }
+        else { m.az = 0; m.el = JG.el; m.d = JG.d; m.x = JG.x; m.y = JG.y; m.z = JG.z; }
         const k = 1 - Math.exp(-dt * vel);
         co.el += (m.el - co.el) * k; co.d += (m.d - co.d) * k; co.x += (m.x - co.x) * k; co.y += (m.y - co.y) * k; co.z += (m.z - co.z) * k; co.az += MINI.angdif(co.az, m.az) * k;
         pose();
@@ -980,6 +982,11 @@
           P.forEach((p, q) => {
             const pl = placas[q], o = PV[p.i], qq = MINI.aPantalla(XD[p.i], .46, .55, cam, W, Hh);
             if (!pl.h && !pl.e.hidden) pl.h = pl.e.getBoundingClientRect().height;
+            if (par) {   // celular parado: en dos filas, en el orden de los escritorios (de izquierda a derecha)
+              let k = 0; for (const p2 of P) if (XD[p2.i] < XD[p.i]) k++; const fila = k >> 1, solo = fila === fil - 1 && n % 2 === 1;
+              qq[0] = solo ? W / 2 : W * (k % 2 ? .75 : .25); qq[1] = qq[1] + pl.h * .55 + fila * (pl.h + 8);
+            }
+            const ab = par && qq[1] > Hh * .5 && k2(p) > 1; if (pl.ab !== ab) { pl.ab = ab; pl.e.classList.toggle('bo-abajo', ab); }   // la segunda fila muestra sus globitos hacia abajo
             qq[1] = Math.min(qq[1], Hh - pl.h / 2 - 5);
             if (Math.abs(qq[0] - pl.x) > .4 || Math.abs(qq[1] - pl.y) > .4) { pl.x = qq[0]; pl.y = qq[1]; const tr = `translate(${(qq[0] / UIZ).toFixed(1)}px, ${(qq[1] / UIZ).toFixed(1)}px) translate(-50%, -50%)`; pl.e.style.transform = tr; pl.e.style.setProperty('--tr', tr); }
             const vv = Math.round(o.val); if (vv !== pl.v) { pl.v = vv; pl.val.textContent = vv; }
@@ -993,7 +1000,7 @@
           // precio junto a la gráfica
           if (precioE) {
             const vis2 = VE.n > 0 && (jg || fase === 'remate') && salir < .5;
-            if (vis2) { pan.updateMatrixWorld(); v3.set(X1 + .3, yn, .1); pan.localToWorld(v3); const q = MINI.aPantalla(v3.x, v3.y, v3.z, cam, W, Hh); precioE.style.transform = `translate(${(q[0] / UIZ).toFixed(1)}px, ${(q[1] / UIZ).toFixed(1)}px) translate(0, -50%)`; const txt = M.p.toFixed(1); if (precioN.textContent !== txt) precioN.textContent = txt; precioE.classList.toggle('bo-rojo', M.x < M.x0 - .002); }
+            if (vis2) { pan.updateMatrixWorld(); v3.set(X1 + .3, yn, .1); pan.localToWorld(v3); const q = MINI.aPantalla(v3.x, v3.y, v3.z, cam, W, Hh); if (!precioW && !precioE.hidden) precioW = precioE.offsetWidth; q[0] = Math.min(q[0], W - (precioW || 90) * UIZ - 4); precioE.style.transform = `translate(${(q[0] / UIZ).toFixed(1)}px, ${(q[1] / UIZ).toFixed(1)}px) translate(0, -50%)`; const txt = M.p.toFixed(1); if (precioN.textContent !== txt) precioN.textContent = txt; precioE.classList.toggle('bo-rojo', M.x < M.x0 - .002); }
             if (precioE.hidden === vis2) precioE.hidden = !vis2;
           }
           // la noticia vive un rato debajo del encabezado
@@ -1060,7 +1067,7 @@
 
       return {
         cuadro, podio,
-        tam(w, h) { W = w; Hh = h; placas.forEach(pl => { pl.h = 0; pl.x = -1e4; }); UIZ = clamp(Math.min(w / 1366, h / 768), 1, 1.35); if (conDom) X.dom.style.setProperty('--bo-z', UIZ.toFixed(3)); cam.aspect = w / h; cam.updateProjectionMatrix(); encuadra(); if (fase !== 'intro' && fase !== 'podio') { Object.assign(co, { az: 0, el: EL, d: JG.d, x: 0, y: JG.y, z: JG.z }); pose(); } else if (fase === 'intro') { camara(0); Object.assign(co, m); pose(); } else if (pod) encPodio(); },
+        tam(w, h) { W = w; Hh = h; placas.forEach(pl => { pl.h = 0; pl.x = -1e4; }); UIZ = clamp(Math.min(w / 1366, h / 768), 1, 1.35); if (conDom) X.dom.style.setProperty('--bo-z', UIZ.toFixed(3)); cam.aspect = w / h; cam.updateProjectionMatrix(); encuadra(); if (fase !== 'intro' && fase !== 'podio') { Object.assign(co, { az: 0, el: JG.el, d: JG.d, x: JG.x, y: JG.y, z: JG.z }); pose(); } else if (fase === 'intro') { camara(0); Object.assign(co, m); pose(); } else if (pod) encPodio(); },
         muestra() { if (reloj) reloj.hidden = false; placas.forEach(pl => { pl.e.hidden = false; }); },
         prepara(s) { pintaEnc(s); pintaCinta(s); rango(true); },
         abre(s) {

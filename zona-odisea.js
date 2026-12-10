@@ -221,18 +221,20 @@ MUNDO.zona('odisea', ctx => {
     // el ojo que acecha en lo oscuro
     const og = G(at(B(.7, .7, .22, '#ffffff'), 0, 0, 0), at(B(.4, .4, .12, '#ffb300'), 0, 0, .16), at(B(.19, .26, .08, '#150f1c'), 0, 0, .26));
     ojo = new T.Group(); const of = funde(og); of.traverse(m => { if (m.isMesh) { m.material = new T.MeshBasicMaterial({ vertexColors: true }); m.castShadow = false; } }); ojo.add(of);
-    // el cíclope (pies en y = 0, mira hacia +z)
-    const piel = '#69c3b0', piel2 = '#4aa392', crema = '#f4e7c5', pelo = '#7a4f2e', cu = new T.Group();
-    cu.add(at(B(2.0, 2.2, 1.7, piel), 0, 2.4, 0), at(B(1.35, 1.45, .5, crema), 0, 2.2, 1.32), at(B(2.08, .95, 1.78, pelo), 0, .95, 0), at(B(1.75, 1.55, 1.55, piel), 0, 4.9, .1));
-    for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2; cu.add(at(rot(K.cone(.42, .8, pelo), PI), Math.sin(a) * 1.65, .3, Math.cos(a) * 1.4)); }
+    // el cíclope (pies en y = 0, mira hacia +z): piel tostada, barba oscura, túnica de oveja, como en el minijuego
+    const piel = '#eaa77c', piel2 = '#d98d63', pelo = '#3d2618', lana = '#f3ead6', cuero = '#7a4a2a', cu = new T.Group();
+    cu.add(at(B(2.0, 2.2, 1.7, lana), 0, 2.4, 0), at(B(2.04, .32, 1.74, cuero), 0, 1.55, 0), at(B(.36, .28, .14, '#e0b33a'), 0, 1.55, 1.74), at(B(2.08, .95, 1.78, cuero), 0, .95, 0), at(B(1.75, 1.55, 1.55, piel), 0, 4.9, .1));
+    for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2; cu.add(at(rot(K.cone(.42, .8, '#5e3820'), PI), Math.sin(a) * 1.65, .3, Math.cos(a) * 1.4)); }
+    for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2; cu.add(at(b(.42, lana), Math.sin(a) * 1.55, 3.55, Math.cos(a) * 1.15)); }
+    cu.add(at(B(1.8, .85, 1.6, pelo), 0, 5.85, -.12), at(B(1.45, 1.15, .75, pelo), 0, 3.85, 1.0));
     cu.add(at(B(.85, .85, .35, '#ffffff'), 0, 5.1, 1.4), at(B(.48, .48, .2, '#ffb300'), 0, 5.1, 1.68), at(B(.23, .3, .1, NEGRO), 0, 5.1, 1.84), at(b(.09, '#ffffff'), .15, 5.32, 1.92));
-    for (const s of [1, -1]) { cu.add(at(rot(K.box(1.15, .34, .5, piel2, { r: .4 }), 0, 0, -s * .34), s * .52, 6.02, 1.28), at(rot(K.cone(.36, .95, piel2), 0, 0, -s * 1.25), s * 1.95, 5.2, 0), at(K.cone(.15, .46, '#ffffff'), s * .52, 4.16, 1.4), at(B(.5, .34, .62, piel2), s * .8, .16, .5)); }
-    cu.add(at(K.cone(.34, .95, crema), 0, 6.8, .2), at(B(.34, .22, .2, piel2), 0, 4.6, 1.62), at(b(.22, crema), -1.0, 1.25, 1.42));
+    for (const s of [1, -1]) { cu.add(at(rot(K.box(1.15, .34, .5, pelo, { r: .4 }), 0, 0, -s * .34), s * .52, 6.02, 1.28), at(B(.3, .45, .3, piel2), s * 1.72, 4.95, 0), at(rot(B(.5, .17, .2, pelo), 0, 0, s * .3), s * .36, 4.36, 1.62), at(B(.5, .34, .62, piel2), s * .8, .16, .5)); }
+    cu.add(at(b(.32, '#d9775a'), 0, 4.66, 1.64));
     const br = new T.Group();
     for (const s of [1, -1]) br.add(at(rot(B(.58, 1.6, .58, piel), 0, 0, s * .34), s * 1.95, 1.7, 0), at(B(.72, .66, .72, piel2), s * 1.45, 3.5, .1));
     br.add(at(B(1.5, 1.3, 1.4, '#7f8898'), 0, 4.75, .1), at(B(.7, .6, .7, '#69717f'), .9, 5.3, .5), at(B(.6, .5, .6, '#9aa3b2'), -.8, 4.3, .9));
     cic = new T.Group(); cic.add(funde(cu)); cicBrazos = new T.Group(); cicBrazos.position.set(0, 3.5, 0); cicBrazos.add(funde(br)); cic.add(cicBrazos);
-    cicBoca = new T.Group(); cicBoca.add(sinSombra(funde(G(B(.62, .34, .2, '#4a1524'), at(B(.4, .16, .14, '#ff7a8a'), 0, -.14, .1))))); cic.add(at(cicBoca, 0, 3.98, 1.52));
+    cicBoca = new T.Group(); cicBoca.add(sinSombra(funde(G(B(.62, .34, .2, '#4a1524'), at(B(.4, .16, .14, '#ff7a8a'), 0, -.14, .1))))); cic.add(at(cicBoca, 0, 4.0, 1.78));
     cic.scale.setScalar(.8); cic.visible = false;
     const raizC = new T.Group(); raizC.position.set(CUE.x, 0, CUE.z); raizC.rotation.y = CUE.ry; raizC.add(cic, at(ojo, 0, CUE.piso + 3.1, 4.1)); vivo.add(raizC);
     iris = of;
